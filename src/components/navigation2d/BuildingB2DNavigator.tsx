@@ -16,6 +16,7 @@ import {
   MASTER_FLOOR_IMAGE,
   searchRooms,
 } from '@/data/buildingB2dData';
+import { useMapPinchZoom } from '@/hooks/useMapPinchZoom';
 import {
   Search,
   X,
@@ -35,6 +36,8 @@ import {
   Check,
   RotateCcw,
   DoorOpen,
+  Plus,
+  Minus,
 } from 'lucide-react';
 
 export interface BuildingB2DNavigatorProps {
@@ -104,12 +107,17 @@ export function BuildingB2DNavigator({
   const [isBottomExpanded, setIsBottomExpanded] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Map camera state (pan, zoom, straight 0deg alignment by default)
-  const [zoom, setZoom] = useState<number>(1);
-  const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
+  // Map camera state (multi-touch pinch-to-zoom, pan, double-tap & wheel)
+  const {
+    zoom,
+    pan,
+    isInteracting: isDragging,
+    zoomIn,
+    zoomOut,
+    resetTransform: handleRecenter,
+    bindHandlers,
+  } = useMapPinchZoom({ minZoom: 0.65, maxZoom: 3.2, initialZoom: 1 });
   const [isTilted, setIsTilted] = useState<boolean>(false);
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-  const dragStartRef = useRef<Point>({ x: 0, y: 0 });
 
   // Walking navigation simulation (0 = start puck in corridor, 1 = arrived at door)
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -151,12 +159,11 @@ export function BuildingB2DNavigator({
       setIsSearchOpen(false);
       setIsFloorMenuOpen(false);
       setSearchQuery('');
-      setPan({ x: 0, y: 0 });
-      setZoom(1);
+      handleRecenter();
       setSimProgress(0.12);
       setIsPlaying(false);
     },
-    [entryGate]
+    [entryGate, handleRecenter]
   );
 
   // Switch entry gate (Cổng 1 / Cổng 2 / Cổng 3) -> auto-switch between Master L-shape & wing zoom
@@ -165,12 +172,11 @@ export function BuildingB2DNavigator({
       setEntryGate(nextGate);
       const differentWing = BUILDING_B_GATES[nextGate].primaryPart !== selectedRoom.part;
       setActivePart(differentWing ? 'master' : selectedRoom.part);
-      setPan({ x: 0, y: 0 });
-      setZoom(1);
+      handleRecenter();
       setSimProgress(0.1);
       setIsPlaying(false);
     },
-    [selectedRoom.part]
+    [selectedRoom.part, handleRecenter]
   );
 
   // Compute navigation waypoints in the active viewBox
@@ -325,33 +331,6 @@ export function BuildingB2DNavigator({
     };
   }, [isPlaying]);
 
-  // Unified pointer pan handlers (supports both touch drag on mobile & mouse drag on desktop)
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    setIsDragging(true);
-    dragStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDragging) return;
-    setPan({
-      x: e.clientX - dragStartRef.current.x,
-      y: e.clientY - dragStartRef.current.y,
-    });
-  };
-
-  const handlePointerUp = () => setIsDragging(false);
-
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    const delta = e.deltaY > 0 ? -0.12 : 0.12;
-    setZoom((prev) => Math.max(0.7, Math.min(2.4, prev + delta)));
-  };
-
-  const handleRecenter = () => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  };
-
   const handlePrimaryNavigationCta = () => {
     if (simProgress >= 0.99) {
       setSimProgress(0.05);
@@ -400,12 +379,7 @@ export function BuildingB2DNavigator({
           ===================================================================== */}
       <div
         className="absolute inset-0 touch-none cursor-grab active:cursor-grabbing overflow-hidden"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onPointerLeave={handlePointerUp}
-        onWheel={handleWheel}
+        {...bindHandlers}
         onClick={() => {
           if (isFloorMenuOpen) setIsFloorMenuOpen(false);
         }}
@@ -1062,8 +1036,7 @@ export function BuildingB2DNavigator({
                 onClick={(e) => {
                   e.stopPropagation();
                   setActivePart(selectedRoom.part);
-                  setPan({ x: 0, y: 0 });
-                  setZoom(1);
+                  handleRecenter();
                 }}
                 className="mt-2 bg-amber-50/95 hover:bg-amber-100 backdrop-blur-md text-amber-900 border border-amber-300/80 rounded-full px-3 py-1.5 text-[11px] font-bold shadow-sm flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
               >
@@ -1237,6 +1210,29 @@ export function BuildingB2DNavigator({
               </svg>
             </button>
 
+            {/* Zoom +/- Controls */}
+            <div className="flex flex-col rounded-full bg-white/95 backdrop-blur-md shadow-[0_4px_16px_rgba(15,23,42,0.12)] border border-white/90 overflow-hidden">
+              <button
+                type="button"
+                onClick={zoomIn}
+                className="w-11 h-9 hover:bg-slate-50 flex items-center justify-center text-slate-700 active:scale-95 transition cursor-pointer"
+                title="Phóng to"
+                aria-label="Phóng to bản đồ"
+              >
+                <Plus className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+              <div className="h-px w-6 mx-auto bg-slate-200/80" />
+              <button
+                type="button"
+                onClick={zoomOut}
+                className="w-11 h-9 hover:bg-slate-50 flex items-center justify-center text-slate-700 active:scale-95 transition cursor-pointer"
+                title="Thu nhỏ"
+                aria-label="Thu nhỏ bản đồ"
+              >
+                <Minus className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+            </div>
+
             {/* GPS Target / Recenter Button */}
             <button
               type="button"
@@ -1334,8 +1330,7 @@ export function BuildingB2DNavigator({
               type="button"
               onClick={() => {
                 setActivePart((prev) => (prev === 'master' ? selectedRoom.part : 'master'));
-                setPan({ x: 0, y: 0 });
-                setZoom(1);
+                handleRecenter();
               }}
               className="py-3 px-3 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
             >

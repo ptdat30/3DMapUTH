@@ -261,7 +261,7 @@ function NavigationAppContent() {
 
   return (
     <main
-      className={`w-full h-[100dvh] relative overflow-hidden select-none touch-none transition-colors duration-500 ${isTwinMode ? 'bg-[#090D16]' : 'bg-[#e9eef4]'
+      className={`w-full h-[100dvh] relative overflow-hidden select-none transition-colors duration-500 ${isTwinMode ? 'bg-[#090D16]' : 'bg-[#e9eef4]'
         }`}
     >
       {/* Màn hình chờ khởi động 3D ấn tượng (tự ẩn mượt khi sa bàn .glb tải xong) */}
@@ -486,7 +486,7 @@ function NavigationAppContent() {
       )}
 
       {/* Layer 2: Center 3D Viewport (Mount only active canvas to prevent dual WebGL frame drop) */}
-      <div className="absolute inset-0 z-0">
+      <div className="absolute inset-0 z-0 touch-none">
         {isTwinMode || currentCampusCode === 'cs1' ? (
           <CampusMaquetteScene key="cs1-scene" />
         ) : (

@@ -33,6 +33,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { WarmMinimalist2DNavigator } from './WarmMinimalist2DNavigator';
+import { useMapPinchZoom } from '@/hooks/useMapPinchZoom';
 
 interface Building2DNavigatorProps {
   onClose?: () => void;
@@ -53,11 +54,15 @@ export function Building2DNavigator({
   const [showLabels, setShowLabels] = useState<boolean>(true);
   const [showGrid, setShowGrid] = useState<boolean>(false);
 
-  // Pan & Zoom
-  const [zoom, setZoom] = useState<number>(1);
-  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-  const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  // Pan & Zoom (multi-touch pinch-to-zoom, pan, double-tap & wheel)
+  const {
+    zoom,
+    pan,
+    zoomIn,
+    zoomOut,
+    resetTransform: resetView,
+    bindHandlers,
+  } = useMapPinchZoom({ minZoom: 0.6, maxZoom: 3.2, initialZoom: 1 });
 
   // Simulation
   const [simPlaying, setSimPlaying] = useState<boolean>(false);
@@ -148,34 +153,6 @@ export function Building2DNavigator({
 
     return { x, y, label: seg.label };
   }, [route, simProgress, currentFloor]);
-
-  // Handle Pan & Zoom
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('.interactive-clickable')) return;
-    setIsDragging(true);
-    dragStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging) return;
-    setPan({
-      x: e.clientX - dragStartRef.current.x,
-      y: e.clientY - dragStartRef.current.y,
-    });
-  };
-
-  const handleMouseUp = () => setIsDragging(false);
-
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    const delta = e.deltaY < 0 ? 0.12 : -0.12;
-    setZoom((prev) => Math.max(0.6, Math.min(2.5, prev + delta)));
-  };
-
-  const resetView = () => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  };
 
   const swapLocations = () => {
     const temp = startId;
@@ -568,11 +545,8 @@ export function Building2DNavigator({
       {/* RIGHT VIEWPORT: 2D ARCHITECTURAL SVG FLOOR PLAN                     */}
       {/* =================================================================== */}
       <main
-        className="flex-1 flex flex-col relative bg-slate-200/80 overflow-hidden cursor-grab active:cursor-grabbing"
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onWheel={handleWheel}
+        className="flex-1 flex flex-col relative bg-slate-200/80 overflow-hidden touch-none cursor-grab active:cursor-grabbing"
+        {...bindHandlers}
       >
         {/* Top Floating Floor Switcher & Toggles */}
         <div className="p-2 sm:p-4 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 z-10 pointer-events-none">
@@ -1023,11 +997,11 @@ export function Building2DNavigator({
         <div className="absolute bottom-4 right-4 z-20 flex flex-col bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-slate-200 overflow-hidden pointer-events-auto">
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(2.5, z + 0.2))}
+            onClick={zoomIn}
             title="Phóng to"
             className="p-2.5 hover:bg-slate-100 text-slate-700 border-b border-slate-200 transition active:bg-slate-200 cursor-pointer"
           >
-            <ZoomIn className="w-4 h-4" />
+            <ZoomIn className="w-4 h-4" strokeWidth={1.5} />
           </button>
           <button
             type="button"
@@ -1035,15 +1009,15 @@ export function Building2DNavigator({
             title="Vừa màn hình"
             className="px-2 py-2 hover:bg-slate-100 text-[10px] font-bold text-slate-700 border-b border-slate-200 transition active:bg-slate-200 cursor-pointer text-center"
           >
-            100%
+            {Math.round(zoom * 100)}%
           </button>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}
+            onClick={zoomOut}
             title="Thu nhỏ"
             className="p-2.5 hover:bg-slate-100 text-slate-700 transition active:bg-slate-200 cursor-pointer"
           >
-            <ZoomOut className="w-4 h-4" />
+            <ZoomOut className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
       </main>

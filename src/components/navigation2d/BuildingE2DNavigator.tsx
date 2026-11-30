@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   BuildingEFloor,
   RoomEInfo,
@@ -11,6 +11,7 @@ import {
   getRoomEByCode,
   searchRoomsE,
 } from '@/data/buildingE2dData';
+import { useMapPinchZoom } from '@/hooks/useMapPinchZoom';
 import {
   Search,
   X,
@@ -22,6 +23,8 @@ import {
   Image as ImageIcon,
   Map as MapIcon,
   Check,
+  Plus,
+  Minus,
 } from 'lucide-react';
 
 export interface BuildingE2DNavigatorProps {
@@ -30,11 +33,6 @@ export interface BuildingE2DNavigatorProps {
 }
 
 type ViewMode = 'vector' | 'image';
-
-interface Point {
-  x: number;
-  y: number;
-}
 
 // ============================================================================
 // Building E (4 Floors: Ground -> Floor 3) Clean 2D Room Highlight Navigator
@@ -59,11 +57,15 @@ export function BuildingE2DNavigator({
   const [isBottomExpanded, setIsBottomExpanded] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  // Camera pan/zoom (straight 0deg by default)
-  const [zoom, setZoom] = useState<number>(1);
-  const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-  const dragStartRef = useRef<Point>({ x: 0, y: 0 });
+  const {
+    zoom,
+    pan,
+    isInteracting: isDragging,
+    zoomIn,
+    zoomOut,
+    resetTransform: handleRecenter,
+    bindHandlers,
+  } = useMapPinchZoom({ minZoom: 0.65, maxZoom: 3.2, initialZoom: 1 });
 
   const selectedRoom: RoomEInfo = useMemo(() => {
     return TOA_E_ROOMS[selectedRoomId] ?? initialRoom;
@@ -81,55 +83,33 @@ export function BuildingE2DNavigator({
     return searchRoomsE(trimmed).slice(0, 18);
   }, [searchQuery, currentFloorRooms]);
 
-  const handleSelectRoom = useCallback((room: RoomEInfo) => {
-    if (room.category === 'utility') return;
-    setSelectedRoomId(room.id);
-    setCurrentFloor(room.floor);
-    setIsSearchOpen(false);
-    setIsFloorMenuOpen(false);
-    setSearchQuery('');
-    setPan({ x: 0, y: 0 });
-    setZoom(1);
-  }, []);
+  const handleSelectRoom = useCallback(
+    (room: RoomEInfo) => {
+      if (room.category === 'utility') return;
+      setSelectedRoomId(room.id);
+      setCurrentFloor(room.floor);
+      setIsSearchOpen(false);
+      setIsFloorMenuOpen(false);
+      setSearchQuery('');
+      handleRecenter();
+    },
+    [handleRecenter]
+  );
 
-  const handleSelectFloor = useCallback((floorKey: BuildingEFloor) => {
-    setCurrentFloor(floorKey);
-    const roomsOnFloor = Object.values(TOA_E_ROOMS).filter((r) => r.floor === floorKey);
-    const preferred =
-      roomsOnFloor.find((r) => r.category === 'classroom' || r.code === 'E.001') ??
-      roomsOnFloor[0];
-    if (preferred) {
-      setSelectedRoomId(preferred.id);
-    }
-    setPan({ x: 0, y: 0 });
-    setZoom(1);
-  }, []);
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    setIsDragging(true);
-    dragStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDragging) return;
-    setPan({
-      x: e.clientX - dragStartRef.current.x,
-      y: e.clientY - dragStartRef.current.y,
-    });
-  };
-
-  const handlePointerUp = () => setIsDragging(false);
-
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    const delta = e.deltaY > 0 ? -0.12 : 0.12;
-    setZoom((prev) => Math.max(0.7, Math.min(2.4, prev + delta)));
-  };
-
-  const handleRecenter = () => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  };
+  const handleSelectFloor = useCallback(
+    (floorKey: BuildingEFloor) => {
+      setCurrentFloor(floorKey);
+      const roomsOnFloor = Object.values(TOA_E_ROOMS).filter((r) => r.floor === floorKey);
+      const preferred =
+        roomsOnFloor.find((r) => r.category === 'classroom' || r.code === 'E.001') ??
+        roomsOnFloor[0];
+      if (preferred) {
+        setSelectedRoomId(preferred.id);
+      }
+      handleRecenter();
+    },
+    [handleRecenter]
+  );
 
   const currentOriginalImage = FLOOR_E_IMAGE_MAP[currentFloor];
 
@@ -142,11 +122,7 @@ export function BuildingE2DNavigator({
         className={`absolute inset-0 w-full h-full touch-none ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onWheel={handleWheel}
+        {...bindHandlers}
         onClick={() => {
           if (isFloorMenuOpen) setIsFloorMenuOpen(false);
         }}
@@ -652,6 +628,28 @@ export function BuildingE2DNavigator({
           </div>
 
           <div className="pointer-events-auto flex flex-col gap-2">
+            <div className="flex flex-col rounded-full bg-white/95 backdrop-blur-md shadow-[0_4px_16px_rgba(15,23,42,0.12)] border border-white/90 overflow-hidden">
+              <button
+                type="button"
+                onClick={zoomIn}
+                className="w-10 h-9 hover:bg-slate-50 flex items-center justify-center text-slate-700 active:scale-95 transition cursor-pointer"
+                title="Phóng to"
+                aria-label="Phóng to bản đồ"
+              >
+                <Plus className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+              <div className="h-px w-6 mx-auto bg-slate-200/80" />
+              <button
+                type="button"
+                onClick={zoomOut}
+                className="w-10 h-9 hover:bg-slate-50 flex items-center justify-center text-slate-700 active:scale-95 transition cursor-pointer"
+                title="Thu nhỏ"
+                aria-label="Thu nhỏ bản đồ"
+              >
+                <Minus className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleRecenter}

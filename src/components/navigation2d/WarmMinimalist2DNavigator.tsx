@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useMemo, useCallback } from 'react';
+import { useMapPinchZoom } from '@/hooks/useMapPinchZoom';
 import {
   MapPin,
   Navigation,
@@ -115,11 +116,15 @@ export function WarmMinimalist2DNavigator({
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [simProgress, setSimProgress] = useState<number>(0.65); // Default to pin position from image (approx 65%)
 
-  // Pan & Zoom
-  const [zoom, setZoom] = useState<number>(1);
-  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [isDragging, setIsDragging] = useState<boolean>(false);
-  const dragStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  // Pan & Zoom (multi-touch pinch-to-zoom, pan, double-tap & wheel)
+  const {
+    zoom,
+    pan,
+    zoomIn,
+    zoomOut,
+    resetTransform: resetView,
+    bindHandlers,
+  } = useMapPinchZoom({ minZoom: 0.65, maxZoom: 3.2, initialZoom: 1 });
 
   // Animation frame
   const animFrameRef = useRef<number | null>(null);
@@ -225,51 +230,6 @@ export function WarmMinimalist2DNavigator({
     };
   }, [simProgress, startPoint, endPoint]);
 
-  // Pan handlers
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    setIsDragging(true);
-    dragStartRef.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
-  }, [pan]);
-
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    if (!isDragging) return;
-    setPan({
-      x: e.clientX - dragStartRef.current.x,
-      y: e.clientY - dragStartRef.current.y,
-    });
-  }, [isDragging]);
-
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
-  }, []);
-
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
-      setIsDragging(true);
-      dragStartRef.current = {
-        x: e.touches[0].clientX - pan.x,
-        y: e.touches[0].clientY - pan.y,
-      };
-    }
-  }, [pan]);
-
-  const handleTouchMove = useCallback((e: React.TouchEvent) => {
-    if (!isDragging || e.touches.length !== 1) return;
-    setPan({
-      x: e.touches[0].clientX - dragStartRef.current.x,
-      y: e.touches[0].clientY - dragStartRef.current.y,
-    });
-  }, [isDragging]);
-
-  const handleTouchEnd = useCallback(() => {
-    setIsDragging(false);
-  }, []);
-
-  const resetView = useCallback(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  }, []);
-
   // Simulation player loop
   const togglePlay = useCallback(() => {
     if (isPlaying) {
@@ -349,16 +309,16 @@ export function WarmMinimalist2DNavigator({
           <div className="flex items-center bg-white rounded-xl border border-[#D8CFC4] p-0.5 shadow-xs">
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.min(2.5, z + 0.2))}
-              className="p-1.5 text-[#4A4540] hover:bg-[#F3EFEA] rounded-lg transition"
+              onClick={zoomIn}
+              className="p-1.5 text-[#4A4540] hover:bg-[#F3EFEA] rounded-lg transition cursor-pointer"
               title="Phóng to"
             >
               <ZoomIn className="w-4 h-4" strokeWidth={1.5} />
             </button>
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.max(0.7, z - 0.2))}
-              className="p-1.5 text-[#4A4540] hover:bg-[#F3EFEA] rounded-lg transition"
+              onClick={zoomOut}
+              className="p-1.5 text-[#4A4540] hover:bg-[#F3EFEA] rounded-lg transition cursor-pointer"
               title="Thu nhỏ"
             >
               <ZoomOut className="w-4 h-4" strokeWidth={1.5} />
@@ -366,7 +326,7 @@ export function WarmMinimalist2DNavigator({
             <button
               type="button"
               onClick={resetView}
-              className="p-1.5 text-[#4A4540] hover:bg-[#F3EFEA] rounded-lg transition"
+              className="p-1.5 text-[#4A4540] hover:bg-[#F3EFEA] rounded-lg transition cursor-pointer"
               title="Đặt lại góc nhìn"
             >
               <Maximize2 className="w-4 h-4" strokeWidth={1.5} />
@@ -379,13 +339,8 @@ export function WarmMinimalist2DNavigator({
       {/* 2. SVG VIEWPORT CANVAS: Warm Minimalist Architectural Map            */}
       {/* =================================================================== */}
       <main
-        className="flex-1 relative overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing"
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
+        className="flex-1 relative overflow-hidden touch-none flex items-center justify-center cursor-grab active:cursor-grabbing"
+        {...bindHandlers}
       >
         <div
           className="transition-transform duration-75 ease-out will-change-transform flex items-center justify-center p-4"
