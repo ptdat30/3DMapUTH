@@ -24,15 +24,15 @@ export function CameraRig({ controlsRef }: CameraRigProps) {
   const cameraTarget = useNavigationStore((state) => state.cameraTarget);
   const setCameraAnimating = useNavigationStore((state) => state.setCameraAnimating);
 
-  const tweenRef = useRef<gsap.core.Timeline | null>(null);
+  const tweenRef = useRef<gsap.core.Tween | null>(null);
   const isPortrait = size.width < size.height;
 
-  // Tự động mở rộng góc nhìn (FOV) trên điện thoại màn hình dọc để không bị crop mất các tòa nhà
+  // Mở rộng FOV tự động trên màn hình dọc điện thoại để luôn lấy trọn kiến trúc
   useEffect(() => {
     syncPerspectiveFov(camera, isPortrait ? 46 : 34);
   }, [camera, isPortrait]);
 
-  // Hủy animation camera ngay lập tức khi người dùng chủ động xoay/zoom bằng tay
+  // Dừng chuyển động camera ngay khi người dùng chạm tay xoay/zoom
   useEffect(() => {
     const controls = controlsRef.current;
     if (!controls) return;
@@ -51,6 +51,7 @@ export function CameraRig({ controlsRef }: CameraRigProps) {
     };
   }, [controlsRef, setCameraAnimating]);
 
+  // Chuyển động bay vòng cung điện ảnh (Cinematic Drone Arc) tránh cắt ngang mái nhà
   useEffect(() => {
     if (!controlsRef.current) return;
 
@@ -61,25 +62,41 @@ export function CameraRig({ controlsRef }: CameraRigProps) {
     setCameraAnimating(true);
 
     const controls = controlsRef.current;
-    const targetObj = {
-      px: camera.position.x,
-      py: camera.position.y,
-      pz: camera.position.z,
-      tx: controls.target.x,
-      ty: controls.target.y,
-      tz: controls.target.z,
-    };
+    const startPos = camera.position.clone();
+    const startTarget = controls.target.clone();
 
-    // Trên màn hình dọc điện thoại, lùi camera ra nhẹ 15% để lấy trọn khung kiến trúc tòa nhà
     const distScale = isPortrait ? 1.15 : 1.0;
-    const destPx = cameraTarget[0] + (cameraPosition[0] - cameraTarget[0]) * distScale;
-    const destPy = cameraTarget[1] + (cameraPosition[1] - cameraTarget[1]) * distScale;
-    const destPz = cameraTarget[2] + (cameraPosition[2] - cameraTarget[2]) * distScale;
+    const endTarget = new THREE.Vector3(cameraTarget[0], cameraTarget[1], cameraTarget[2]);
+    const endPos = new THREE.Vector3(
+      cameraTarget[0] + (cameraPosition[0] - cameraTarget[0]) * distScale,
+      cameraTarget[1] + (cameraPosition[1] - cameraTarget[1]) * distScale,
+      cameraTarget[2] + (cameraPosition[2] - cameraTarget[2]) * distScale
+    );
 
-    const tl = gsap.timeline({
+    const travelDist = startPos.distanceTo(endPos);
+    // Tạo độ nâng vòng cung (parabolic arc) tỉ lệ với quãng đường bay như flycam thật
+    const arcLift = travelDist > 12 ? Math.min(20, travelDist * 0.22) : 0;
+    // Thời lượng tự động thích ứng theo khoảng cách (0.95s gần -> 1.65s xa)
+    const duration = Math.max(0.95, Math.min(1.65, 0.8 + travelDist * 0.011));
+
+    const state = { progress: 0 };
+
+    const tween = gsap.to(state, {
+      progress: 1,
+      duration,
+      ease: 'power3.inOut',
       onUpdate: () => {
-        camera.position.set(targetObj.px, targetObj.py, targetObj.pz);
-        controls.target.set(targetObj.tx, targetObj.ty, targetObj.tz);
+        const t = state.progress;
+        const px = THREE.MathUtils.lerp(startPos.x, endPos.x, t);
+        const py = THREE.MathUtils.lerp(startPos.y, endPos.y, t) + Math.sin(t * Math.PI) * arcLift;
+        const pz = THREE.MathUtils.lerp(startPos.z, endPos.z, t);
+
+        const tx = THREE.MathUtils.lerp(startTarget.x, endTarget.x, t);
+        const ty = THREE.MathUtils.lerp(startTarget.y, endTarget.y, t);
+        const tz = THREE.MathUtils.lerp(startTarget.z, endTarget.z, t);
+
+        camera.position.set(px, py, pz);
+        controls.target.set(tx, ty, tz);
         controls.update();
       },
       onComplete: () => {
@@ -87,21 +104,10 @@ export function CameraRig({ controlsRef }: CameraRigProps) {
       },
     });
 
-    tl.to(targetObj, {
-      px: destPx,
-      py: destPy,
-      pz: destPz,
-      tx: cameraTarget[0],
-      ty: cameraTarget[1],
-      tz: cameraTarget[2],
-      duration: 1.35,
-      ease: 'power2.inOut',
-    });
-
-    tweenRef.current = tl;
+    tweenRef.current = tween;
 
     return () => {
-      tl.kill();
+      tween.kill();
     };
   }, [camera, cameraPosition, cameraTarget, controlsRef, setCameraAnimating, isPortrait]);
 

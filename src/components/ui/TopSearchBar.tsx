@@ -416,23 +416,29 @@ export function TopSearchBar({
                   </button>
                 </div>
 
-                {/* 1-Tap Building Filter Chips */}
-                <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                {/* 1-Tap Building Filter Chips với hiệu ứng trượt pill vật lý iOS */}
+                <div className="mt-3 flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar">
                   {buildingFilterChips.map((chip) => {
                     const active = selectedBuildingFilter === chip.code;
                     return (
-                      <button
+                      <motion.button
                         key={chip.code}
                         type="button"
+                        whileTap={{ scale: 0.94 }}
                         onClick={() => setSelectedBuildingFilter(chip.code)}
-                        className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold transition cursor-pointer ${
-                          active
-                            ? 'bg-slate-900 text-white shadow-xs'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        className={`relative shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                          active ? 'text-white' : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        {chip.label}
-                      </button>
+                        {active && (
+                          <motion.span
+                            layoutId="searchBuildingFilterPill"
+                            transition={{ type: 'spring', stiffness: 500, damping: 34 }}
+                            className="absolute inset-0 rounded-full bg-slate-900 shadow-xs"
+                          />
+                        )}
+                        <span className="relative z-10">{chip.label}</span>
+                      </motion.button>
                     );
                   })}
                 </div>

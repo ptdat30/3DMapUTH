@@ -42,9 +42,9 @@ export function CampusSplashLoader() {
       {!isReady && (
         <motion.div
           key="campus-splash-loader"
-          initial={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.45, ease: IOS_EASE }}
+          initial={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+          exit={{ opacity: 0, scale: 1.04, filter: 'blur(6px)' }}
+          transition={{ duration: 0.55, ease: IOS_EASE }}
           className="fixed inset-0 z-[100] w-full h-[100dvh] bg-[#F4F7FB] text-slate-900 flex flex-col items-center justify-center px-6 select-none"
         >
           <div className="flex flex-col items-center text-center">

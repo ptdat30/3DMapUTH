@@ -396,20 +396,30 @@ function NavigationAppContent() {
             onClose={() => setShowScheduleScanner(false)}
           />
 
-          {/* Thanh chọn nhanh tòa nhà tối giản ở cạnh dưới (chỉ hiện khi chưa bật thẻ dẫn đường) */}
+          {/* Thanh chọn nhanh tòa nhà tối giản với hiệu ứng trượt pill vật lý chuẩn iOS */}
           {currentCampusCode === 'cs1' && activeSteps.length === 0 && (
-            <div className="fixed bottom-4 inset-x-3 z-20 flex justify-center pointer-events-none">
-              <div className="pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-2xl bg-white/92 backdrop-blur-xl shadow-[0_8px_28px_rgba(15,23,42,0.12)] border border-slate-200/80">
+            <motion.div
+              initial={{ y: 24, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+              className="fixed bottom-4 inset-x-3 z-20 flex justify-center pointer-events-none"
+            >
+              <div className="pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-2xl bg-white/92 backdrop-blur-xl shadow-[0_10px_32px_rgba(15,23,42,0.14)] border border-white/90">
                 <button
                   type="button"
                   onClick={() => resetNavigation()}
-                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
-                    !selectedBuildingCode
-                      ? 'bg-slate-900 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100'
+                  className={`relative px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                    !selectedBuildingCode ? 'text-white' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Toàn cảnh
+                  {!selectedBuildingCode && (
+                    <motion.span
+                      layoutId="activeBuildingDockPill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                      className="absolute inset-0 rounded-xl bg-slate-900 shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">Toàn cảnh</span>
                 </button>
                 {(
                   [
@@ -423,23 +433,29 @@ function NavigationAppContent() {
                 ).map((item) => {
                   const active = selectedBuildingCode === item.code;
                   return (
-                    <button
+                    <motion.button
                       key={item.code}
                       type="button"
+                      whileTap={{ scale: 0.9 }}
                       onClick={() => setSelectedBuilding(item.code)}
-                      className={`w-8 h-8 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-                        active
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'text-slate-700 hover:bg-blue-50 hover:text-blue-700'
+                      className={`relative w-8 h-8 rounded-xl text-xs font-extrabold transition-colors cursor-pointer flex items-center justify-center ${
+                        active ? 'text-white' : 'text-slate-700 hover:text-blue-700'
                       }`}
                       title={`Xem góc 3D Tòa ${item.label}`}
                     >
-                      {item.label}
-                    </button>
+                      {active && (
+                        <motion.span
+                          layoutId="activeBuildingDockPill"
+                          transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                          className="absolute inset-0 rounded-xl bg-blue-600 shadow-sm shadow-blue-600/30"
+                        />
+                      )}
+                      <span className="relative z-10">{item.label}</span>
+                    </motion.button>
                   );
                 })}
               </div>
-            </div>
+            </motion.div>
           )}
 
           {/* Arrival Notice for buildings whose 2D map is coming soon */}
