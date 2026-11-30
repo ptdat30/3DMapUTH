@@ -102,6 +102,33 @@ export interface NavigationRouteResult {
   steps: NavigationStep[];
 }
 
+export interface AiOpen2DMapRequest {
+  buildingCode: string;
+  floorLevel: number;
+  highlightRoomCode?: string;
+  wing?: 'part1' | 'part2' | 'part3' | 'master';
+  requestId: number;
+}
+
+export interface AiNavigationFlowRequest {
+  campus: 'cs1' | 'cs3';
+  buildingCode: string;
+  roomCode: string;
+  suggestedGate?: string;
+  requestId: number;
+}
+
+export interface DailyScheduleItem {
+  subject: string;
+  timeSlot: string;
+  rawRoomCode: string;
+  matchedCampus: 'cs1' | 'cs3' | null;
+  matchedBuilding: string | null;
+  matchedRoomCode: string | null;
+  matchedRoomName?: string | null;
+  floorLevel?: number | null;
+}
+
 export interface NavigationStoreState {
   // Current Campus and Context
   currentCampusCode: string;
@@ -125,6 +152,11 @@ export interface NavigationStoreState {
   cameraTarget: Vector3Tuple;
   isCameraAnimating: boolean;
   selectedLandmarkPhoto: string | null;
+
+  // AI Spatial Co-Pilot & Schedule Scanner Bridge State
+  pendingOpen2DRequest: AiOpen2DMapRequest | null;
+  pendingAiNavRequest: AiNavigationFlowRequest | null;
+  dailyScheduleItems: DailyScheduleItem[];
   
   // Actions
   setCampus: (campusCode: string) => void;
@@ -141,5 +173,11 @@ export interface NavigationStoreState {
   setCameraTransform: (position: Vector3Tuple, target: Vector3Tuple) => void;
   setCameraAnimating: (isAnimating: boolean) => void;
   setSelectedLandmarkPhoto: (url: string | null) => void;
+  requestOpen2DMap: (req: Omit<AiOpen2DMapRequest, 'requestId'>) => void;
+  clearOpen2DMapRequest: () => void;
+  requestAiNavigationFlow: (req: Omit<AiNavigationFlowRequest, 'requestId'>) => void;
+  clearAiNavigationFlowRequest: () => void;
+  setDailySchedule: (items: DailyScheduleItem[]) => void;
+  clearDailySchedule: () => void;
   resetNavigation: () => void;
 }

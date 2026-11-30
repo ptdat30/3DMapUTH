@@ -130,7 +130,7 @@ function buildBuildingCRooms(): Record<string, RoomCInfo> {
       floorLabel: label,
       category: 'restroom',
       description: `Nhà vệ sinh 2 nhánh trên ${label} Tòa C`,
-      nearestAccess: 'CT1 / CT2',
+      nearestAccess: 'Cổng 2 / CT1',
       coords: {
         x: 118,
         y: 24,
@@ -141,13 +141,13 @@ function buildBuildingCRooms(): Record<string, RoomCInfo> {
     };
 
     const topRooms = [
-      { suffix: '04', x: 220, w: 118, access: 'CT1' },
-      { suffix: '05', x: 342, w: 118, access: 'CT1' },
+      { suffix: '04', x: 220, w: 118, access: 'Cổng 2 / CT1' },
+      { suffix: '05', x: 342, w: 118, access: 'Cổng 2 / CT1' },
       { suffix: '06', x: 464, w: 118, access: 'CT1 / CT2' },
       { suffix: '07', x: 586, w: 118, access: 'CT2' },
       { suffix: '08', x: 708, w: 118, access: 'CT2' },
-      { suffix: '09', x: 830, w: 118, access: 'Cổng 2 / CT2' },
-      { suffix: '10', x: 952, w: 72, access: 'Cổng 2 / CT2' },
+      { suffix: '09', x: 830, w: 118, access: 'Cổng 3 / CT2' },
+      { suffix: '10', x: 952, w: 72, access: 'Cổng 3 / CT2' },
     ];
 
     for (const tr of topRooms) {
@@ -186,8 +186,8 @@ function buildBuildingCRooms(): Record<string, RoomCInfo> {
       floor: key,
       floorLabel: label,
       category: 'stairs',
-      description: `Cầu thang bộ 2 tại góc trên phải ${label} Tòa C (Cổng 2)`,
-      nearestAccess: 'Cổng 2',
+      description: `Cầu thang bộ 2 tại góc trên phải ${label} Tòa C (Cổng 3)`,
+      nearestAccess: 'Cổng 3',
       coords: { x: 1028, y: 24, width: 72, height: 96 },
     };
   }

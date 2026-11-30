@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./public/images/uth-ai-mascot-badge.jpg" alt="3DMapUTH AI Mascot" width="140" />
+</p>
+
 # 3DMapUTH
 
 Hệ thống bản đồ số **3D Isometric** kết hợp **định vị mặt bằng 2D trong nhà (Indoor Wayfinding)** phục vụ số hóa không gian học đường tại **Trường Đại học Giao thông Vận tải TP.HCM (UTH)**. Ứng dụng hỗ trợ quét mã QR thực địa ngoài sân trường, tự động tìm phòng & làm nổi bật tòa nhà trên sa bàn 3D, hướng dẫn chọn đúng cổng vào / lên tầng theo giao diện mượt chuẩn iOS, và mở bản đồ 2D highlight chính xác vị trí phòng học.
@@ -30,7 +34,7 @@ Hệ thống bản đồ số **3D Isometric** kết hợp **định vị mặt 
 | Cơ sở | Tòa nhà | Sa bàn 3D | Bản đồ 2D Highlight | Số tầng & Đặc điểm đã triển khai | Trạng thái |
 | :--- | :--- | :---: | :---: | :--- | :---: |
 | **Cơ sở 1** | **Tòa B** | ✅ | ✅ | **4 tầng × 3 khối** (Khối Nam, Khối Bắc, Cánh Đông) + Sơ đồ tổng thể chữ L, 3 cổng vào, 12 bản vẽ gốc | **Hoàn thành** |
-| **Cơ sở 1** | **Tòa C** | ✅ | ✅ | **4 tầng** chữ L ngược (`C001–C010`, `C101–C210`, `C301–C303`), 2 cổng vào, `WC 1/2`, `CT1/CT2` | **Hoàn thành** |
+| **Cơ sở 1** | **Tòa C** | ✅ | ✅ | **4 tầng** chữ L ngược (`C001–C010`, `C101–C210`, `C301–C303`), 3 cổng vào, `WC 1/2`, `CT1/CT2` | **Hoàn thành** |
 | **Cơ sở 1** | **Tòa D** | ✅ | ✅ | **7 tầng** (`Trệt → Tầng 6`): Bảo vệ, Thư viện T4, Active Learning `D.501`, Thang máy, 2 cổng thông | **Hoàn thành** |
 | **Cơ sở 1** | **Tòa E** | ✅ | ✅ | **4 tầng** (`Trệt → Tầng 3`): Gym `E.001`, TT Tư vấn TS `E.002`, `E.101–E.302`, 2 cổng vào | **Hoàn thành** |
 | **Cơ sở 1** | **Tòa F** | ✅ | ✅ | **7 tầng** (`Trệt → Tầng 6`): Căn tin & Nhà ăn `F.001–F.003`, `F.101–F.603`, Thang máy, 2 cổng vào | **Hoàn thành** |

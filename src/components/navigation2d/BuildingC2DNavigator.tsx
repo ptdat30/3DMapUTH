@@ -224,7 +224,7 @@ export function BuildingC2DNavigator({
                   strokeLinejoin="round"
                 />
 
-                {/* Ground Floor 2 Entrances (marked red in user screenshot) */}
+                {/* Ground Floor 3 Entrances (marked red in user screenshot) */}
                 {isGround && (
                   <g pointerEvents="none">
                     {/* Entrance 1: Right side of bottom-left CT1 landing */}
@@ -251,7 +251,32 @@ export function BuildingC2DNavigator({
                       </text>
                     </g>
 
-                    {/* Entrance 2: Bottom of top-right CT2 landing */}
+                    {/* Entrance 2: Inner L-corner between WC 1 / WC 2 / C003 / C004 */}
+                    <rect x="176" y="162" width="52" height="12" fill="#EEF5FB" />
+                    <rect x="176" y="162" width="12" height="52" fill="#EEF5FB" />
+                    <g transform="translate(194, 180)">
+                      <path
+                        d="M 26 26 L 0 0 M 12 0 L 0 0 L 0 12"
+                        fill="none"
+                        stroke="#10B981"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <rect x="28" y="16" width="108" height="30" rx="15" fill="#10B981" />
+                      <text
+                        x="82"
+                        y="36"
+                        fill="#FFFFFF"
+                        fontSize="13"
+                        fontWeight="800"
+                        textAnchor="middle"
+                      >
+                        CỔNG VÀO 2
+                      </text>
+                    </g>
+
+                    {/* Entrance 3: Bottom of top-right CT2 landing */}
                     <rect x="1028" y="162" width="72" height="12" fill="#EEF5FB" />
                     <g transform="translate(1064, 184)">
                       <path
@@ -271,7 +296,7 @@ export function BuildingC2DNavigator({
                         fontWeight="800"
                         textAnchor="middle"
                       >
-                        CỔNG VÀO 2
+                        CỔNG VÀO 3
                       </text>
                     </g>
                   </g>

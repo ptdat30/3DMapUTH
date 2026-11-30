@@ -40,6 +40,10 @@ export const useNavigationStore = create<NavigationStoreState>((set, get) => ({
   isCameraAnimating: false,
   selectedLandmarkPhoto: null,
 
+  pendingOpen2DRequest: null,
+  pendingAiNavRequest: null,
+  dailyScheduleItems: [],
+
   setCampus: (campusCode: string) => {
     set({ currentCampusCode: campusCode });
   },
@@ -244,6 +248,40 @@ setSelectedBuilding: (code: string | null) => {
 
   setSelectedLandmarkPhoto: (url: string | null) => {
     set({ selectedLandmarkPhoto: url });
+  },
+
+  requestOpen2DMap: (req) => {
+    set({
+      pendingOpen2DRequest: {
+        ...req,
+        requestId: Date.now(),
+      },
+    });
+  },
+
+  clearOpen2DMapRequest: () => {
+    set({ pendingOpen2DRequest: null });
+  },
+
+  requestAiNavigationFlow: (req) => {
+    set({
+      pendingAiNavRequest: {
+        ...req,
+        requestId: Date.now(),
+      },
+    });
+  },
+
+  clearAiNavigationFlowRequest: () => {
+    set({ pendingAiNavRequest: null });
+  },
+
+  setDailySchedule: (items) => {
+    set({ dailyScheduleItems: items });
+  },
+
+  clearDailySchedule: () => {
+    set({ dailyScheduleItems: [] });
   },
 
   resetNavigation: () => {

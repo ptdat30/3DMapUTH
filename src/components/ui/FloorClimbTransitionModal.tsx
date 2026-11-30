@@ -253,10 +253,20 @@ function BuildingBOverviewGateStage({
   );
 }
 
-type SimpleGateId = 'gate_1' | 'gate_2';
+type SimpleGateId = 'gate_1' | 'gate_2' | 'gate_3';
+
+interface OverviewGatePoint {
+  id: SimpleGateId;
+  x: number;
+  y: number;
+  walkFrom: [number, number];
+  label: string;
+  badgeDx?: number;
+  badgeDy: number;
+}
 
 /**
- * Interactive Overview + Gate Picker Stage for Building D, E, and F
+ * Interactive Overview + Gate Picker Stage for Building C, D, E, and F
  * matching Building B's radar pulse + animated entry guide style.
  */
 function GenericBuildingOverviewGateStage({
@@ -271,26 +281,24 @@ function GenericBuildingOverviewGateStage({
   onSelectGate: (gate: SimpleGateId) => void;
 }) {
   // Per-building gate coordinates inside viewBox 0 0 320 185
-  const gateMap: Record<
-    'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
-    Record<SimpleGateId, { x: number; y: number; walkFrom: [number, number]; label: string; badgeDy: number }>
-  > = {
-    toa_c: {
-      gate_1: { x: 76, y: 152, walkFrom: [116, 152], label: 'Cổng 1', badgeDy: 18 },
-      gate_2: { x: 274, y: 74, walkFrom: [274, 114], label: 'Cổng 2', badgeDy: 24 },
-    },
-    toa_d: {
-      gate_1: { x: 160, y: 34, walkFrom: [160, 8], label: 'Cổng 1', badgeDy: 16 },
-      gate_2: { x: 160, y: 152, walkFrom: [160, 178], label: 'Cổng 2', badgeDy: -16 },
-    },
-    toa_e: {
-      gate_1: { x: 66, y: 132, walkFrom: [66, 168], label: 'Cổng 1', badgeDy: -18 },
-      gate_2: { x: 254, y: 132, walkFrom: [254, 168], label: 'Cổng 2', badgeDy: -18 },
-    },
-    toa_f: {
-      gate_1: { x: 24, y: 126, walkFrom: [4, 126], label: 'Cổng 1', badgeDy: 24 },
-      gate_2: { x: 274, y: 50, walkFrom: [304, 50], label: 'Cổng 2', badgeDy: -18 },
-    },
+  const gateListMap: Record<'toa_c' | 'toa_d' | 'toa_e' | 'toa_f', OverviewGatePoint[]> = {
+    toa_c: [
+      { id: 'gate_1', x: 76, y: 152, walkFrom: [116, 152], label: 'Cổng 1', badgeDx: 26, badgeDy: 16 },
+      { id: 'gate_2', x: 76, y: 74, walkFrom: [112, 108], label: 'Cổng 2', badgeDx: 44, badgeDy: 26 },
+      { id: 'gate_3', x: 274, y: 74, walkFrom: [274, 114], label: 'Cổng 3', badgeDy: 24 },
+    ],
+    toa_d: [
+      { id: 'gate_1', x: 160, y: 34, walkFrom: [160, 8], label: 'Cổng 1', badgeDy: 16 },
+      { id: 'gate_2', x: 160, y: 152, walkFrom: [160, 178], label: 'Cổng 2', badgeDy: -16 },
+    ],
+    toa_e: [
+      { id: 'gate_1', x: 66, y: 132, walkFrom: [66, 168], label: 'Cổng 1', badgeDy: -18 },
+      { id: 'gate_2', x: 254, y: 132, walkFrom: [254, 168], label: 'Cổng 2', badgeDy: -18 },
+    ],
+    toa_f: [
+      { id: 'gate_1', x: 24, y: 126, walkFrom: [4, 126], label: 'Cổng 1', badgeDy: 24 },
+      { id: 'gate_2', x: 274, y: 50, walkFrom: [304, 50], label: 'Cổng 2', badgeDy: -18 },
+    ],
   };
 
   const titleMap: Record<'toa_c' | 'toa_d' | 'toa_e' | 'toa_f', string> = {
@@ -300,8 +308,8 @@ function GenericBuildingOverviewGateStage({
     toa_f: 'Toàn cảnh Tòa F',
   };
 
-  const gates = gateMap[buildingCode];
-  const activeGateCoord = gates[selectedGate];
+  const gateList = gateListMap[buildingCode];
+  const activeGateCoord = gateList.find((g) => g.id === selectedGate) ?? gateList[0];
 
   return (
     <div className="relative w-full flex-1 min-h-[240px] sm:flex-none sm:h-48 rounded-[24px] overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#E8F2FF] to-[#DCEBFF] border border-blue-200/70 shadow-inner flex items-center justify-center p-2">
@@ -342,8 +350,10 @@ function GenericBuildingOverviewGateStage({
             <rect x="27" y="142" width="34" height="22" rx="4" fill="#0F172A" />
             <text x="44" y="156" fill="#FFFFFF" fontSize="7.5" fontWeight="800" textAnchor="middle">CT1</text>
 
-            {/* Open gate cutouts: Gate 1 (right of CT1) & Gate 2 (below CT2) */}
+            {/* Open gate cutouts: Gate 1 (right of CT1), Gate 2 (inner L-corner), Gate 3 (below CT2) */}
             <rect x="73" y="140" width="6" height="24" fill="#E8F2FF" />
+            <rect x="73" y="71" width="18" height="6" fill="#E8F2FF" />
+            <rect x="73" y="71" width="6" height="18" fill="#E8F2FF" />
             <rect x="256" y="71" width="36" height="6" fill="#E8F2FF" />
           </>
         )}
@@ -468,11 +478,11 @@ function GenericBuildingOverviewGateStage({
         </g>
 
         {/* Clickable Gate Pins on the Overview Map */}
-        {(['gate_1', 'gate_2'] as SimpleGateId[]).map((gId) => {
-          const pt = gates[gId];
-          const isActive = selectedGate === gId;
+        {gateList.map((pt) => {
+          const isActive = selectedGate === pt.id;
+          const badgeX = pt.x + (pt.badgeDx ?? 0);
           return (
-            <g key={`pin-${gId}`} onClick={() => onSelectGate(gId)} className="cursor-pointer">
+            <g key={`pin-${pt.id}`} onClick={() => onSelectGate(pt.id)} className="cursor-pointer">
               <circle
                 cx={pt.x}
                 cy={pt.y}
@@ -482,7 +492,7 @@ function GenericBuildingOverviewGateStage({
                 strokeWidth="2"
               />
               <rect
-                x={pt.x - 21}
+                x={badgeX - 21}
                 y={pt.y + pt.badgeDy - 7}
                 width="42"
                 height="15"
@@ -492,7 +502,7 @@ function GenericBuildingOverviewGateStage({
                 strokeWidth="1.2"
               />
               <text
-                x={pt.x}
+                x={badgeX}
                 y={pt.y + pt.badgeDy + 3.5}
                 fill={isActive ? '#FFFFFF' : '#1E293B'}
                 fontSize="8.2"
@@ -814,8 +824,9 @@ export function FloorClimbTransitionModal({
     Array<{ id: SimpleGateId; label: string; desc: string; stairsHint: string }>
   > = {
     toa_c: [
-      { id: 'gate_1', label: 'Cổng 1', desc: 'Góc dưới trái • CT1', stairsHint: 'Cầu thang CT1' },
-      { id: 'gate_2', label: 'Cổng 2', desc: 'Góc trên phải • CT2', stairsHint: 'Cầu thang CT2' },
+      { id: 'gate_1', label: 'Cổng 1', desc: 'Dưới trái • CT1', stairsHint: 'Cầu thang CT1' },
+      { id: 'gate_2', label: 'Cổng 2', desc: 'Góc giữa chữ L', stairsHint: 'CT1 hoặc CT2' },
+      { id: 'gate_3', label: 'Cổng 3', desc: 'Trên phải • CT2', stairsHint: 'Cầu thang CT2' },
     ],
     toa_d: [
       { id: 'gate_1', label: 'Cổng 1', desc: 'Phía trên • Bảo vệ', stairsHint: 'CT1 / Thang máy' },
@@ -963,7 +974,13 @@ export function FloorClimbTransitionModal({
                       })}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 gap-2 pt-1">
+                    <div
+                      className={`grid pt-1 ${
+                        simpleGateOptions[overviewBuilding].length === 3
+                          ? 'grid-cols-3 gap-1.5'
+                          : 'grid-cols-2 gap-2'
+                      }`}
+                    >
                       {simpleGateOptions[overviewBuilding].map((gate) => {
                         const isActive = selectedSimpleGate === gate.id;
                         return (
@@ -971,7 +988,7 @@ export function FloorClimbTransitionModal({
                             key={gate.id}
                             type="button"
                             onClick={() => setSelectedSimpleGate(gate.id)}
-                            className={`px-3 py-2.5 rounded-2xl border text-center transition-all cursor-pointer ${
+                            className={`px-2 py-2.5 rounded-2xl border text-center transition-all cursor-pointer ${
                               isActive
                                 ? 'bg-blue-50 border-[#1A63EB] ring-2 ring-blue-500/15'
                                 : 'bg-slate-50 border-slate-200/80 hover:bg-slate-100'

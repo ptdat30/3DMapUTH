@@ -2,7 +2,8 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Search, X, ChevronRight, MapPin } from 'lucide-react';
+import { ArrowLeft, Search, X, ChevronRight, MapPin, ScanLine } from 'lucide-react';
+import { AnimatedUthMascot, MascotMood } from '@/components/ui/AnimatedUthMascot';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { MOCK_ROOMS } from '@/data/mockNavigationData';
 import { buildCs1OutdoorRoute } from '@/data/cs1OutdoorRouting';
@@ -34,11 +35,33 @@ function getRoomTypeBadge(type?: string) {
 export interface TopSearchBarProps {
   autoOpen?: boolean;
   onAutoOpenHandled?: () => void;
+  onOpenAiCopilot?: () => void;
+  onOpenScheduleScanner?: () => void;
 }
 
-export function TopSearchBar({ autoOpen = false, onAutoOpenHandled }: TopSearchBarProps) {
+export function TopSearchBar({
+  autoOpen = false,
+  onAutoOpenHandled,
+  onOpenAiCopilot,
+  onOpenScheduleScanner,
+}: TopSearchBarProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [showAiGreeting, setShowAiGreeting] = useState(true);
+  const [mascotEmotion, setMascotEmotion] = useState<MascotMood>('greeting');
+
+  const greetingByEmotion: Partial<Record<MascotMood, string>> = {
+    greeting: 'Chào bạn! Đi đâu mình chỉ cho!',
+    curious: 'Bạn đang tìm phòng nào thế?',
+    excited: 'Thử nhờ mình mở bản đồ 2D xem!',
+    wink: 'Đói bụng? Hỏi đường ra Căn tin nha!',
+    sleepy: 'Cần dẫn đường cứ gọi mình nha~',
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowAiGreeting(false), 12000);
+    return () => clearTimeout(timer);
+  }, []);
 
   const currentQr = useNavigationStore((state) => state.currentQr);
   const targetRoom = useNavigationStore((state) => state.targetRoom);
@@ -149,11 +172,11 @@ export function TopSearchBar({ autoOpen = false, onAutoOpenHandled }: TopSearchB
 
   return (
     <>
-      {/* Floating White Top Search Bar */}
-      <div className="w-full max-w-md pointer-events-auto">
+      {/* Floating White Top Search Bar + AI Spatial Co-Pilot & Schedule Scanner Triggers */}
+      <div className="w-full max-w-md pointer-events-auto flex items-center gap-1.5">
         <div
           onClick={() => setIsSearchOpen(true)}
-          className="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-3 shadow-[0_4px_20px_rgba(0,0,0,0.06)] border border-slate-100 flex items-center gap-2.5 cursor-pointer hover:bg-white transition-all active:scale-[0.99]"
+          className="flex-1 min-w-0 bg-white/95 backdrop-blur-md rounded-2xl px-3.5 py-2.5 shadow-[0_4px_20px_rgba(0,0,0,0.06)] border border-slate-100 flex items-center gap-2 cursor-pointer hover:bg-white transition-all active:scale-[0.99]"
         >
           {/* Back Arrow */}
           <button
@@ -187,12 +210,75 @@ export function TopSearchBar({ autoOpen = false, onAutoOpenHandled }: TopSearchB
               <>
                 <span className="text-slate-400 font-normal">Đến: </span>
                 <span className="text-slate-900 font-bold">
-                  {targetRoom ? `${targetRoom.code} - ${targetRoom.name}` : 'Tìm phòng (I001, K001, H101...)'}
+                  {targetRoom ? `${targetRoom.code} - ${targetRoom.name}` : 'Tìm phòng (B302, C101, K001...)'}
                 </span>
               </>
             )}
           </div>
         </div>
+
+        {/* Floating AI Spatial Co-Pilot Trigger with Enthusiastic Animated UTH Mascot */}
+        {onOpenAiCopilot && (
+          <div className="relative shrink-0">
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.94 }}
+              onClick={() => {
+                setShowAiGreeting(false);
+                onOpenAiCopilot();
+              }}
+              className="relative h-11 px-2 sm:px-2.5 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-sky-500 hover:from-blue-700 hover:to-indigo-700 text-white shadow-[0_6px_18px_rgba(37,99,235,0.4)] border border-sky-300/60 flex items-center gap-1 text-xs font-extrabold transition cursor-pointer"
+              title="Mở Trợ lý Hướng dẫn viên AI (UTH AI Co-Pilot)"
+            >
+              <AnimatedUthMascot
+                variant="head"
+                mood="idle"
+                autonomous
+                size="sm"
+                showEmote
+                showSparkles
+                onEmotionChange={setMascotEmotion}
+              />
+              <span className="hidden sm:inline pr-0.5">AI</span>
+              <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white animate-pulse" />
+            </motion.button>
+
+            {/* Bong bóng lời thoại biến hóa theo cảm xúc hiện tại của linh vật */}
+            <AnimatePresence mode="wait">
+              {showAiGreeting && greetingByEmotion[mascotEmotion] && (
+                <motion.button
+                  key={`greet-${mascotEmotion}`}
+                  type="button"
+                  initial={{ opacity: 0, y: -6, scale: 0.88 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.9 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                  onClick={() => {
+                    setShowAiGreeting(false);
+                    onOpenAiCopilot();
+                  }}
+                  className="absolute right-0 top-12.5 z-40 whitespace-nowrap px-3 py-1.5 rounded-2xl rounded-tr-sm bg-white/98 text-blue-700 text-[11px] font-extrabold shadow-lg border border-blue-200/90 cursor-pointer flex items-center gap-1"
+                >
+                  <span>{greetingByEmotion[mascotEmotion]}</span>
+                </motion.button>
+              )}
+            </AnimatePresence>
+          </div>
+        )}
+
+        {/* Floating Schedule Scanner Trigger */}
+        {onOpenScheduleScanner && (
+          <button
+            type="button"
+            onClick={onOpenScheduleScanner}
+            className="shrink-0 h-11 px-2.5 rounded-2xl bg-white/95 hover:bg-indigo-50 text-indigo-600 shadow-[0_4px_16px_rgba(0,0,0,0.06)] border border-indigo-100 flex items-center gap-1 text-xs font-bold transition active:scale-95 cursor-pointer"
+            title="Quét ảnh Thời khóa biểu UTH bằng Vision AI"
+          >
+            <ScanLine className="w-4 h-4" strokeWidth={1.5} />
+            <span className="hidden sm:inline">TKB</span>
+          </button>
+        )}
       </div>
 
       {/* Search Modal Overlay (iPhone Spotlight Spring Transition) */}

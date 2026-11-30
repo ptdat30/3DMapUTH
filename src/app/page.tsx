@@ -10,6 +10,9 @@ import { TopSearchBar } from '@/components/ui/TopSearchBar';
 import { FloorSelector } from '@/components/ui/FloorSelector';
 import { StepBottomSheet } from '@/components/ui/StepBottomSheet';
 import { FloorClimbTransitionModal } from '@/components/ui/FloorClimbTransitionModal';
+import { AiCopilotDrawer } from '@/components/ui/AiCopilotDrawer';
+import { ScheduleScannerModal } from '@/components/ui/ScheduleScannerModal';
+import { DailyScheduleTimeline } from '@/components/ui/DailyScheduleTimeline';
 import { Building2DNavigator } from '@/components/navigation2d/Building2DNavigator';
 import { BuildingB2DNavigator } from '@/components/navigation2d/BuildingB2DNavigator';
 import { BuildingC2DNavigator } from '@/components/navigation2d/BuildingC2DNavigator';
@@ -24,7 +27,12 @@ import { normalizeBuildingFRoomCode } from '@/data/buildingF2dData';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { useTwinStore } from '@/store/useTwinStore';
 import { MOCK_QR_NODES, MOCK_STEPS_CS1_TO_B302 } from '@/data/mockNavigationData';
-import { CS1_BUILDING_ENTRANCES, normalizeBuildingBRoomCode } from '@/data/cs1OutdoorRouting';
+import {
+  buildCs1OutdoorRoute,
+  CS1_BUILDING_ENTRANCES,
+  normalizeBuildingBRoomCode,
+} from '@/data/cs1OutdoorRouting';
+import { matchRoomFromCatalog } from '@/lib/ai/roomMatcher';
 
 // Digital Twin NOC Overlays
 import { TopCommandBar } from '@/components/hud/TopCommandBar';
@@ -34,6 +42,7 @@ import { RightInspectorDock } from '@/components/hud/RightInspectorDock';
 import { BottomTimelineBar } from '@/components/hud/BottomTimelineBar';
 import { CompareModalDrawer } from '@/components/hud/CompareModalDrawer';
 import { NocToggleBadge } from '@/components/hud/NocToggleBadge';
+import { AiNocAdvisorPanel } from '@/components/hud/AiNocAdvisorPanel';
 
 function NavigationAppContent() {
   const searchParams = useSearchParams();
@@ -45,15 +54,25 @@ function NavigationAppContent() {
   const targetRoom = useNavigationStore((state) => state.targetRoom);
   const setCampus = useNavigationStore((state) => state.setCampus);
   const setCurrentQr = useNavigationStore((state) => state.setCurrentQr);
+  const setTargetRoom = useNavigationStore((state) => state.setTargetRoom);
+  const setSelectedBuilding = useNavigationStore((state) => state.setSelectedBuilding);
   const setRouteSteps = useNavigationStore((state) => state.setRouteSteps);
   const resetNavigation = useNavigationStore((state) => state.resetNavigation);
   const isNavigating = useNavigationStore((state) => state.isNavigating);
+  const pendingOpen2DRequest = useNavigationStore((state) => state.pendingOpen2DRequest);
+  const clearOpen2DMapRequest = useNavigationStore((state) => state.clearOpen2DMapRequest);
+  const pendingAiNavRequest = useNavigationStore((state) => state.pendingAiNavRequest);
+  const clearAiNavigationFlowRequest = useNavigationStore(
+    (state) => state.clearAiNavigationFlowRequest
+  );
 
   const isTwinMode = useTwinStore((state) => state.isTwinMode);
   const [show2dModal, setShow2dModal] = useState(false);
   const [active2dBuilding, setActive2dBuilding] = useState<'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f'>('toa_b');
   const [autoOpenSearch, setAutoOpenSearch] = useState(false);
   const [showFloorConfirmModal, setShowFloorConfirmModal] = useState(false);
+  const [showAiCopilot, setShowAiCopilot] = useState(false);
+  const [showScheduleScanner, setShowScheduleScanner] = useState(false);
   const [selectedBuildingBGate, setSelectedBuildingBGate] = useState<BuildingBGateId | undefined>(
     undefined
   );
@@ -74,6 +93,100 @@ function NavigationAppContent() {
       }
     }
   }, [campusParam, qrParam, setCampus, setCurrentQr, resetNavigation]);
+
+  // Bridge: Xử lý yêu cầu mở thẳng Bản đồ 2D từ AI Co-Pilot (thông qua Zustand store)
+  useEffect(() => {
+    if (!pendingOpen2DRequest) return;
+    const { buildingCode, highlightRoomCode } = pendingOpen2DRequest;
+    clearOpen2DMapRequest();
+
+    const bld = buildingCode.toLowerCase();
+    if (bld === 'toa_k') {
+      setCampus('cs3');
+      if (highlightRoomCode) {
+        const matched = matchRoomFromCatalog(highlightRoomCode, 'cs3');
+        if (matched) setTargetRoom(matched);
+      }
+      queueMicrotask(() => setShow2dModal(true));
+      return;
+    }
+
+    if (
+      bld === 'toa_b' ||
+      bld === 'toa_c' ||
+      bld === 'toa_d' ||
+      bld === 'toa_e' ||
+      bld === 'toa_f'
+    ) {
+      setCampus('cs1');
+      if (highlightRoomCode) {
+        const matched = matchRoomFromCatalog(highlightRoomCode, 'cs1');
+        if (matched) setTargetRoom(matched);
+      }
+      queueMicrotask(() => {
+        setActive2dBuilding(bld);
+        setShow2dModal(true);
+      });
+    }
+  }, [pendingOpen2DRequest, clearOpen2DMapRequest, setCampus, setTargetRoom]);
+
+  // Bridge: Xử lý yêu cầu dẫn đường 3D -> Wizard -> 2D từ AI Co-Pilot & Schedule Timeline
+  useEffect(() => {
+    if (!pendingAiNavRequest) return;
+    const { campus, buildingCode, roomCode } = pendingAiNavRequest;
+    clearAiNavigationFlowRequest();
+
+    const matchedRoom = matchRoomFromCatalog(roomCode, campus);
+    const resolvedCampus = matchedRoom?.campus ?? campus;
+    const resolvedBuilding = matchedRoom?.buildingCode ?? buildingCode;
+
+    setCampus(resolvedCampus);
+
+    if (matchedRoom) {
+      setTargetRoom(matchedRoom);
+      if (resolvedCampus === 'cs3') {
+        const isIndoor = (matchedRoom.floorLevel ?? 0) > 0;
+        setRouteSteps([
+          {
+            id: `ai_step_to_${matchedRoom.code}`,
+            stepOrder: 1,
+            stage: isIndoor ? 'INDOOR' : 'OUTDOOR',
+            instruction: `Di chuyển đến ${matchedRoom.name} (${matchedRoom.code})`,
+            subText: `${matchedRoom.buildingName ?? 'Tòa nhà'} • ${
+              matchedRoom.floorLevel === 0 ? 'Tầng Trệt' : `Tầng ${matchedRoom.floorLevel}`
+            }`,
+            directionType: 'STRAIGHT',
+            viewMode: isIndoor ? 'BUILDING_FLOOR' : 'OVERALL_CAMPUS',
+            buildingCode: resolvedBuilding,
+            floorLevel: matchedRoom.floorLevel,
+            pathPoints: [[-4.5, 0.2, 7.0], matchedRoom.doorCoordinates],
+            cameraPos: [
+              matchedRoom.doorCoordinates[0] + 12,
+              (matchedRoom.floorLevel ?? 0) * 2.4 + 16,
+              matchedRoom.doorCoordinates[2] + 18,
+            ],
+            cameraTarget: matchedRoom.doorCoordinates,
+            distanceMeters: 35,
+          },
+        ]);
+      } else {
+        const outdoorSteps = buildCs1OutdoorRoute(currentQr, matchedRoom);
+        setRouteSteps(outdoorSteps);
+      }
+    }
+
+    if (resolvedBuilding) {
+      setSelectedBuilding(resolvedBuilding);
+    }
+  }, [
+    pendingAiNavRequest,
+    clearAiNavigationFlowRequest,
+    currentQr,
+    setCampus,
+    setTargetRoom,
+    setRouteSteps,
+    setSelectedBuilding,
+  ]);
 
   // Step 2: User confirms arrival at the highlighted building -> check floor before opening 2D
   const handleConfirmArrivedBuilding = () => {
@@ -160,6 +273,9 @@ function NavigationAppContent() {
 
           {/* Compare Mode Modal Drawer */}
           <CompareModalDrawer />
+
+          {/* AI WiFi NOC Analyst Floating Panel */}
+          <AiNocAdvisorPanel />
         </>
       ) : (
         /* ==================================================================== */
@@ -168,11 +284,16 @@ function NavigationAppContent() {
         <>
           {/* Top Responsive Header Container: Unified Search Bar + Floating Action Pills */}
           <header className="absolute top-3 inset-x-3 sm:top-4 sm:left-4 sm:right-4 z-30 pointer-events-none flex flex-col items-center gap-2">
-            {/* Layer 1: Top Floating Search Bar (Centered max-w-md, full width on mobile) */}
+            {/* Layer 1: Top Floating Search Bar + AI Co-Pilot & Schedule Scanner Buttons */}
             <TopSearchBar
               autoOpen={autoOpenSearch}
               onAutoOpenHandled={() => setAutoOpenSearch(false)}
+              onOpenAiCopilot={() => setShowAiCopilot(true)}
+              onOpenScheduleScanner={() => setShowScheduleScanner(true)}
             />
+
+            {/* Daily Schedule Timeline Strip (Visible after scanning UTH Timetable) */}
+            <DailyScheduleTimeline onRescan={() => setShowScheduleScanner(true)} />
 
             {/* Active Scanned QR Location Pill (Visible when user scanned QR 1 or QR 2) */}
             {currentQr && currentCampusCode === 'cs1' && (
@@ -307,6 +428,19 @@ function NavigationAppContent() {
             targetRoom={targetRoom}
             onConfirmArrivedFloor={handleConfirmArrivedFloor}
             onCancel={() => setShowFloorConfirmModal(false)}
+          />
+
+          {/* AI Spatial Co-Pilot Drawer (Gemini 2.5 Flash Tool Calling) */}
+          <AiCopilotDrawer
+            isOpen={showAiCopilot}
+            onClose={() => setShowAiCopilot(false)}
+            onOpenScheduleScanner={() => setShowScheduleScanner(true)}
+          />
+
+          {/* Vision AI UTH Timetable Scanner Modal */}
+          <ScheduleScannerModal
+            isOpen={showScheduleScanner}
+            onClose={() => setShowScheduleScanner(false)}
           />
 
           {/* Arrival Notice for buildings whose 2D map is coming soon */}

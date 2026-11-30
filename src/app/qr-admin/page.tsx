@@ -2,10 +2,23 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Printer, ExternalLink, QrCode, MapPin, Copy, Check } from 'lucide-react';
+import {
+  ArrowLeft,
+  Printer,
+  ExternalLink,
+  QrCode,
+  MapPin,
+  Copy,
+  Check,
+  Sparkles,
+} from 'lucide-react';
 import { CS1_QR_STATIONS } from '@/data/cs1OutdoorRouting';
+import { BlueprintDigitizer } from '@/components/admin/BlueprintDigitizer';
+
+type AdminTab = 'qr' | 'blueprint';
 
 export default function QrAdminPage() {
+  const [activeTab, setActiveTab] = useState<AdminTab>('qr');
   const [baseUrl, setBaseUrl] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
   );
@@ -19,7 +32,7 @@ export default function QrAdminPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 p-4 sm:p-8 font-sans">
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6">
         {/* Top Bar (hidden when printing) */}
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link
@@ -30,15 +43,52 @@ export default function QrAdminPage() {
             <span>Về Bản đồ 3D Campus</span>
           </Link>
 
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm transition cursor-pointer"
-          >
-            <Printer className="w-4 h-4" strokeWidth={1.5} />
-            <span>In 2 Bảng QR Dán Trường</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Admin Studio Tabs */}
+            <div className="inline-flex p-1 rounded-xl bg-white border border-slate-200 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setActiveTab('qr')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  activeTab === 'qr'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <QrCode className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>Mã QR CS1</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('blueprint')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  activeTab === 'blueprint'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>AI Số hóa Bản vẽ 2D</span>
+              </button>
+            </div>
+
+            {activeTab === 'qr' && (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm transition cursor-pointer"
+              >
+                <Printer className="w-4 h-4" strokeWidth={1.5} />
+                <span>In 2 Bảng QR</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {activeTab === 'blueprint' ? (
+          <BlueprintDigitizer />
+        ) : (
+          <>
 
         {/* Header & Domain Config */}
         <div className="bg-white rounded-3xl p-6 shadow-xs border border-slate-200/80 print:hidden">
@@ -139,6 +189,8 @@ export default function QrAdminPage() {
             );
           })}
         </div>
+          </>
+        )}
       </div>
     </div>
   );
