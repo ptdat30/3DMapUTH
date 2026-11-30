@@ -17,12 +17,13 @@ import { CS1_BUILDING_ENTRANCES } from '@/data/cs1OutdoorRouting';
 
 // ============================================================================
 // WebAR Compass Arrow — La bàn AR chỉ đường ngoài sân Cơ sở 1 UTH
-// Sử dụng getUserMedia (Camera sau) + DeviceOrientation API (iOS & Android)
-// Kèm chế độ Mô phỏng La bàn cho Laptop/PC và nút Căn hướng thực địa nhanh.
+// Fix toàn diện iOS Safari (webkitCompassHeading + requestPermission)
+// & Android Chrome (deviceorientationabsolute + bù nghiêng 3D khi cầm đứng máy)
 // ============================================================================
 
 interface DeviceOrientationEventIOS extends DeviceOrientationEvent {
   webkitCompassHeading?: number;
+  webkitCompassAccuracy?: number;
 }
 
 interface DeviceOrientationConstructorIOS {
@@ -41,14 +42,61 @@ const OFFSET_STORAGE_KEY = 'uth_webar_north_offset_deg';
 const IOS_EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
 
 function normalizeSignedAngle(deg: number): number {
-  let angle = ((deg + 180) % 360 + 360) % 360 - 180;
+  let angle = (((deg + 180) % 360) + 360) % 360 - 180;
   if (angle === -180) angle = 180;
   return angle;
 }
 
+/**
+ * Tính hướng la bàn bù nghiêng 3D chuẩn W3C khi người dùng cầm điện thoại đứng (AR Camera)
+ * thay vì đặt nằm ngang. Tránh hiện tượng kẹt góc (gimbal lock) trên Android Chrome.
+ */
+function computeTiltCompensatedHeading(
+  alphaDeg: number,
+  betaDeg: number,
+  gammaDeg: number
+): number {
+  const degToRad = Math.PI / 180;
+  const _x = betaDeg * degToRad;
+  const _y = gammaDeg * degToRad;
+  const _z = alphaDeg * degToRad;
+
+  const cY = Math.cos(_y);
+  const cZ = Math.cos(_z);
+  const sX = Math.sin(_x);
+  const sY = Math.sin(_y);
+  const sZ = Math.sin(_z);
+
+  // Vector hướng mặt lưng camera (trục -Z thiết bị) chiếu lên mặt phẳng ngang
+  const Vx = -cZ * sY - sZ * sX * cY;
+  const Vy = -sZ * sY + cZ * sX * cY;
+
+  let compassHeading = Math.atan2(Vx, Vy) * (180 / Math.PI);
+  if (compassHeading < 0) {
+    compassHeading += 360;
+  }
+
+  // Bù góc xoay màn hình nếu thiết bị xoay ngang (landscape)
+  const screenAngle =
+    typeof window !== 'undefined' && typeof window.screen?.orientation?.angle === 'number'
+      ? window.screen.orientation.angle
+      : 0;
+
+  return (compassHeading + screenAngle + 360) % 360;
+}
+
 function getCardinalLabel(heading: number): string {
   const normalized = ((heading % 360) + 360) % 360;
-  const dirs = ['Bắc (N)', 'Đông Bắc', 'Đông (E)', 'Đông Nam', 'Nam (S)', 'Tây Nam', 'Tây (W)', 'Tây Bắc'];
+  const dirs = [
+    'Bắc (N)',
+    'Đông Bắc',
+    'Đông (E)',
+    'Đông Nam',
+    'Nam (S)',
+    'Tây Nam',
+    'Tây (W)',
+    'Tây Bắc',
+  ];
   return dirs[Math.round(normalized / 45) % 8] ?? 'Bắc (N)';
 }
 
@@ -87,11 +135,17 @@ export function WebArCompassModal({
 }: WebArCompassModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const hasAbsoluteSensorRef = useRef<boolean>(false);
+  const smoothedHeadingRef = useRef<number | null>(null);
 
   const [cameraState, setCameraState] = useState<'idle' | 'active' | 'fallback'>('idle');
   const [cameraNotice, setCameraNotice] = useState<string | null>(null);
   const [sensorActive, setSensorActive] = useState(false);
+  const [sensorSource, setSensorSource] = useState<'none' | 'ios' | 'android-abs' | 'relative'>(
+    'none'
+  );
   const [needsIosPermission, setNeedsIosPermission] = useState(false);
+  const [permissionError, setPermissionError] = useState<string | null>(null);
   const [userHeading, setUserHeading] = useState<number>(0);
   const [showCalibrate, setShowCalibrate] = useState(false);
   const [northOffset, setNorthOffset] = useState<number>(() => {
@@ -112,14 +166,12 @@ export function WebArCompassModal({
     const dz = targetCoord[2] - originCoord[2];
 
     const distanceMeters = Math.max(8, Math.round(Math.hypot(dx, dz) * 1.35));
-    // Trục -Z trong sa bàn CS1 hướng vào sâu trong sân trường (mốc 0°)
     const mapBearingDeg = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
 
     return {
       distanceMeters,
       mapBearingDeg,
       buildingName: entranceInfo?.buildingName ?? targetRoom?.buildingName ?? 'Tòa nhà đích',
-      entranceName: entranceInfo?.entranceName ?? 'Cửa vào chính',
     };
   }, [originQr, targetRoom]);
 
@@ -133,54 +185,107 @@ export function WebArCompassModal({
     }
   }, []);
 
-  const handleOrientation = useCallback((event: Event) => {
-    const e = event as DeviceOrientationEventIOS;
-    let heading: number | null = null;
-
-    if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
-      heading = e.webkitCompassHeading;
-    } else if (typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) {
-      heading = (360 - e.alpha) % 360;
-    }
-
-    if (heading !== null) {
+  const applySmoothedHeading = useCallback(
+    (rawHeading: number, source: 'ios' | 'android-abs' | 'relative') => {
+      const normalized = ((rawHeading % 360) + 360) % 360;
+      if (smoothedHeadingRef.current === null) {
+        smoothedHeadingRef.current = normalized;
+      } else {
+        // Lọc mượt vòng tròn (shortest-arc low-pass filter) giúp kim la bàn không bị giật
+        const diff = normalizeSignedAngle(normalized - smoothedHeadingRef.current);
+        smoothedHeadingRef.current = (smoothedHeadingRef.current + diff * 0.28 + 360) % 360;
+      }
       setSensorActive(true);
-      setUserHeading(Math.round(heading));
-    }
-  }, []);
+      setSensorSource(source);
+      setUserHeading(Math.round(smoothedHeadingRef.current));
+    },
+    []
+  );
+
+  const handleAbsoluteOrientation = useCallback(
+    (event: Event) => {
+      const e = event as DeviceOrientationEventIOS;
+      if (typeof e.alpha !== 'number' || Number.isNaN(e.alpha)) return;
+
+      hasAbsoluteSensorRef.current = true;
+      const heading =
+        typeof e.beta === 'number' && typeof e.gamma === 'number'
+          ? computeTiltCompensatedHeading(e.alpha, e.beta, e.gamma)
+          : (360 - e.alpha) % 360;
+
+      applySmoothedHeading(heading, 'android-abs');
+    },
+    [applySmoothedHeading]
+  );
+
+  const handleStandardOrientation = useCallback(
+    (event: Event) => {
+      const e = event as DeviceOrientationEventIOS;
+
+      // Ưu tiên 1: iOS Safari webkitCompassHeading (đã bù nghiêng và chuẩn Bắc thực)
+      if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
+        applySmoothedHeading(e.webkitCompassHeading, 'ios');
+        return;
+      }
+
+      // Nếu thiết bị Android đã có deviceorientationabsolute thì bỏ qua event tương đối để không bị giật/ghi đè
+      if (hasAbsoluteSensorRef.current) return;
+
+      if (typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) {
+        const heading =
+          typeof e.beta === 'number' && typeof e.gamma === 'number'
+            ? computeTiltCompensatedHeading(e.alpha, e.beta, e.gamma)
+            : (360 - e.alpha) % 360;
+        applySmoothedHeading(heading, e.absolute ? 'android-abs' : 'relative');
+      }
+    },
+    [applySmoothedHeading]
+  );
 
   const attachOrientationListeners = useCallback(() => {
-    window.addEventListener('deviceorientationabsolute', handleOrientation, true);
-    window.addEventListener('deviceorientation', handleOrientation, true);
-  }, [handleOrientation]);
+    window.addEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
+    window.addEventListener('deviceorientation', handleStandardOrientation, true);
+  }, [handleAbsoluteOrientation, handleStandardOrientation]);
 
   const detachOrientationListeners = useCallback(() => {
-    window.removeEventListener('deviceorientationabsolute', handleOrientation, true);
-    window.removeEventListener('deviceorientation', handleOrientation, true);
-  }, [handleOrientation]);
+    window.removeEventListener('deviceorientationabsolute', handleAbsoluteOrientation, true);
+    window.removeEventListener('deviceorientation', handleStandardOrientation, true);
+  }, [handleAbsoluteOrientation, handleStandardOrientation]);
 
-  // Xin quyền cảm biến la bàn cho iOS 13+ (phải kích hoạt từ thao tác chạm của người dùng)
+  // Xin quyền cảm biến la bàn trực tiếp từ thao tác chạm của người dùng (bắt buộc trên iOS 13+)
   const requestIosCompassPermission = async () => {
     if (typeof window === 'undefined') return;
-    const ctor = window.DeviceOrientationEvent as unknown as DeviceOrientationConstructorIOS | undefined;
+    setPermissionError(null);
+    const ctor = window.DeviceOrientationEvent as unknown as
+      | DeviceOrientationConstructorIOS
+      | undefined;
+
     if (ctor?.requestPermission) {
       try {
         const result = await ctor.requestPermission();
         if (result === 'granted') {
           setNeedsIosPermission(false);
           attachOrientationListeners();
+        } else {
+          setPermissionError(
+            'Bạn đã từ chối quyền cảm biến. Vào Cài đặt Safari → Quyền truy cập chuyển động & hướng để bật lại.'
+          );
         }
       } catch {
-        setNeedsIosPermission(false);
+        setPermissionError('Không thể xin quyền cảm biến. Đảm bảo trang đang mở bằng HTTPS.');
       }
+    } else {
+      setNeedsIosPermission(false);
+      attachOrientationListeners();
     }
   };
 
-  // Bật Camera sau & cảm biến khi mở modal AR
   useEffect(() => {
     if (!isOpen) {
       stopCamera();
       detachOrientationListeners();
+      hasAbsoluteSensorRef.current = false;
+      smoothedHeadingRef.current = null;
       return;
     }
 
@@ -215,7 +320,7 @@ export function WebArCompassModal({
         if (!isCancelled) {
           setCameraState('fallback');
           setCameraNotice(
-            'Không truy cập được Camera (cần HTTPS hoặc cấp quyền) — đang bật chế độ mô phỏng La bàn AR.'
+            'Không truy cập được Camera (hãy cấp quyền Camera trong trình duyệt) — đang bật chế độ mô phỏng.'
           );
         }
       }
@@ -223,7 +328,9 @@ export function WebArCompassModal({
 
     const initCompass = () => {
       if (typeof window === 'undefined') return;
-      const ctor = window.DeviceOrientationEvent as unknown as DeviceOrientationConstructorIOS | undefined;
+      const ctor = window.DeviceOrientationEvent as unknown as
+        | DeviceOrientationConstructorIOS
+        | undefined;
       if (ctor?.requestPermission) {
         queueMicrotask(() => setNeedsIosPermission(true));
       } else {
@@ -247,11 +354,10 @@ export function WebArCompassModal({
     try {
       window.localStorage.setItem(OFFSET_STORAGE_KEY, String(normalized));
     } catch {
-      // Bỏ qua nếu chặn storage
+      // Bỏ qua nếu trình duyệt chặn storage
     }
   };
 
-  // Góc lệch tương đối giữa hướng mục tiêu và hướng điện thoại đang chỉ
   const targetBearingWithOffset = (navVector.mapBearingDeg + northOffset) % 360;
   const relativeDelta = normalizeSignedAngle(targetBearingWithOffset - userHeading);
   const guidance = getDirectionGuidance(relativeDelta);
@@ -267,7 +373,7 @@ export function WebArCompassModal({
           transition={{ duration: 0.25, ease: IOS_EASE }}
           className="fixed inset-0 z-50 w-full h-[100dvh] bg-slate-950 text-white overflow-hidden select-none flex flex-col justify-between"
         >
-          {/* LAYER 0: LIVE REAR CAMERA FEED (HOẶC NỀN GIẢ LẬP AR KHI DEMO TRÊN PC) */}
+          {/* LAYER 0: LIVE REAR CAMERA FEED */}
           <video
             ref={videoRef}
             playsInline
@@ -295,19 +401,30 @@ export function WebArCompassModal({
             </div>
           )}
 
-          {/* Soft vignette để chữ và mũi tên AR luôn tương phản rõ ngoài trời nắng */}
           <div className="absolute inset-0 bg-gradient-to-b from-slate-950/70 via-transparent to-slate-950/85 pointer-events-none" />
 
           {/* LAYER 1: TOP AR HUD BAR */}
           <div className="relative z-10 px-4 pt-4 flex items-start justify-between gap-2">
             <div className="bg-slate-900/80 backdrop-blur-xl rounded-2xl px-3.5 py-2 border border-white/15 shadow-lg">
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-sky-300">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    sensorActive ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                  }`}
+                />
                 <Compass className="w-3.5 h-3.5" strokeWidth={1.5} />
                 <span>
-                  WebAR Live • {Math.round(userHeading)}° {getCardinalLabel(userHeading)}
+                  {sensorActive
+                    ? sensorSource === 'ios'
+                      ? 'La bàn iOS'
+                      : sensorSource === 'android-abs'
+                      ? 'La bàn chuẩn Bắc'
+                      : 'Cảm biến hướng'
+                    : 'Chờ cảm biến'}{' '}
+                  • {Math.round(userHeading)}° {getCardinalLabel(userHeading)}
                 </span>
               </div>
-              <div className="text-xs font-extrabold text-white mt-0.5 truncate max-w-[230px]">
+              <div className="text-xs font-extrabold text-white mt-0.5 truncate max-w-[235px]">
                 {originQr?.name ?? 'Sân trường Cơ sở 1'}
               </div>
             </div>
@@ -343,11 +460,18 @@ export function WebArCompassModal({
               <button
                 type="button"
                 onClick={() => void requestIosCompassPermission()}
-                className="w-full py-2.5 px-4 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 px-4 rounded-2xl bg-sky-400 hover:bg-sky-300 text-slate-950 text-xs sm:text-sm font-black shadow-xl shadow-sky-500/30 flex items-center justify-center gap-2 cursor-pointer animate-pulse"
               >
-                <Compass className="w-4 h-4" strokeWidth={1.8} />
-                <span>Bấm để cấp quyền La bàn trên iPhone / iPad</span>
+                <Compass className="w-4 h-4" strokeWidth={2} />
+                <span>Chạm để Bật Cảm biến La bàn (iPhone / iPad)</span>
               </button>
+            )}
+
+            {permissionError && (
+              <div className="px-3 py-2 rounded-xl bg-rose-500/25 border border-rose-400/50 text-rose-100 text-[11px] flex items-center gap-2 backdrop-blur-md">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-300" strokeWidth={1.5} />
+                <span>{permissionError}</span>
+              </div>
             )}
 
             {cameraNotice && (
@@ -381,7 +505,7 @@ export function WebArCompassModal({
                   className="w-full accent-sky-400"
                 />
                 <p className="text-[10px] text-slate-400">
-                  Mẹo: Đứng tại điểm QR, hướng điện thoại thẳng vào {navVector.buildingName} rồi kéo thanh này tới khi mũi tên chỉ thẳng màu xanh lá.
+                  Mẹo: Đứng tại điểm QR, hướng điện thoại thẳng vào {navVector.buildingName} rồi kéo thanh này tới khi mũi tên chuyển xanh lá chỉ thẳng.
                 </p>
               </div>
             )}
@@ -389,7 +513,6 @@ export function WebArCompassModal({
 
           {/* LAYER 2: FLOATING 3D PERSPECTIVE AR ARROW & DESTINATION BEACON */}
           <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 gap-5">
-            {/* Floating Target Pill */}
             <motion.div
               animate={{
                 scale: guidance.isAligned ? [1, 1.04, 1] : 1,
@@ -420,9 +543,9 @@ export function WebArCompassModal({
               </div>
             </motion.div>
 
-            {/* 3D Perspective Floating AR Directional Arrow */}
+            {/* 3D Perspective Floating AR Directional Arrow
+                QUAN TRỌNG: Tách lớp perspective/rotateX ra div ngoài để không ghi đè transform rotate của mũi tên bên trong */}
             <div className="relative w-56 h-56 flex items-center justify-center">
-              {/* Ground Radar Rings */}
               <div
                 className={`absolute inset-4 rounded-full border-2 ${
                   guidance.isAligned ? 'border-emerald-400/50' : 'border-sky-400/45'
@@ -438,65 +561,69 @@ export function WebArCompassModal({
                 style={{ transform: 'perspective(500px) rotateX(58deg)' }}
               />
 
-              {/* Rotating 3D Perspective Arrow */}
-              <motion.div
-                animate={{ rotateZ: relativeDelta }}
-                transition={{ type: 'spring', stiffness: 180, damping: 24 }}
+              {/* Outer 3D Perspective Plane */}
+              <div
                 style={{
+                  transform: 'perspective(520px) rotateX(44deg)',
                   transformStyle: 'preserve-3d',
-                  transform: `perspective(520px) rotateX(42deg)`,
                 }}
                 className="w-40 h-40 flex items-center justify-center"
               >
-                <svg
-                  viewBox="0 0 120 120"
-                  className="w-full h-full drop-shadow-[0_12px_24px_rgba(14,165,233,0.65)]"
-                  aria-hidden="true"
+                {/* Inner Smooth Rotating Arrow */}
+                <div
+                  style={{
+                    transform: `rotate(${relativeDelta}deg)`,
+                    transition: 'transform 120ms linear',
+                  }}
+                  className="w-full h-full flex items-center justify-center"
                 >
-                  <defs>
-                    <linearGradient id="arArrowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop
-                        offset="0%"
-                        stopColor={guidance.isAligned ? '#6ee7b7' : '#e0f2fe'}
-                      />
-                      <stop
-                        offset="55%"
-                        stopColor={guidance.isAligned ? '#10b981' : '#38bdf8'}
-                      />
-                      <stop
-                        offset="100%"
-                        stopColor={guidance.isAligned ? '#047857' : '#1d4ed8'}
-                      />
-                    </linearGradient>
-                  </defs>
-                  {/* Glowing 3D Arrow Body */}
-                  <path
-                    d="M 60 8 L 104 82 L 74 72 L 74 110 L 46 110 L 46 72 L 16 82 Z"
-                    fill="url(#arArrowGrad)"
-                    stroke="#ffffff"
-                    strokeWidth="3.5"
-                    strokeLinejoin="round"
-                  />
-                  {/* Inner Luminous Chevron */}
-                  <path
-                    d="M 60 28 L 78 58 L 60 51 L 42 58 Z"
-                    fill="#ffffff"
-                    opacity="0.85"
-                  />
-                </svg>
-              </motion.div>
+                  <svg
+                    viewBox="0 0 120 120"
+                    className="w-full h-full drop-shadow-[0_12px_24px_rgba(14,165,233,0.65)]"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <linearGradient id="arArrowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop
+                          offset="0%"
+                          stopColor={guidance.isAligned ? '#6ee7b7' : '#e0f2fe'}
+                        />
+                        <stop
+                          offset="55%"
+                          stopColor={guidance.isAligned ? '#10b981' : '#38bdf8'}
+                        />
+                        <stop
+                          offset="100%"
+                          stopColor={guidance.isAligned ? '#047857' : '#1d4ed8'}
+                        />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      d="M 60 8 L 104 82 L 74 72 L 74 110 L 46 110 L 46 72 L 16 82 Z"
+                      fill="url(#arArrowGrad)"
+                      stroke="#ffffff"
+                      strokeWidth="3.5"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M 60 28 L 78 58 L 60 51 L 42 58 Z"
+                      fill="#ffffff"
+                      opacity="0.85"
+                    />
+                  </svg>
+                </div>
+              </div>
             </div>
           </div>
 
           {/* LAYER 3: BOTTOM CONTROLS + PC/DEMO COMPASS SIMULATOR */}
           <div className="relative z-10 px-4 pb-6 pt-2 max-w-md mx-auto w-full space-y-3">
-            {/* Nếu chưa có cảm biến thật (trên Laptop/PC), hiện thanh xoay giả lập */}
             {!sensorActive && (
               <div className="p-3 rounded-2xl bg-slate-900/85 backdrop-blur-xl border border-white/15 space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-bold text-slate-200 flex items-center gap-1.5">
                     <Navigation2 className="w-3.5 h-3.5 text-sky-400" strokeWidth={1.5} />
-                    <span>Mô phỏng xoay điện thoại (PC / Demo)</span>
+                    <span>Mô phỏng xoay điện thoại (khi chưa có cảm biến)</span>
                   </span>
                   <span className="font-mono font-bold text-sky-300">{userHeading}°</span>
                 </div>
