@@ -19,6 +19,43 @@ import {
 const DEFAULT_ORIGIN_QR = MOCK_QR_NODES[0];
 const DEFAULT_TARGET_ROOM = MOCK_ROOMS[0];
 
+// Góc máy Hero chuẩn cho từng tòa nhà Cơ sở 1 (khớp chính xác góc nhìn thực tế từng mặt tiền)
+const CS1_BUILDING_CAMERA_PRESETS: Record<
+  string,
+  { position: Vector3Tuple; target: Vector3Tuple }
+> = {
+  // Tòa A: Chính diện từ phía Nam nhìn thẳng qua cổng chính vào mái vòm vàng
+  toa_a: {
+    position: [2.0, 14.5, 52.0],
+    target: [2.0, 4.5, 16.5],
+  },
+  // Tòa B: Góc Tây Nam nhìn bao trọn chữ L mái xanh & sân trước QR 1
+  toa_b: {
+    position: [-26.0, 26.0, 52.0],
+    target: [-17.5, 4.0, 4.5],
+  },
+  // Tòa C: Từ sân trung tâm nhìn chéo Đông Bắc vào góc chữ L Tòa C
+  toa_c: {
+    position: [-14.0, 23.0, 25.0],
+    target: [11.5, 4.0, -2.0],
+  },
+  // Tòa D: Chính diện từ phía Nam nhìn thẳng mặt tiền Tòa D giữa Tòa B & C
+  toa_d: {
+    position: [-3.6, 15.0, 6.5],
+    target: [-3.6, 4.5, -21.5],
+  },
+  // Tòa E: Góc Tây Nam nhìn dọc dãy cửa vòm Tòa E (thấy góc Tòa A & QR 2 bên trái)
+  toa_e: {
+    position: [10.0, 21.0, 39.0],
+    target: [27.5, 4.2, 12.2],
+  },
+  // Tòa F: Góc phía Bắc nhìn ngược về Nam (thấy trọn mặt tiền Tòa F & mái xanh Tòa B phía sau)
+  toa_f: {
+    position: [-23.0, 20.0, -47.0],
+    target: [-19.9, 3.5, -17.0],
+  },
+};
+
 export const useNavigationStore = create<NavigationStoreState>((set, get) => ({
   // Defaults
   currentCampusCode: 'cs1',
@@ -61,55 +98,59 @@ export const useNavigationStore = create<NavigationStoreState>((set, get) => ({
     set({ targetRoom: room });
   },
 
-setSelectedBuilding: (code: string | null) => {
-  set({ selectedBuildingCode: code });
+  setSelectedBuilding: (code: string | null) => {
+    set({ selectedBuildingCode: code });
 
-  if (!code) return;
+    if (!code) return;
 
-  // Tìm tòa nhà tại Cơ sở 1
-  const building = CS1_BUILDINGS_LAYOUT.find(
-    (item) => item.code === code
-  );
+    // Ưu tiên góc máy Hero đã tinh chỉnh riêng cho từng tòa nhà Cơ sở 1
+    const preset = CS1_BUILDING_CAMERA_PRESETS[code];
+    if (preset) {
+      set({
+        cameraPosition: preset.position,
+        cameraTarget: preset.target,
+        isCameraAnimating: true,
+      });
+      return;
+    }
 
-  if (building) {
-    const [x, y, z] = building.position;
+    // Fallback tự tính khoảng cách nếu có tòa mới tại Cơ sở 1
+    const building = CS1_BUILDINGS_LAYOUT.find((item) => item.code === code);
 
-    // Tự tính khoảng cách zoom theo kích thước tòa nhà
-    const distance =
-      Math.max(...building.plotSize) * 1.2;
+    if (building) {
+      const [x, y, z] = building.position;
+      const distance = Math.max(...building.plotSize) * 1.2;
+      const target: Vector3Tuple = [x, y + 2, z];
+      const position: Vector3Tuple = [
+        x + distance * 0.65,
+        y + 2 + distance * 0.65,
+        z + distance * 0.85,
+      ];
 
-    const target: Vector3Tuple = [x, y + 2, z];
+      set({
+        cameraPosition: position,
+        cameraTarget: target,
+        isCameraAnimating: true,
+      });
 
-    const position: Vector3Tuple = [
-      x + distance * 0.65,
-      y + 2 + distance * 0.65,
-      z + distance * 0.85,
-    ];
+      return;
+    }
 
-    set({
-      cameraPosition: position,
-      cameraTarget: target,
-      isCameraAnimating: true,
-    });
-
-    return;
-  }
-
-  // Giữ nguyên camera của Cơ sở 3
-  if (code === 'toa_j') {
-    set({
-      cameraPosition: [25, 18, -6],
-      cameraTarget: [13.5, 2, -15.4],
-      isCameraAnimating: true,
-    });
-  } else if (code === 'toa_h') {
-    set({
-      cameraPosition: [6, 18, 18],
-      cameraTarget: [-4.5, 2, 7],
-      isCameraAnimating: true,
-    });
-  }
-},
+    // Giữ nguyên camera của Cơ sở 3
+    if (code === 'toa_j') {
+      set({
+        cameraPosition: [25, 18, -6],
+        cameraTarget: [13.5, 2, -15.4],
+        isCameraAnimating: true,
+      });
+    } else if (code === 'toa_h') {
+      set({
+        cameraPosition: [6, 18, 18],
+        cameraTarget: [-4.5, 2, 7],
+        isCameraAnimating: true,
+      });
+    }
+  },
 
   setActiveRoute: (route: NavigationRouteResult | null) => {
     if (!route) {

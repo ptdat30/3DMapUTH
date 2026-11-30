@@ -13,6 +13,7 @@ import { AiCopilotDrawer } from '@/components/ui/AiCopilotDrawer';
 import { ScheduleScannerModal } from '@/components/ui/ScheduleScannerModal';
 import { DailyScheduleTimeline } from '@/components/ui/DailyScheduleTimeline';
 import { WebArCompassModal } from '@/components/ui/WebArCompassModal';
+import { CampusSplashLoader } from '@/components/ui/CampusSplashLoader';
 import { Building2DNavigator } from '@/components/navigation2d/Building2DNavigator';
 import { BuildingA2DNavigator } from '@/components/navigation2d/BuildingA2DNavigator';
 import { BuildingB2DNavigator } from '@/components/navigation2d/BuildingB2DNavigator';
@@ -262,6 +263,8 @@ function NavigationAppContent() {
       className={`w-full h-[100dvh] relative overflow-hidden select-none touch-none transition-colors duration-500 ${isTwinMode ? 'bg-[#090D16]' : 'bg-[#e9eef4]'
         }`}
     >
+      {/* Màn hình chờ khởi động 3D ấn tượng (tự ẩn mượt khi sa bàn .glb tải xong) */}
+      <CampusSplashLoader />
       {/* ==================================================================== */}
       {/* DIGITAL TWIN NOC HUD OVERLAYS (ACTIVE WHEN isTwinMode === true)      */}
       {/* ==================================================================== */}
