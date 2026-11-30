@@ -62,13 +62,13 @@ export const FLOOR_F_ORDER: BuildingFFloor[] = [
 ];
 
 export const FLOOR_F_IMAGE_MAP: Record<BuildingFFloor, string> = {
-  ground: '/toaf/2d/Tret.png',
-  floor1: '/toaf/2d/Tang1.png',
-  floor2: '/toaf/2d/Tang2.png',
-  floor3: '/toaf/2d/Tang3.png',
-  floor4: '/toaf/2d/Tang4.png',
-  floor5: '/toaf/2d/Tang5.png',
-  floor6: '/toaf/2d/Tang6.png',
+  ground: '/toaf/2d/tret.png',
+  floor1: '/toaf/2d/tang1.png',
+  floor2: '/toaf/2d/tang2.png',
+  floor3: '/toaf/2d/tang3.png',
+  floor4: '/toaf/2d/tang4.png',
+  floor5: '/toaf/2d/tang5.png',
+  floor6: '/toaf/2d/tang6.png',
 };
 
 // Build modular floor rooms matching the exact 2D architectural drawings in 2Dmap/ToaF/
