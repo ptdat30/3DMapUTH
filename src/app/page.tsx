@@ -14,11 +14,13 @@ import { ScheduleScannerModal } from '@/components/ui/ScheduleScannerModal';
 import { DailyScheduleTimeline } from '@/components/ui/DailyScheduleTimeline';
 import { WebArCompassModal } from '@/components/ui/WebArCompassModal';
 import { Building2DNavigator } from '@/components/navigation2d/Building2DNavigator';
+import { BuildingA2DNavigator } from '@/components/navigation2d/BuildingA2DNavigator';
 import { BuildingB2DNavigator } from '@/components/navigation2d/BuildingB2DNavigator';
 import { BuildingC2DNavigator } from '@/components/navigation2d/BuildingC2DNavigator';
 import { BuildingD2DNavigator } from '@/components/navigation2d/BuildingD2DNavigator';
 import { BuildingE2DNavigator } from '@/components/navigation2d/BuildingE2DNavigator';
 import { BuildingF2DNavigator } from '@/components/navigation2d/BuildingF2DNavigator';
+import { normalizeBuildingARoomCode } from '@/data/buildingA2dData';
 import { BuildingBGateId } from '@/data/buildingB2dData';
 import { normalizeBuildingCRoomCode } from '@/data/buildingC2dData';
 import { normalizeBuildingDRoomCode } from '@/data/buildingD2dData';
@@ -68,7 +70,9 @@ function NavigationAppContent() {
 
   const isTwinMode = useTwinStore((state) => state.isTwinMode);
   const [show2dModal, setShow2dModal] = useState(false);
-  const [active2dBuilding, setActive2dBuilding] = useState<'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f'>('toa_b');
+  const [active2dBuilding, setActive2dBuilding] = useState<
+    'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f'
+  >('toa_b');
   const [autoOpenSearch, setAutoOpenSearch] = useState(false);
   const [showFloorConfirmModal, setShowFloorConfirmModal] = useState(false);
   const [showAiCopilot, setShowAiCopilot] = useState(false);
@@ -113,6 +117,7 @@ function NavigationAppContent() {
     }
 
     if (
+      bld === 'toa_a' ||
       bld === 'toa_b' ||
       bld === 'toa_c' ||
       bld === 'toa_d' ||
@@ -197,6 +202,7 @@ function NavigationAppContent() {
     if (
       currentCampusCode === 'cs1' &&
       bldCode &&
+      bldCode !== 'toa_a' &&
       bldCode !== 'toa_b' &&
       bldCode !== 'toa_c' &&
       bldCode !== 'toa_d' &&
@@ -218,7 +224,11 @@ function NavigationAppContent() {
 
     if (
       currentCampusCode === 'cs1' &&
-      (bldCode === 'toa_c' || bldCode === 'toa_d' || bldCode === 'toa_e' || bldCode === 'toa_f')
+      (bldCode === 'toa_a' ||
+        bldCode === 'toa_c' ||
+        bldCode === 'toa_d' ||
+        bldCode === 'toa_e' ||
+        bldCode === 'toa_f')
     ) {
       setActive2dBuilding(bldCode);
       setShowFloorConfirmModal(true);
@@ -453,7 +463,16 @@ function NavigationAppContent() {
               className="w-full h-full sm:max-w-7xl sm:h-[92vh] sm:rounded-[32px] overflow-hidden shadow-2xl border border-slate-700/60 bg-slate-900 flex flex-col"
             >
               {currentCampusCode === 'cs1' ? (
-                active2dBuilding === 'toa_c' ? (
+                active2dBuilding === 'toa_a' ? (
+                  <BuildingA2DNavigator
+                    initialRoomCode={
+                      targetRoom?.buildingCode === 'toa_a' && targetRoom?.code
+                        ? normalizeBuildingARoomCode(targetRoom.code)
+                        : 'A001A'
+                    }
+                    onClose={() => setShow2dModal(false)}
+                  />
+                ) : active2dBuilding === 'toa_c' ? (
                   <BuildingC2DNavigator
                     initialRoomCode={
                       targetRoom?.buildingCode === 'toa_c' && targetRoom?.code

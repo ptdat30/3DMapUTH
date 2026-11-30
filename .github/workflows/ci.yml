@@ -1,0 +1,47 @@
+name: CI Quality Gate
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'diagram.svg'
+      - '*.md'
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-gate:
+    name: TypeCheck, Lint & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: TypeScript Strict Check
+        run: npx tsc --noEmit
+
+      - name: ESLint Check (Zero Errors)
+        run: npm run lint -- --quiet
+
+      - name: Next.js Production Build Check
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npm run build

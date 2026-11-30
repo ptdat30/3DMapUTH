@@ -253,7 +253,7 @@ function BuildingBOverviewGateStage({
   );
 }
 
-type SimpleGateId = 'gate_1' | 'gate_2' | 'gate_3';
+type SimpleGateId = 'gate_1' | 'gate_2' | 'gate_3' | 'gate_4';
 
 interface OverviewGatePoint {
   id: SimpleGateId;
@@ -266,7 +266,7 @@ interface OverviewGatePoint {
 }
 
 /**
- * Interactive Overview + Gate Picker Stage for Building C, D, E, and F
+ * Interactive Overview + Gate Picker Stage for Building A, C, D, E, and F
  * matching Building B's radar pulse + animated entry guide style.
  */
 function GenericBuildingOverviewGateStage({
@@ -275,13 +275,19 @@ function GenericBuildingOverviewGateStage({
   targetRoomCode,
   onSelectGate,
 }: {
-  buildingCode: 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f';
+  buildingCode: 'toa_a' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f';
   selectedGate: SimpleGateId;
   targetRoomCode: string;
   onSelectGate: (gate: SimpleGateId) => void;
 }) {
   // Per-building gate coordinates inside viewBox 0 0 320 185
-  const gateListMap: Record<'toa_c' | 'toa_d' | 'toa_e' | 'toa_f', OverviewGatePoint[]> = {
+  const gateListMap: Record<'toa_a' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f', OverviewGatePoint[]> = {
+    toa_a: [
+      { id: 'gate_1', x: 134, y: 34, walkFrom: [134, 8], label: 'Cổng 1', badgeDx: -22, badgeDy: 16 },
+      { id: 'gate_2', x: 186, y: 34, walkFrom: [186, 8], label: 'Cổng 2', badgeDx: 22, badgeDy: 16 },
+      { id: 'gate_3', x: 134, y: 150, walkFrom: [134, 178], label: 'Cổng 3', badgeDx: -22, badgeDy: -16 },
+      { id: 'gate_4', x: 186, y: 150, walkFrom: [186, 178], label: 'Cổng 4', badgeDx: 22, badgeDy: -16 },
+    ],
     toa_c: [
       { id: 'gate_1', x: 76, y: 152, walkFrom: [116, 152], label: 'Cổng 1', badgeDx: 26, badgeDy: 16 },
       { id: 'gate_2', x: 76, y: 74, walkFrom: [112, 108], label: 'Cổng 2', badgeDx: 44, badgeDy: 26 },
@@ -301,7 +307,8 @@ function GenericBuildingOverviewGateStage({
     ],
   };
 
-  const titleMap: Record<'toa_c' | 'toa_d' | 'toa_e' | 'toa_f', string> = {
+  const titleMap: Record<'toa_a' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f', string> = {
+    toa_a: 'Toàn cảnh Tòa A',
     toa_c: 'Toàn cảnh Tòa C',
     toa_d: 'Toàn cảnh Tòa D',
     toa_e: 'Toàn cảnh Tòa E',
@@ -323,6 +330,33 @@ function GenericBuildingOverviewGateStage({
       </div>
 
       <svg viewBox="0 0 320 185" className="w-full h-full max-w-[330px]" aria-label={titleMap[buildingCode]}>
+        {buildingCode === 'toa_a' && (
+          <>
+            {/* 3-section symmetrical footprint of Building A */}
+            <rect x="16" y="54" width="94" height="76" rx="5" fill="#DBEAFE" stroke="#334155" strokeWidth="2" />
+            <text x="63" y="90" fill="#1E293B" fontSize="7.5" fontWeight="800" textAnchor="middle">HỖ TRỢ SV</text>
+            <text x="63" y="101" fill="#475569" fontSize="6.5" fontWeight="700" textAnchor="middle">P. Đào tạo (T1)</text>
+
+            {/* Central Lobby / Hội trường */}
+            <rect x="110" y="34" width="100" height="116" rx="6" fill="#FFFFFF" stroke="#1E293B" strokeWidth="2.4" />
+            <rect x="142" y="38" width="36" height="22" rx="3" fill="#BFDBFE" stroke="#1A63EB" strokeWidth="1.2" />
+            <text x="160" y="52" fill="#1E3A8A" fontSize="7" fontWeight="800" textAnchor="middle">A001A</text>
+            <text x="160" y="96" fill="#334155" fontSize="8" fontWeight="800" textAnchor="middle">SẢNH CHÍNH</text>
+            <text x="160" y="107" fill="#64748B" fontSize="6.5" fontWeight="700" textAnchor="middle">Hội trường (T1)</text>
+
+            {/* Right Wing */}
+            <rect x="210" y="54" width="94" height="76" rx="5" fill="#DBEAFE" stroke="#334155" strokeWidth="2" />
+            <text x="257" y="90" fill="#1E293B" fontSize="7.5" fontWeight="800" textAnchor="middle">MÔ PHỎNG</text>
+            <text x="257" y="101" fill="#475569" fontSize="6.5" fontWeight="700" textAnchor="middle">A101–A104 (T1)</text>
+
+            {/* 4 Open gate cutouts on Central Lobby */}
+            <rect x="122" y="31" width="20" height="6" fill="#E8F2FF" />
+            <rect x="178" y="31" width="20" height="6" fill="#E8F2FF" />
+            <rect x="122" y="147" width="24" height="6" fill="#E8F2FF" />
+            <rect x="174" y="147" width="24" height="6" fill="#E8F2FF" />
+          </>
+        )}
+
         {buildingCode === 'toa_c' && (
           <>
             {/* Inverted-L footprint of Building C */}
@@ -788,8 +822,12 @@ export function FloorClimbTransitionModal({
   const isUpperFloor = targetFloor > 0;
   const bldCode = targetRoom?.buildingCode ?? 'toa_b';
   const isBuildingB = bldCode === 'toa_b';
-  const overviewBuilding: 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f' =
-    bldCode === 'toa_c' || bldCode === 'toa_d' || bldCode === 'toa_e' || bldCode === 'toa_f'
+  const overviewBuilding: 'toa_a' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f' =
+    bldCode === 'toa_a' ||
+    bldCode === 'toa_c' ||
+    bldCode === 'toa_d' ||
+    bldCode === 'toa_e' ||
+    bldCode === 'toa_f'
       ? bldCode
       : 'toa_f';
 
@@ -820,9 +858,15 @@ export function FloorClimbTransitionModal({
   }, [isOpen, recommendedGateId]);
 
   const simpleGateOptions: Record<
-    'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
+    'toa_a' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
     Array<{ id: SimpleGateId; label: string; desc: string; stairsHint: string }>
   > = {
+    toa_a: [
+      { id: 'gate_1', label: 'Cổng 1', desc: 'Sân trong • Trái', stairsHint: 'CT3 / CT1' },
+      { id: 'gate_2', label: 'Cổng 2', desc: 'Sân trong • Phải', stairsHint: 'CT5' },
+      { id: 'gate_3', label: 'Cổng 3', desc: 'Mặt tiền • Trái', stairsHint: 'CT4 / CT2' },
+      { id: 'gate_4', label: 'Cổng 4', desc: 'Mặt tiền • Phải', stairsHint: 'CT6' },
+    ],
     toa_c: [
       { id: 'gate_1', label: 'Cổng 1', desc: 'Dưới trái • CT1', stairsHint: 'Cầu thang CT1' },
       { id: 'gate_2', label: 'Cổng 2', desc: 'Góc giữa chữ L', stairsHint: 'CT1 hoặc CT2' },

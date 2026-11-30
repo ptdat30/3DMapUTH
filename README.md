@@ -38,7 +38,7 @@ Hệ thống bản đồ số **3D Isometric** kết hợp **định vị mặt 
 | **Cơ sở 1** | **Tòa D** | ✅ | ✅ | **7 tầng** (`Trệt → Tầng 6`): Bảo vệ, Thư viện T4, Active Learning `D.501`, Thang máy, 2 cổng thông | **Hoàn thành** |
 | **Cơ sở 1** | **Tòa E** | ✅ | ✅ | **4 tầng** (`Trệt → Tầng 3`): Gym `E.001`, TT Tư vấn TS `E.002`, `E.101–E.302`, 2 cổng vào | **Hoàn thành** |
 | **Cơ sở 1** | **Tòa F** | ✅ | ✅ | **7 tầng** (`Trệt → Tầng 6`): Căn tin & Nhà ăn `F.001–F.003`, `F.101–F.603`, Thang máy, 2 cổng vào | **Hoàn thành** |
-| **Cơ sở 1** | **Tòa A** | ✅ | ⏳ | Đã có sa bàn 3D & danh mục tìm kiếm phòng; bản đồ 2D chi tiết đang chuẩn bị | **Đang cập nhật** |
+| **Cơ sở 1** | **Tòa A** | ✅ | ✅ | **2 tầng** (`Trệt & Tầng 1`): Hỗ trợ SV, Tư vấn TS `A001A`, Mô phỏng ĐSTĐC, Hội trường, Phòng Đào tạo, `A101–A104`, 4 cổng | **Hoàn thành** |
 | **Cơ sở 3** | **Tòa K & Khuôn viên CS3** | ✅ | ✅ | Sa bàn 3D (Tòa H, J, K, L, Xưởng Ô tô) + Bản đồ 2D **Tòa K** (4 tầng, chuẩn Warm Minimalist) | **Hoàn thành** |
 
 ---
