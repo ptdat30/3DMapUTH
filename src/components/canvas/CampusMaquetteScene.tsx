@@ -9,6 +9,7 @@ import { useNavigationStore } from '@/store/useNavigationStore';
 import { useTwinStore } from '@/store/useTwinStore';
 import { CameraRig } from './CameraRig';
 import { CADBuildingModel } from './CADBuildingModel';
+import { CampusAtmosphere } from './CampusAtmosphere';
 import { AlertPillars } from '@/components/scene3d/AlertPillars';
 import { BuildingHealthBadges } from '@/components/scene3d/BuildingHealthBadges';
 import { ApNodesLayer } from '@/components/scene3d/ApNodesLayer';
@@ -554,9 +555,16 @@ export function CampusMaquetteScene() {
         <AdaptiveDpr pixelated />
         <AdaptiveEvents />
 
-        {/* Màu nền trời & Fog */}
-        <color attach="background" args={[isTwinMode ? '#090D16' : '#eef2f6']} />
-        {isTwinMode && <fog attach="fog" args={['#090D16', 40, 150]} />}
+        {/* Bầu trời xanh gradient, mây trôi & sương mù chân trời tự nhiên */}
+        <color attach="background" args={[isTwinMode ? '#090D16' : '#dbeafe']} />
+        {isTwinMode ? (
+          <fog attach="fog" args={['#090D16', 40, 150]} />
+        ) : (
+          <>
+            <fog attach="fog" args={['#e0f2fe', 115, 275]} />
+            <CampusAtmosphere />
+          </>
+        )}
 
         {/* Hệ thống chiếu sáng Maquette Chuẩn & Tactical Dark Mode */}
         <ambientLight intensity={isTwinMode ? 0.6 : 0.9} color={isTwinMode ? '#94a3b8' : '#ffffff'} />
@@ -594,10 +602,16 @@ export function CampusMaquetteScene() {
           target={[0, 3, 2]}
         />
 
+        {/* Nền đô thị mở rộng (hòa mượt vào đường chân trời nhờ fog) */}
+        <mesh position={[0, -0.06, 0]} receiveShadow>
+          <boxGeometry args={[380, 0.04, 380]} />
+          <meshStandardMaterial color={isTwinMode ? '#080e1a' : '#d5e4d8'} roughness={0.95} />
+        </mesh>
+
         {/* Nền khuôn viên tổng thể (Khối đế vững chắc 140m x 140m) */}
         <mesh position={[0, -0.02, 0]} receiveShadow>
           <boxGeometry args={[140, 0.04, 140]} />
-          <meshStandardMaterial color={isTwinMode ? '#0b1120' : '#e2e8f0'} roughness={0.9} />
+          <meshStandardMaterial color={isTwinMode ? '#0b1120' : '#dde7e0'} roughness={0.9} />
         </mesh>
 
         {/* Sân nền chính của cơ sở 1 (Khối đế sân trường 68m x 64m, cao độ +0.02m) */}
