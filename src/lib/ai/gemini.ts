@@ -6,28 +6,35 @@ import { ZodError } from 'zod';
 // Hỗ trợ đọc GEMINI_API_KEY hoặc GOOGLE_GENERATIVE_AI_API_KEY từ .env
 // ============================================================================
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL =
+  process.env.GEMINI_MODEL?.trim() || 'gemini-3-flash-preview';
 
-export function getGeminiApiKey(): string | null {
-  const key =
+export function getGeminiApiKey(request?: Request): string | null {
+  const envKey =
     process.env.GEMINI_API_KEY?.trim() ||
     process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() ||
     '';
-  if (!key || key === 'YOUR_GEMINI_API_KEY') {
-    return null;
+  if (envKey && envKey !== 'YOUR_GEMINI_API_KEY') {
+    return envKey;
   }
-  return key;
+
+  const headerKey = request?.headers.get('x-gemini-api-key')?.trim() || '';
+  if (headerKey && headerKey !== 'YOUR_GEMINI_API_KEY') {
+    return headerKey;
+  }
+
+  return null;
 }
 
-export function isGeminiConfigured(): boolean {
-  return getGeminiApiKey() !== null;
+export function isGeminiConfigured(request?: Request): boolean {
+  return getGeminiApiKey(request) !== null;
 }
 
-export function getGeminiModel(modelId: string = DEFAULT_GEMINI_MODEL) {
-  const apiKey = getGeminiApiKey();
+export function getGeminiModel(modelId: string = DEFAULT_GEMINI_MODEL, request?: Request) {
+  const apiKey = getGeminiApiKey(request);
   if (!apiKey) {
     throw new AiConfigError(
-      'Chưa cấu hình GEMINI_API_KEY trong file .env. Vui lòng thêm GEMINI_API_KEY và khởi động lại server.'
+      'Chưa cấu hình GEMINI_API_KEY trên server. Bạn có thể bấm biểu tượng Chìa khóa để nhập API Key cá nhân (chỉ lưu trên trình duyệt) hoặc cấu hình GEMINI_API_KEY trong .env / Vercel.'
     );
   }
   const google = createGoogleGenerativeAI({ apiKey });

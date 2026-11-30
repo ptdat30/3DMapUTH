@@ -482,89 +482,26 @@ function Cs1QrAndOutdoorRouteLayer() {
         );
       })}
 
-      {/* Vivid 3D Highlight Halo around the Target Building (no outdoor path tube) */}
+      {/* Floating Target Building Beacon Pin (Viền phát sáng Spectral Arrow được render trực tiếp trên mesh 3D thật trong CADBuildingModel) */}
       {highlightedBuilding && (
-        <group>
-          {highlightedBuilding.parts && highlightedBuilding.parts.length > 0 ? (
-            highlightedBuilding.parts.map((part, idx) => (
-              <group key={`hl-part-${idx}`} position={[part.position[0], 0.16, part.position[2]]}>
-                {/* Glowing ground footprint */}
-                <mesh receiveShadow>
-                  <boxGeometry args={[part.size[0] + 1.6, 0.22, part.size[2] + 1.6]} />
-                  <meshStandardMaterial
-                    color="#2563eb"
-                    emissive="#3b82f6"
-                    emissiveIntensity={0.85}
-                    transparent
-                    opacity={0.45}
-                  />
-                </mesh>
-                {/* Translucent glowing building envelope */}
-                <mesh position={[0, part.size[1] / 2, 0]}>
-                  <boxGeometry args={[part.size[0] + 0.9, part.size[1] + 0.8, part.size[2] + 0.9]} />
-                  <meshStandardMaterial
-                    color="#38bdf8"
-                    emissive="#2563eb"
-                    emissiveIntensity={0.55}
-                    transparent
-                    opacity={0.22}
-                    depthWrite={false}
-                  />
-                </mesh>
-              </group>
-            ))
-          ) : (
-            <group position={[highlightedBuilding.position[0], 0.16, highlightedBuilding.position[2]]}>
-              <mesh receiveShadow>
-                <boxGeometry
-                  args={[highlightedBuilding.plotSize[0] + 1.6, 0.22, highlightedBuilding.plotSize[1] + 1.6]}
-                />
-                <meshStandardMaterial
-                  color="#2563eb"
-                  emissive="#3b82f6"
-                  emissiveIntensity={0.85}
-                  transparent
-                  opacity={0.45}
-                />
-              </mesh>
-              <mesh position={[0, highlightedBuilding.height / 2, 0]}>
-                <boxGeometry
-                  args={[
-                    highlightedBuilding.plotSize[0] + 0.9,
-                    highlightedBuilding.height + 0.8,
-                    highlightedBuilding.plotSize[1] + 0.9,
-                  ]}
-                />
-                <meshStandardMaterial
-                  color="#38bdf8"
-                  emissive="#2563eb"
-                  emissiveIntensity={0.55}
-                  transparent
-                  opacity={0.22}
-                  depthWrite={false}
-                />
-              </mesh>
-            </group>
-          )}
-
-          {/* Floating Target Building Beacon Pin */}
-          <group
-            position={[
-              highlightedBuilding.position[0],
-              highlightedBuilding.heightOffset + 9,
-              highlightedBuilding.position[2],
-            ]}
-          >
-            <Html center distanceFactor={34} zIndexRange={[120, 0]}>
-              <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blue-600 text-white text-xs font-extrabold shadow-xl border-2 border-white whitespace-nowrap animate-bounce">
-                <span>📍</span>
-                <span>
-                  ĐÍCH ĐẾN: {highlightedBuilding.shortName.toUpperCase()}
-                  {targetRoom ? ` • ${targetRoom.code}` : ''}
-                </span>
-              </div>
-            </Html>
-          </group>
+        <group
+          position={[
+            highlightedBuilding.position[0],
+            highlightedBuilding.heightOffset + 9,
+            highlightedBuilding.position[2],
+          ]}
+        >
+          <Html center distanceFactor={34} zIndexRange={[120, 0]}>
+            <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blue-600 text-white text-xs font-extrabold shadow-xl border-2 border-white whitespace-nowrap animate-bounce">
+              <span>📍</span>
+              <span>
+                ĐÍCH ĐẾN: {highlightedBuilding.shortName.toUpperCase()}
+                {targetRoom && targetRoom.buildingCode === highlightedBuilding.code
+                  ? ` • ${targetRoom.code}`
+                  : ''}
+              </span>
+            </div>
+          </Html>
         </group>
       )}
     </group>

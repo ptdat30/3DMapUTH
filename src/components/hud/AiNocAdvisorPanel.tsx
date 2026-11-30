@@ -16,6 +16,7 @@ import {
 import { useTwinStore } from '@/store/useTwinStore';
 import { NocAnalystResponse, NocSnapshot } from '@/lib/ai/schemas';
 import { AnimatedUthMascot } from '@/components/ui/AnimatedUthMascot';
+import { buildAiJsonHeaders } from '@/lib/ai/clientKey';
 
 // ============================================================================
 // MODULE 3: AI WiFi NOC Analyst Panel (Digital Twin HUD)
@@ -121,7 +122,7 @@ export function AiNocAdvisorPanel() {
       try {
         const res = await fetch('/api/ai-noc-analyst', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: buildAiJsonHeaders(),
           body: JSON.stringify({
             snapshot: buildSnapshot(),
             question: customQuestion?.trim() || undefined,

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { Suspense, useMemo, Component, ErrorInfo, ReactNode } from 'react';
+import React, { Suspense, useMemo, useRef, Component, ErrorInfo, ReactNode } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useNavigationStore } from '@/store/useNavigationStore';
@@ -52,6 +53,113 @@ class ModelErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
 // Cache tuned scenes to prevent garbage collection spikes on component re-renders
 const tunedSceneCache = new WeakMap<THREE.Group, THREE.Group>();
 
+// ============================================================================
+// MINECRAFT SPECTRAL ARROW GLOWING OUTLINE SHADER (Screen-Space Inverted Hull)
+// Viền phát sáng bám sát từng đường nét 3D thật của tòa nhà + X-Ray xuyên tường
+// ============================================================================
+const SPECTRAL_OUTLINE_VERTEX = /* glsl */ `
+  uniform float uThickness;
+  uniform vec2 uResolution;
+
+  void main() {
+    vec4 clipPos = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec3 viewNormal = normalize(normalMatrix * normal);
+    vec2 clipNormal = (projectionMatrix * vec4(viewNormal, 0.0)).xy;
+    float len = length(clipNormal);
+    vec2 dir = len > 0.0001 ? (clipNormal / len) : vec2(0.0, 1.0);
+
+    // Đẩy viền theo độ dày pixel cố định trên màn hình (giống hiệu ứng Glowing Minecraft)
+    clipPos.xy += dir * (uThickness / uResolution) * 2.0 * clipPos.w;
+    clipPos.z += 0.0004 * clipPos.w;
+    gl_Position = clipPos;
+  }
+`;
+
+const SPECTRAL_OUTLINE_FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  uniform vec3 uColorA;
+  uniform vec3 uColorB;
+
+  void main() {
+    float pulse = 0.5 + 0.5 * sin(uTime * 4.5);
+    vec3 glowColor = mix(uColorA, uColorB, 0.45 + 0.55 * pulse);
+    gl_FragColor = vec4(glowColor, 1.0);
+  }
+`;
+
+interface SpectralOverlayBundle {
+  outlineGroup: THREE.Group;
+  updateUniforms: (time: number, width: number, height: number) => void;
+}
+
+const noopRaycast = () => {};
+
+function buildSpectralOverlayBundle(sourceScene: THREE.Group): SpectralOverlayBundle {
+  // Viền ngoài sắc nét chuẩn Mũi Tên Ác Quỷ Minecraft:
+  // Dùng BackSide + depthTest=true (chỉ hiện đúng viền bao ngoài cùng, không phủ xanh lên bên trong tòa nhà)
+  const outlineMat = new THREE.ShaderMaterial({
+    vertexShader: SPECTRAL_OUTLINE_VERTEX,
+    fragmentShader: SPECTRAL_OUTLINE_FRAGMENT,
+    uniforms: {
+      uThickness: { value: 4.2 },
+      uResolution: { value: new THREE.Vector2(1280, 720) },
+      uTime: { value: 0 },
+      uColorA: { value: new THREE.Color('#38bdf8') },
+      uColorB: { value: new THREE.Color('#ffffff') },
+    },
+    side: THREE.BackSide,
+    transparent: false,
+    depthTest: true,
+    depthWrite: true,
+    toneMapped: false,
+  });
+
+  const outlineGroup = sourceScene.clone(true);
+  outlineGroup.traverse((child) => {
+    if ((child as THREE.Mesh).isMesh) {
+      const mesh = child as THREE.Mesh;
+      mesh.material = outlineMat;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.raycast = noopRaycast;
+      mesh.renderOrder = 10;
+    }
+  });
+
+  return {
+    outlineGroup,
+    updateUniforms: (time: number, width: number, height: number) => {
+      outlineMat.uniforms.uTime.value = time;
+      outlineMat.uniforms.uResolution.value.set(width, height);
+    },
+  };
+}
+
+const spectralCache = new WeakMap<THREE.Group, SpectralOverlayBundle>();
+
+function SpectralBuildingOutline({ sourceScene }: { sourceScene: THREE.Group }) {
+  const { size, gl } = useThree();
+  const bundle = useMemo(() => {
+    const cached = spectralCache.get(sourceScene);
+    if (cached) return cached;
+    const created = buildSpectralOverlayBundle(sourceScene);
+    spectralCache.set(sourceScene, created);
+    return created;
+  }, [sourceScene]);
+
+  const timeRef = useRef(0);
+
+  useFrame((_, delta) => {
+    timeRef.current += delta;
+    const dpr = gl.getPixelRatio();
+    const w = Math.max(1, size.width * dpr);
+    const h = Math.max(1, size.height * dpr);
+    bundle.updateUniforms(timeRef.current, w, h);
+  });
+
+  return <primitive object={bundle.outlineGroup} frustumCulled={true} />;
+}
+
 // Static reusable objects for zero-allocation bounding-box raycasting
 const _inverseMatrix = new THREE.Matrix4();
 const _ray = new THREE.Ray();
@@ -74,7 +182,9 @@ function LoadedGLTFMesh({
   const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
   const setSelectedBuilding = useNavigationStore((state) => state.setSelectedBuilding);
 
-  const isSelected = selectedBuildingCode === buildingCode || activeBuildingCode === buildingCode;
+  // Đảm bảo tại mỗi thời điểm CHỈ DUY NHẤT 1 tòa nhà được highlight (ưu tiên tòa vừa chọn)
+  const highlightedCode = selectedBuildingCode ?? activeBuildingCode;
+  const isSelected = Boolean(buildingCode && highlightedCode === buildingCode);
 
   // Retrieve cached tuned scene or clone once
   const clonedScene = useMemo(() => {
@@ -165,6 +275,9 @@ function LoadedGLTFMesh({
     >
       {/* 3D CAD Mesh */}
       <primitive object={clonedScene} frustumCulled={true} />
+
+      {/* Minecraft Spectral Arrow Glowing Outline (chỉ render khi tòa nhà đang được chọn/đích đến) */}
+      {isSelected && <SpectralBuildingOutline sourceScene={clonedScene} />}
 
       {/* Building Name Tag in Overall View */}
       {buildingName && (

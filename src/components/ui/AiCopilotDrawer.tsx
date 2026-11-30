@@ -13,10 +13,16 @@ import {
   Building2,
   Loader2,
   AlertCircle,
+  KeyRound,
 } from 'lucide-react';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { CopilotAction, CopilotResponse } from '@/lib/ai/schemas';
 import { AnimatedUthMascot, MascotMood } from '@/components/ui/AnimatedUthMascot';
+import {
+  buildAiJsonHeaders,
+  getStoredGeminiKey,
+  setStoredGeminiKey,
+} from '@/lib/ai/clientKey';
 
 interface ChatMessage {
   id: string;
@@ -101,6 +107,8 @@ export function AiCopilotDrawer({
   const [isListening, setIsListening] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [reactionMood, setReactionMood] = useState<MascotMood | null>(null);
+  const [showKeyPanel, setShowKeyPanel] = useState(false);
+  const [localKeyInput, setLocalKeyInput] = useState(() => getStoredGeminiKey());
 
   const triggerReaction = useCallback((mood: MascotMood, durationMs = 2600) => {
     setReactionMood(mood);
@@ -174,7 +182,7 @@ export function AiCopilotDrawer({
       try {
         const res = await fetch('/api/ai-copilot', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: buildAiJsonHeaders(),
           body: JSON.stringify({
             message: trimmed,
             currentCampus: currentCampusCode === 'cs3' ? 'cs3' : 'cs1',
@@ -313,6 +321,18 @@ export function AiCopilotDrawer({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  onClick={() => setShowKeyPanel((prev) => !prev)}
+                  className={`p-1.5 rounded-xl border transition cursor-pointer ${
+                    localKeyInput
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                      : 'bg-white border-slate-200 text-slate-500 hover:text-blue-600'
+                  }`}
+                  title="Cấu hình Gemini API Key cá nhân trên trình duyệt (dành cho thành viên test local)"
+                >
+                  <KeyRound className="w-3.5 h-3.5" strokeWidth={1.5} />
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     onClose();
                     onOpenScheduleScanner();
@@ -333,6 +353,34 @@ export function AiCopilotDrawer({
                 </button>
               </div>
             </div>
+
+            {/* Panel nhập Gemini API Key cá nhân (BYOK - chỉ lưu ở trình duyệt) */}
+            {showKeyPanel && (
+              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 space-y-1.5">
+                <div className="text-[11px] font-bold text-slate-700">
+                  Gemini API Key cá nhân (chỉ lưu trên trình duyệt của bạn, không đẩy lên Git)
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="password"
+                    value={localKeyInput}
+                    onChange={(e) => setLocalKeyInput(e.target.value)}
+                    placeholder="Dán GEMINI_API_KEY của bạn..."
+                    className="flex-1 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStoredGeminiKey(localKeyInput);
+                      setShowKeyPanel(false);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    Lưu
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Chat Messages */}
             <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 bg-slate-50/50">

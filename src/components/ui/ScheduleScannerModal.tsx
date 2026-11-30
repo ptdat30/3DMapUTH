@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { MatchedScheduleItem, ScheduleScanResponse } from '@/lib/ai/schemas';
+import { buildAiJsonHeaders } from '@/lib/ai/clientKey';
 
 export interface ScheduleScannerModalProps {
   isOpen: boolean;
@@ -63,7 +64,7 @@ export function ScheduleScannerModal({ isOpen, onClose }: ScheduleScannerModalPr
     try {
       const res = await fetch('/api/ai-schedule-scan', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildAiJsonHeaders(),
         body: JSON.stringify({ imageDataUrl: previewUrl }),
       });
 

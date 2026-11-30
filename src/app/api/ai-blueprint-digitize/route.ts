@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       input.floorLabel?.trim() || (input.floorLevel === 0 ? 'Tầng Trệt' : `Tầng ${input.floorLevel}`);
 
     const { object } = await generateObject({
-      model: getGeminiModel(),
+      model: getGeminiModel(undefined, request),
       schema: DigitizedFloorPlanSchema,
       messages: [
         {

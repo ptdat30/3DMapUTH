@@ -18,6 +18,7 @@ import {
   DigitizedFloorPlan,
   DigitizedRoom,
 } from '@/lib/ai/schemas';
+import { buildAiJsonHeaders } from '@/lib/ai/clientKey';
 
 // ============================================================================
 // MODULE 4: AI Blueprint-to-2DMap Studio
@@ -115,7 +116,7 @@ export function BlueprintDigitizer() {
     try {
       const res = await fetch('/api/ai-blueprint-digitize', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildAiJsonHeaders(),
         body: JSON.stringify({
           imageDataUrl: previewUrl,
           buildingCode,

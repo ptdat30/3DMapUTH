@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     const imageDataUrl = await extractImageDataUrl(request);
 
     const { object } = await generateObject({
-      model: getGeminiModel(),
+      model: getGeminiModel(undefined, request),
       schema: RawScheduleExtractSchema,
       messages: [
         {
