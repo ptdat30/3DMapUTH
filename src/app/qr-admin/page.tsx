@@ -116,7 +116,7 @@ export default function QrAdminPage() {
               value={baseUrl}
               onChange={(e) => setBaseUrl(e.target.value.replace(/\/$/, ''))}
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="https://3dmaputh.vercel.app"
+              placeholder="https://3-d-map-uth.vercel.app"
             />
           </div>
         </div>

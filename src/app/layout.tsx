@@ -9,7 +9,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://3dmaputh.vercel.app'),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://3-d-map-uth.vercel.app'),
   title: 'UTH 3D Map - Hệ Thống Dẫn Đường Thông Minh',
   description:
     'Hệ thống bản đồ số 3D, Camera AR và dẫn đường 2D trong nhà tại Trường Đại học Giao thông Vận tải TP.HCM (UTH) qua mã QR.',
