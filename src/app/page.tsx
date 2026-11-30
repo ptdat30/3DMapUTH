@@ -7,7 +7,6 @@ import { Map, Navigation } from 'lucide-react';
 import { CampusMaquetteScene } from '@/components/canvas/CampusMaquetteScene';
 import { CampusCS3Scene } from '@/components/canvas/CampusCS3Scene';
 import { TopSearchBar } from '@/components/ui/TopSearchBar';
-import { FloorSelector } from '@/components/ui/FloorSelector';
 import { StepBottomSheet } from '@/components/ui/StepBottomSheet';
 import { FloorClimbTransitionModal } from '@/components/ui/FloorClimbTransitionModal';
 import { AiCopilotDrawer } from '@/components/ui/AiCopilotDrawer';
@@ -295,16 +294,8 @@ function NavigationAppContent() {
             {/* Daily Schedule Timeline Strip (Visible after scanning UTH Timetable) */}
             <DailyScheduleTimeline onRescan={() => setShowScheduleScanner(true)} />
 
-            {/* Active Scanned QR Location Pill (Visible when user scanned QR 1 or QR 2) */}
-            {currentQr && currentCampusCode === 'cs1' && (
-              <div className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-600/95 text-white text-[11px] font-bold shadow-md border border-blue-400/60">
-                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" />
-                <span>Vị trí quét: {currentQr.name}</span>
-              </div>
-            )}
-
-            {/* Layer 2: Quick Action Pills (Campus Switcher, 2D Wayfinding, WiFi NOC Digital Twin) */}
-            <div className="w-full max-w-md sm:max-w-lg flex items-center justify-between sm:justify-center gap-1.5 sm:gap-2 pointer-events-auto py-0.5 px-0.5">
+            {/* Layer 2: Quick Action Pills (Campus Switcher & WiFi NOC Digital Twin) */}
+            <div className="w-full max-w-md sm:max-w-lg flex items-center justify-between sm:justify-center gap-2 pointer-events-auto py-0.5 px-0.5">
               {/* Campus Switcher Pill */}
               <div className="flex items-center p-1 rounded-2xl bg-white/95 backdrop-blur-md shadow-md border border-slate-200/80 text-xs font-semibold shrink-0">
                 <button
@@ -333,71 +324,8 @@ function NavigationAppContent() {
                 </button>
               </div>
 
-              {/* 2D Indoor Wayfinding Navigator Launcher Buttons */}
-              {currentCampusCode === 'cs1' ? (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActive2dBuilding('toa_b');
-                      setShow2dModal(true);
-                    }}
-                    className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-md border border-indigo-500 text-xs font-bold transition-all cursor-pointer shrink-0"
-                    title="Mở bản đồ 2D Tòa B (Cơ sở 1)"
-                  >
-                    <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    <span>B</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActive2dBuilding('toa_c');
-                      setShow2dModal(true);
-                    }}
-                    className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white shadow-md border border-amber-500 text-xs font-bold transition-all cursor-pointer shrink-0"
-                    title="Mở bản đồ 2D Tòa C (Cơ sở 1)"
-                  >
-                    <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    <span>C</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActive2dBuilding('toa_d');
-                      setShow2dModal(true);
-                    }}
-                    className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white shadow-md border border-violet-500 text-xs font-bold transition-all cursor-pointer shrink-0"
-                    title="Mở bản đồ 2D Tòa D (Cơ sở 1)"
-                  >
-                    <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    <span>D</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActive2dBuilding('toa_e');
-                      setShow2dModal(true);
-                    }}
-                    className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white shadow-md border border-emerald-500 text-xs font-bold transition-all cursor-pointer shrink-0"
-                    title="Mở bản đồ 2D Tòa E (Cơ sở 1)"
-                  >
-                    <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    <span>E</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActive2dBuilding('toa_f');
-                      setShow2dModal(true);
-                    }}
-                    className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-sky-600 hover:bg-sky-700 active:scale-95 text-white shadow-md border border-sky-500 text-xs font-bold transition-all cursor-pointer shrink-0"
-                    title="Mở bản đồ 2D Tòa F (Cơ sở 1)"
-                  >
-                    <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    <span>F</span>
-                  </button>
-                </div>
-              ) : (
+              {/* 2D Indoor Wayfinding Launcher (CS3 Tòa K) */}
+              {currentCampusCode === 'cs3' && (
                 <button
                   type="button"
                   onClick={() => setShow2dModal(true)}
@@ -415,9 +343,6 @@ function NavigationAppContent() {
               </div>
             </div>
           </header>
-
-          {/* Floating Floor Selector Pill on the Right */}
-          <FloorSelector />
 
           {/* Layer 3: Bottom Sheet Card (Step-by-step navigation drawer with 2D Handoff) */}
           <StepBottomSheet onConfirmArrivedBuilding={handleConfirmArrivedBuilding} />
