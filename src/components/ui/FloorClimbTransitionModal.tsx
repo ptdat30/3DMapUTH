@@ -265,16 +265,20 @@ function GenericBuildingOverviewGateStage({
   targetRoomCode,
   onSelectGate,
 }: {
-  buildingCode: 'toa_d' | 'toa_e' | 'toa_f';
+  buildingCode: 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f';
   selectedGate: SimpleGateId;
   targetRoomCode: string;
   onSelectGate: (gate: SimpleGateId) => void;
 }) {
   // Per-building gate coordinates inside viewBox 0 0 320 185
   const gateMap: Record<
-    'toa_d' | 'toa_e' | 'toa_f',
+    'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
     Record<SimpleGateId, { x: number; y: number; walkFrom: [number, number]; label: string; badgeDy: number }>
   > = {
+    toa_c: {
+      gate_1: { x: 76, y: 152, walkFrom: [116, 152], label: 'Cổng 1', badgeDy: 18 },
+      gate_2: { x: 274, y: 74, walkFrom: [274, 114], label: 'Cổng 2', badgeDy: 24 },
+    },
     toa_d: {
       gate_1: { x: 160, y: 34, walkFrom: [160, 8], label: 'Cổng 1', badgeDy: 16 },
       gate_2: { x: 160, y: 152, walkFrom: [160, 178], label: 'Cổng 2', badgeDy: -16 },
@@ -289,7 +293,8 @@ function GenericBuildingOverviewGateStage({
     },
   };
 
-  const titleMap: Record<'toa_d' | 'toa_e' | 'toa_f', string> = {
+  const titleMap: Record<'toa_c' | 'toa_d' | 'toa_e' | 'toa_f', string> = {
+    toa_c: 'Toàn cảnh Tòa C',
     toa_d: 'Toàn cảnh Tòa D',
     toa_e: 'Toàn cảnh Tòa E',
     toa_f: 'Toàn cảnh Tòa F',
@@ -310,6 +315,39 @@ function GenericBuildingOverviewGateStage({
       </div>
 
       <svg viewBox="0 0 320 185" className="w-full h-full max-w-[330px]" aria-label={titleMap[buildingCode]}>
+        {buildingCode === 'toa_c' && (
+          <>
+            {/* Inverted-L footprint of Building C */}
+            <path
+              d="M 52 24 L 296 24 L 296 74 L 76 74 L 76 168 L 24 168 L 24 58 L 52 58 Z"
+              fill="#FFFFFF"
+              stroke="#334155"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+            />
+            {/* Top horizontal wing rooms */}
+            <rect x="56" y="27" width="194" height="32" rx="4" fill="#BFDBFE" stroke="#1A63EB" strokeWidth="1.5" />
+            <text x="153" y="46" fill="#1E3A8A" fontSize="8.5" fontWeight="800" textAnchor="middle">
+              WC2 • C.04 – C.10
+            </text>
+            {/* CT2 Top-Right */}
+            <rect x="256" y="27" width="36" height="32" rx="5" fill="#0F172A" />
+            <text x="274" y="46" fill="#FFFFFF" fontSize="7.5" fontWeight="800" textAnchor="middle">CT2</text>
+
+            {/* Left vertical wing rooms */}
+            <rect x="27" y="62" width="34" height="76" rx="4" fill="#DBEAFE" stroke="#64748B" strokeWidth="1.3" />
+            <text x="44" y="98" fill="#1E293B" fontSize="7.5" fontWeight="800" textAnchor="middle">C.01</text>
+            <text x="44" y="109" fill="#1E293B" fontSize="7.5" fontWeight="800" textAnchor="middle">C.03</text>
+            {/* CT1 Bottom-Left */}
+            <rect x="27" y="142" width="34" height="22" rx="4" fill="#0F172A" />
+            <text x="44" y="156" fill="#FFFFFF" fontSize="7.5" fontWeight="800" textAnchor="middle">CT1</text>
+
+            {/* Open gate cutouts: Gate 1 (right of CT1) & Gate 2 (below CT2) */}
+            <rect x="73" y="140" width="6" height="24" fill="#E8F2FF" />
+            <rect x="256" y="71" width="36" height="6" fill="#E8F2FF" />
+          </>
+        )}
+
         {buildingCode === 'toa_d' && (
           <>
             {/* Square footprint of Building D */}
@@ -740,8 +778,10 @@ export function FloorClimbTransitionModal({
   const isUpperFloor = targetFloor > 0;
   const bldCode = targetRoom?.buildingCode ?? 'toa_b';
   const isBuildingB = bldCode === 'toa_b';
-  const overviewBuilding: 'toa_d' | 'toa_e' | 'toa_f' =
-    bldCode === 'toa_d' || bldCode === 'toa_e' || bldCode === 'toa_f' ? bldCode : 'toa_f';
+  const overviewBuilding: 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f' =
+    bldCode === 'toa_c' || bldCode === 'toa_d' || bldCode === 'toa_e' || bldCode === 'toa_f'
+      ? bldCode
+      : 'toa_f';
 
   // Match room in Building B 2D dataset to determine exact wing & recommended gate
   const roomBInfo = useMemo(() => {
@@ -770,9 +810,13 @@ export function FloorClimbTransitionModal({
   }, [isOpen, recommendedGateId]);
 
   const simpleGateOptions: Record<
-    'toa_d' | 'toa_e' | 'toa_f',
+    'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
     Array<{ id: SimpleGateId; label: string; desc: string; stairsHint: string }>
   > = {
+    toa_c: [
+      { id: 'gate_1', label: 'Cổng 1', desc: 'Góc dưới trái • CT1', stairsHint: 'Cầu thang CT1' },
+      { id: 'gate_2', label: 'Cổng 2', desc: 'Góc trên phải • CT2', stairsHint: 'Cầu thang CT2' },
+    ],
     toa_d: [
       { id: 'gate_1', label: 'Cổng 1', desc: 'Phía trên • Bảo vệ', stairsHint: 'CT1 / Thang máy' },
       { id: 'gate_2', label: 'Cổng 2', desc: 'Phía dưới • Lối đi', stairsHint: 'CT2 / Thang máy' },

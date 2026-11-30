@@ -1,13 +1,13 @@
 # 3DMapUTH
 
-Hệ thống bản đồ số 3D Isometric và dẫn đường tương tác phục vụ số hóa không gian học đường tại Trường Đại học Giao thông Vận tải TP.HCM (UTH). Nền tảng giải quyết bài toán định vị không gian thời gian thực thông qua mã QR vật lý và thuật toán dẫn đường liên tầng từ sa bàn tổng thể ngoài trời đến từng phòng học cụ thể.
+Hệ thống bản đồ số **3D Isometric** kết hợp **định vị mặt bằng 2D trong nhà (Indoor Wayfinding)** phục vụ số hóa không gian học đường tại **Trường Đại học Giao thông Vận tải TP.HCM (UTH)**. Ứng dụng hỗ trợ quét mã QR thực địa ngoài sân trường, tự động tìm phòng & làm nổi bật tòa nhà trên sa bàn 3D, hướng dẫn chọn đúng cổng vào / lên tầng theo giao diện mượt chuẩn iOS, và mở bản đồ 2D highlight chính xác vị trí phòng học.
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.4.3-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.3.0-23272f?style=flat-square&logo=react)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x_(Strict)-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Three.js](https://img.shields.io/badge/Three.js-r186-049ef4?style=flat-square&logo=threedotjs&logoColor=white)](https://threejs.org/)
+[![Framer Motion](https://img.shields.io/badge/Framer_Motion-14.x-0055ff?style=flat-square&logo=framer&logoColor=white)](https://motion.dev/)
 [![Prisma](https://img.shields.io/badge/Prisma-6.19-2d3748?style=flat-square&logo=prisma&logoColor=white)](https://www.prisma.io/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-336791?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![GitDiagram](https://img.shields.io/badge/GitDiagram-Interactive_Architecture-7c3aed?style=flat-square&logo=github&logoColor=white)](https://gitdiagram.com/ptdat30/3DMapUTH)
 
@@ -16,107 +16,48 @@ Hệ thống bản đồ số 3D Isometric và dẫn đường tương tác ph�
 ## Codebase Visualizations
 
 - **Interactive Architecture (GitDiagram):** [Open 3DMapUTH on GitDiagram](https://gitdiagram.com/ptdat30/3DMapUTH)
-- **3D Code City (CodeCharta):** Open `visualizations/3dmaputh-codecity.cc.json` in [CodeCharta Web Studio](https://maibornwolff.github.io/codecharta/visualization/app/index.html)
-- **Interactive Architecture & Diagnosis (Archify):** `.archify/architecture-3dmaputh-20261127-033500/3dmaputh-architecture.html`
-- **Repository Structure (GitHub Octo Repo Visualizer):** Automatically updated on every push to `main` via `.github/workflows/repo-visualizer.yml`
+- **3D Code City (CodeCharta):** Mở `visualizations/3dmaputh-codecity.cc.json` trên [CodeCharta Web Studio](https://maibornwolff.github.io/codecharta/visualization/app/index.html) (`npm run viz:codecharta`)
+- **Interactive Architecture (Archify):** `.archify/architecture-3dmaputh-20261127-033500/3dmaputh-architecture.html`
+- **Git Commit History Animation (Gource):** Chạy `npm run viz:gource` để xuất video hoạt hình lịch sử commit MP4
+- **Repository Structure (GitHub Octo Repo Visualizer):** Tự động cập nhật mỗi lần push lên `main` qua `.github/workflows/repo-visualizer.yml`
 
 ![Visualization of the 3DMapUTH codebase](./diagram.svg)
 
 ---
 
-## 1. Key Features
+## 1. Tiến độ hiện tại & Độ phủ bản đồ 2D/3D
 
-- **Hiển thị 3D Isometric & Tối ưu hóa Mesh (LOD / Draco Compression):**
-  Khởi tạo sa bàn kiến trúc trực quan bằng Three.js / React Three Fiber. Toàn bộ mô hình CAD (`.glb`) được xử lý qua pipeline nén đa giác `meshoptimizer` và Draco Compression, giảm tải hơn 90% dung lượng hình học mà vẫn bảo đảm độ phân giải và tỷ lệ thực của các tòa nhà. Tự động áp dụng Level of Detail (LOD) và đổ bóng phần cứng bằng `THREE.PCFShadowMap`.
-
-- **Định vị & Dẫn đường liên tầng thông qua QR Node:**
-  Giải quyết bài toán định vị trong nhà (Indoor Positioning) mà không phụ thuộc vào GPS sai số cao. Người dùng quét mã QR tại các vị trí mốc (cổng trường, chân cầu thang, sảnh thang máy), hệ thống đồng bộ Camera Rig với hướng nhìn thực tế và vẽ luồng đường đi 3D (3D Spline Path) theo 2 giai đoạn:
-  1. *Chặng 1 (Outdoor Hub):* Di chuyển trên mặt bằng sa bàn khuôn viên đến sảnh tòa nhà đích.
-  2. *Chặng 2 (Indoor Floor):* Tự động chuyển ngữ cảnh camera vào mặt cắt tầng tương ứng và dẫn trực diện tới cửa phòng học.
-
-- **Phân tách kiến trúc UI / Canvas (Decoupled Architectural Rendering):**
-  Toàn bộ ngữ cảnh WebGL 3D (`src/components/canvas/`) chạy độc lập với cây phân cấp giao diện 2D DOM (`src/components/ui/`). Quản lý trạng thái camera, chế độ xem (Overall Campus / Floor Plan), và bộ điều hướng thông qua bộ nhớ tập trung Zustand, loại bỏ hiện tượng re-render dư thừa trên Canvas.
-
-- **Quản lý dữ liệu không gian phân cấp (Hierarchical Spatial Data):**
-  Cấu trúc cơ sở dữ liệu định chuẩn quan hệ chặt chẽ từ Cơ sở (`Campus`), Khối nhà (`Building`), Mặt sàn (`Floor`), Phòng học (`Room`) đến Điểm mốc quét mã (`QrNode`), cho phép truy vấn định tuyến có trọng số và khả năng mở rộng đa cơ sở (Cơ sở 1 Võ Oanh, Cơ sở 3 Tân Triều...).
+| Cơ sở | Tòa nhà | Sa bàn 3D | Bản đồ 2D Highlight | Số tầng & Đặc điểm đã triển khai | Trạng thái |
+| :--- | :--- | :---: | :---: | :--- | :---: |
+| **Cơ sở 1** | **Tòa B** | ✅ | ✅ | **4 tầng × 3 khối** (Khối Nam, Khối Bắc, Cánh Đông) + Sơ đồ tổng thể chữ L, 3 cổng vào, 12 bản vẽ gốc | **Hoàn thành** |
+| **Cơ sở 1** | **Tòa C** | ✅ | ✅ | **4 tầng** chữ L ngược (`C001–C010`, `C101–C210`, `C301–C303`), 2 cổng vào, `WC 1/2`, `CT1/CT2` | **Hoàn thành** |
+| **Cơ sở 1** | **Tòa D** | ✅ | ✅ | **7 tầng** (`Trệt → Tầng 6`): Bảo vệ, Thư viện T4, Active Learning `D.501`, Thang máy, 2 cổng thông | **Hoàn thành** |
+| **Cơ sở 1** | **Tòa E** | ✅ | ✅ | **4 tầng** (`Trệt → Tầng 3`): Gym `E.001`, TT Tư vấn TS `E.002`, `E.101–E.302`, 2 cổng vào | **Hoàn thành** |
+| **Cơ sở 1** | **Tòa F** | ✅ | ✅ | **7 tầng** (`Trệt → Tầng 6`): Căn tin & Nhà ăn `F.001–F.003`, `F.101–F.603`, Thang máy, 2 cổng vào | **Hoàn thành** |
+| **Cơ sở 1** | **Tòa A** | ✅ | ⏳ | Đã có sa bàn 3D & danh mục tìm kiếm phòng; bản đồ 2D chi tiết đang chuẩn bị | **Đang cập nhật** |
+| **Cơ sở 3** | **Tòa K & Khuôn viên CS3** | ✅ | ✅ | Sa bàn 3D (Tòa H, J, K, L, Xưởng Ô tô) + Bản đồ 2D **Tòa K** (4 tầng, chuẩn Warm Minimalist) | **Hoàn thành** |
 
 ---
 
-## 2. System Architecture & Data Model
+## 2. Tính năng nổi bật (Key Features)
 
-Dữ liệu không gian và logic định tuyến tuân thủ nghiêm ngặt mô hình thực thể một chiều theo Hiến pháp Kỹ thuật dự án:
+- **Luồng quét QR thực địa → 3D Highlight → 2D Highlight (End-to-End):**
+  1. **Quét mã QR tại sân trường CS1** (`?campus=cs1&qr=cs1_qr_1` hoặc `cs1_qr_2`) → tự động ghim vị trí hiện tại trên bản đồ 3D và mở thanh tìm kiếm phòng.
+  2. **Tìm kiếm thông minh theo mã tòa & tên phòng (`TopSearchBar`):** Gõ 1 chữ cái mã tòa (`B`, `C`, `D`, `E`, `F`, `K`...) để lọc trực tiếp các phòng thuộc tòa đó; hỗ trợ có hoặc không có dấu chấm (`C.101` / `C101`) và xếp hạng ưu tiên mã phòng.
+  3. **Highlight Tòa nhà trên Sa bàn 3D:** Tự động zoom camera & đánh dấu nổi bật tòa nhà đích, gợi ý cổng vào gần nhất.
+  4. **Wizard 2 bước full-screen mobile chuẩn iOS (`FloorClimbTransitionModal`):**
+     - *Bước 1:* Hiển thị **sơ đồ toàn cảnh tòa nhà** và cho chọn **đúng cổng vừa đi vào** kèm hiệu ứng sóng radar xanh động.
+     - *Bước 2:* Nếu phòng ở tầng trên, chuyển cảnh trượt ngang mượt sang **animation người que liền khối leo cầu thang** hiển thị đúng cầu thang/thang máy tương ứng.
+  5. **Bản đồ 2D Highlight sắc nét:** Căn thẳng góc `0°`, chỉ **làm nổi bật phòng đích + Ghim đỏ** (không vẽ đường dẫn rối mắt), icon cầu thang ISO, hỗ trợ zoom/pan cảm ứng, chuyển nhanh các tầng và xem **bản vẽ gốc** từng tầng. Với Tòa B, nếu người dùng vào cổng khác cánh sẽ tự động mở **sơ đồ tổng thể chữ L 3 khối**.
 
-```
-[ Campus ]
-    │
-    ├── 1:N ──> [ Building ]
-    │               │
-    │               ├── 1:N ──> [ Floor ]
-    │               │               │
-    │               │               └── 1:N ──> [ Room ]
-    │               │                             │ (doorCoordinates)
-    │               │                             ▼
-    └── 1:N ──> [ QrNode ] ─────────> [ RouteSegment ] ── 1:N ──> [ RouteStep ]
-```
+- **Trang quản trị & In Poster QR (`/qr-admin`):**
+  Tự động nhận domain production, sinh sẵn 2 poster mã QR thực địa Cơ sở 1 (Sảnh Tòa A–B & Sảnh Trung tâm A–E) hỗ trợ in trực tiếp khổ A4/A5.
 
-### Chi tiết lược đồ quan hệ thực thể (ERD)
+- **Chế độ Digital Twin WiFi NOC (Opt-in):**
+  Tích hợp lớp giám sát hạ tầng WiFi 3D (`useTwinStore` + HUD phân tích, biểu đồ SLA/Radar/Treemap/Timeline) có thể bật/tắt linh hoạt trên cùng khung hình 3D.
 
-```mermaid
-erDiagram
-    Campus ||--o{ Building : contains
-    Campus ||--o{ QrNode : locates
-    Building ||--o{ Floor : has
-    Building ||--o{ QrNode : anchors
-    Floor ||--o{ Room : houses
-    QrNode ||--o{ RouteSegment : initiates
-    Building ||--o{ RouteSegment : routes_via_hub
-    Room ||--o{ RouteSegment : targets
-    RouteSegment ||--o{ RouteStep : executes
-
-    Campus {
-        string id PK
-        string code UK "cs1, cs2, cs3"
-        string name
-        string overviewModelUrl
-    }
-    Building {
-        string id PK
-        string code UK
-        string name
-        json hubCoordinates "[x, y, z]"
-    }
-    Floor {
-        string id PK
-        int level "0 (Trệt), 1, 2..."
-        string name
-        string modelUrl
-    }
-    Room {
-        string id PK
-        string code
-        string name
-        string roomType "CLASSROOM, LAB, OFFICE..."
-        json doorCoordinates "[x, y, z]"
-    }
-    QrNode {
-        string id PK
-        string code UK
-        json coordinates "[x, y, z]"
-        json initialCameraPos "[x, y, z]"
-        json initialCameraTarget "[x, y, z]"
-    }
-    RouteSegment {
-        string id PK
-        enum type "OUTDOOR_HUB, INDOOR_FLOOR..."
-    }
-    RouteStep {
-        string id PK
-        int stepOrder
-        string instruction
-        enum directionType "STRAIGHT, LEFT, RIGHT, STAIRS_UP..."
-        json pathPoints "Array of [x, y, z]"
-    }
-```
+- **Hoạt động ổn định cả khi không có Database:**
+  Các API `/api/init-qr` và `/api/route-path` ưu tiên truy vấn PostgreSQL qua Prisma và tự động fallback mượt mà sang bộ dữ liệu cục bộ nếu DB offline.
 
 ---
 
@@ -124,119 +65,82 @@ erDiagram
 
 | Tầng kiến trúc | Công nghệ sử dụng | Mục đích triển khai |
 | :--- | :--- | :--- |
-| **Frontend Framework** | **Next.js 16.4 (App Router)** | Kiến trúc Server/Client Components, Turbopack bundler, tối ưu SEO và routing |
-| **Runtime & Language** | **React 19 + TypeScript (Strict)** | Xử lý logic trạng thái bất biến, kiểm soát kiểu dữ liệu tĩnh 100% không dùng `any` |
-| **Styling & Components** | **Tailwind CSS v4 + shadcn/ui** | Hệ thống utility-first styling, Lucide React icons, giao diện responsive Desktop/Mobile |
-| **3D WebGL Graphics** | **Three.js + R3F + Drei** | Render mesh 3D, camera rig động, xử lý đổ bóng phần cứng và shader đường dẫn sáng |
-| **Animation Engine** | **GSAP (GreenSock)** | Chuyển cảnh camera tọa độ mượt mà giữa các điểm nhìn kiến trúc |
-| **State Management** | **Zustand** | Quản lý state toàn cục tinh gọn, không boilerplate, tương thích WebGL render loops |
-| **Database & ORM** | **PostgreSQL + Prisma ORM v6** | Lưu trữ quan hệ phân cấp, truy vấn định tuyến, bảo đảm toàn vẹn khóa ngoại |
+| **Frontend Framework** | **Next.js 16.4 (App Router)** | Server/Client Components, Turbopack, Route Handlers, `devIndicators: false` |
+| **Runtime & Language** | **React 19 + TypeScript (Strict)** | Kiểm soát kiểu tĩnh nghiêm ngặt (`0` lỗi `tsc` & `0` lỗi ESLint React 19) |
+| **Styling & Motion** | **Tailwind CSS v4 + Framer Motion + GSAP** | Giao diện mobile-first full-screen `100dvh`, chuyển cảnh spring chuẩn iOS, Lucide Icons |
+| **3D WebGL Graphics** | **Three.js r186 + R3F + Drei** | Render mô hình 3D nén Draco/Meshopt, CameraRig, Highlight tòa nhà & QR Pins |
+| **State Management** | **Zustand** | Quản lý tách biệt `useNavigationStore` (định vị) và `useTwinStore` (WiFi NOC) |
+| **Database & ORM** | **PostgreSQL + Prisma ORM v6** | Lưu trữ quan hệ phân cấp `Campus → Building → Floor → Room / QrNode` |
 
 ---
 
 ## 4. Project Structure
 
-Mã nguồn được phân tách theo nguyên tắc Atomic Design và Decoupled Graphics Pipeline:
-
 ```text
 3DMapUTH/
-├── public/                       # Static assets
-│   ├── models/                   # 3D GLB models đã qua Draco/Meshopt
-│   │   ├── cs1/                  # Assets Cơ sở 1 (toa_b_t1.glb, ...)
-│   │   └── cs3/                  # Assets Cơ sở 3 (toa_h, toa_j, toa_l, xuong_oto, ...)
-│   └── landmarks/                # Hình ảnh tham chiếu điểm mốc thực tế
+├── .github/workflows/
+│   └── repo-visualizer.yml           # GitHub Action tự cập nhật diagram.svg
+├── public/
+│   ├── models/                       # Mô hình 3D .glb đã nén tối ưu (cs1/ & cs3/)
+│   ├── toab/2d/                      # 13 ảnh bản vẽ gốc Tòa B
+│   ├── toac/2d/                      # 3 ảnh bản vẽ gốc Tòa C
+│   ├── toad/2d/                      # 7 ảnh bản vẽ gốc Tòa D
+│   ├── toae/2d/                      # 4 ảnh bản vẽ gốc Tòa E
+│   └── toaf/2d/                      # 7 ảnh bản vẽ gốc Tòa F
 ├── src/
-│   ├── app/                      # Next.js App Router
-│   │   ├── layout.tsx            # Root layout, client patches, meta viewport
-│   │   ├── page.tsx              # Viewport điều phối 3D và giao diện người dùng
-│   │   └── api/                  # Serverless Route Handlers
-│   │       ├── init-qr/route.ts  # Endpoint giải mã mã QR và trả về tọa độ điểm đứng
-│   │       └── route-path/route.ts # Endpoint sinh lộ trình di chuyển đa điểm
+│   ├── app/
+│   │   ├── layout.tsx                # Root layout + ClientPatch chống lỗi DOM/Hydration
+│   │   ├── page.tsx                  # Điều phối 3D Campus, QR Sync, Wizard & 2D Modals
+│   │   ├── qr-admin/page.tsx         # Trang tạo & in 2 poster mã QR thực địa CS1
+│   │   ├── navigation-2d/page.tsx    # Route độc lập cho bản đồ 2D
+│   │   └── api/                      # /api/init-qr & /api/route-path (Prisma + Fallback)
 │   ├── components/
-│   │   ├── canvas/               # Graphics Layer (Three.js / WebGL Only)
-│   │   │   ├── CampusCS3Scene.tsx    # Sa bàn 3D quy hoạch CS3 (Đường nội bộ, sân bóng, khối nhà)
-│   │   │   ├── CampusMaquetteScene.tsx # Sa bàn quy hoạch CS1
-│   │   │   ├── CADBuildingModel.tsx  # Dynamic loader với Error Boundary & material tuning
-│   │   │   ├── CameraRig.tsx         # Điều khiển chuyển động camera với OrbitControls
-│   │   │   ├── NavigationPath3D.tsx  # Catmull-Rom tube spline phát sáng chỉ hướng
-│   │   │   └── BuildingTooltip.tsx   # 3D HTML annotation neo theo tọa độ mô hình
-│   │   └── ui/                   # DOM Layer (React 2D UI Components)
-│   │       ├── TopSearchBar.tsx      # Thanh tìm kiếm phòng học, bộ lọc phòng & khu vực
-│   │       ├── FloorSelector.tsx     # Bộ chuyển tầng cho các tòa nhà đa tầng
-│   │       ├── StepBottomSheet.tsx   # Bảng chỉ dẫn bước di chuyển (Mobile / Desktop)
-│   │       └── CampusSwitcher.tsx    # Chuyển đổi giữa các cơ sở đào tạo
+│   │   ├── canvas/                   # Lớp đồ họa 3D (CampusMaquetteScene, CampusCS3Scene...)
+│   │   ├── navigation2d/             # 6 bộ bản đồ 2D Highlight (Tòa B, C, D, E, F & Tòa K)
+│   │   ├── ui/                       # TopSearchBar, StepBottomSheet, FloorClimbTransitionModal...
+│   │   ├── hud/ & charts/ & scene3d/ # Digital Twin WiFi NOC HUD & 3D Telemetry layers
+│   │   └── common/ClientPatch.tsx    # Guard DOM portal & filter cảnh báo Three.js
 │   ├── data/
-│   │   ├── realRoomsData.json    # Bộ dữ liệu 108 phòng học thực tế tại Cơ sở 3
-│   │   └── mockNavigationData.ts # Fallback data source khi ngắt kết nối cơ sở dữ liệu
-│   ├── store/
-│   │   └── useNavigationStore.ts # Centralized Zustand store
-│   └── types/
-│       └── navigation.ts         # TypeScript interfaces & types định chuẩn dữ liệu
-├── prisma/
-│   ├── schema.prisma             # Lược đồ cơ sở dữ liệu quan hệ
-│   └── seed.ts                   # Idempotent database seeder (upsert toàn bộ CS1 & CS3)
+│   │   ├── buildingB2dData.ts        # Dữ liệu 2D Tòa B (4 tầng × 3 khối + 3 cổng)
+│   │   ├── buildingC2dData.ts        # Dữ liệu 2D Tòa C (4 tầng chữ L ngược)
+│   │   ├── buildingD2dData.ts        # Dữ liệu 2D Tòa D (7 tầng)
+│   │   ├── buildingE2dData.ts        # Dữ liệu 2D Tòa E (4 tầng)
+│   │   ├── buildingF2dData.ts        # Dữ liệu 2D Tòa F (7 tầng)
+│   │   ├── buildingK2dData.ts        # Dữ liệu 2D Tòa K (CS3)
+│   │   ├── cs1OutdoorRouting.ts      # 2 trạm QR CS1 & tọa độ sảnh các tòa CS1
+│   │   ├── cs1RoomsData.json         # Danh mục phòng thực tế Cơ sở 1
+│   │   └── realRoomsData.json        # Danh mục 108 phòng thực tế Cơ sở 3
+│   └── store/                        # useNavigationStore.ts & useTwinStore.ts
 ├── scripts/
-│   ├── optimize-models.mjs       # Script nén Draco / meshoptimizer cho file .glb
-│   └── generate-real-rooms.ts    # Parser dữ liệu phòng học thực tế từ CSV sang JSON
-├── constitution.md               # Hiến pháp Kỹ thuật và chuẩn mực kiến trúc dự án
-└── package.json
+│   ├── optimize-models.mjs           # Nén Draco / meshoptimizer cho file .glb
+│   ├── generate-codecharta.mjs       # Xuất dữ liệu 3D Code City (.cc.json)
+│   └── render-gource.ps1             # Xuất video lịch sử commit Git bằng Gource + FFmpeg
+├── prisma/                           # schema.prisma & idempotent seed.ts
+└── visualizations/                   # 3dmaputh-codecity.cc.json
 ```
 
 ---
 
-## 5. Getting Started
+## 5. Getting Started & Deploy
 
-### 5.1. Yêu cầu hệ thống (Prerequisites)
-- **Node.js:** Phiên bản `>= 20.x` (khuyến nghị `v20 LTS` hoặc `v22 LTS`).
-- **PostgreSQL:** Phiên bản `>= 15` (cục bộ hoặc điện toán đám mây như Aiven, Supabase).
-- **Trình quản lý gói:** `npm` (mặc định) hoặc `pnpm`.
-
-### 5.2. Các bước cài đặt chi tiết
-
-**Bước 1: Clone mã nguồn**
+### 5.1. Chạy Local (Development)
 ```bash
 git clone https://github.com/ptdat30/3DMapUTH.git
 cd 3DMapUTH
-```
-
-**Bước 2: Cài đặt dependencies**
-```bash
 npm install
-```
-
-**Bước 3: Thiết lập biến môi trường**
-Tạo file `.env` tại thư mục gốc của dự án:
-```bash
-# Windows PowerShell
-Copy-Item .env.example .env
-
-# Linux / macOS
-cp .env.example .env
-```
-
-Cấu hình các tham số môi trường theo bảng dưới đây:
-
-| Biến môi trường | Bắt buộc | Giá trị mẫu / Mô tả |
-| :--- | :---: | :--- |
-| `DATABASE_URL` | Có | `postgresql://user:password@host:port/dbname?sslmode=require` |
-| `NEXT_PUBLIC_ASSET_PREFIX` | Không | Để trống nếu tải tài nguyên từ thư mục `/public` cục bộ |
-
-**Bước 4: Đồng bộ cơ sở dữ liệu và nạp dữ liệu (Idempotent Seed)**
-Chạy migration và script nạp 108 phòng học thực tế kèm mạng lưới định vị:
-```bash
-# Đồng bộ schema vào cơ sở dữ liệu PostgreSQL
-npx prisma db push
-
-# Nạp dữ liệu hạt giống (Script an toàn lặp lại, không gây duplicate key)
-npm run db:seed
-```
-
-**Bước 5: Khởi chạy môi trường phát triển (Development Server)**
-```bash
 npm run dev
 ```
+Truy cập:
+- **Ứng dụng chính:** `http://localhost:3000`
+- **Mô phỏng quét QR 1 (CS1):** `http://localhost:3000/?campus=cs1&qr=cs1_qr_1`
+- **Trang in poster QR:** `http://localhost:3000/qr-admin`
 
-Truy cập hệ thống tại: `http://localhost:3000`
+*(Tùy chọn nối PostgreSQL: sao chép `.env.example` thành `.env`, điền `DATABASE_URL`, rồi chạy `npx prisma db push && npm run db:seed`.)*
+
+### 5.2. Deploy Production (Vercel — Khuyên dùng)
+1. Import repository `ptdat30/3DMapUTH` tại [vercel.com/new](https://vercel.com/new).
+2. Chọn Framework **Next.js**, giữ nguyên lệnh build mặc định `npm run build` và bấm **Deploy**.
+3. Sau khi có domain HTTPS (ví dụ `https://3dmaputh.vercel.app`), mở `/qr-admin` để in 2 mã QR dán thực địa.
 
 ---
 
@@ -244,28 +148,11 @@ Truy cập hệ thống tại: `http://localhost:3000`
 
 | Lệnh thực thi | Mô tả chức năng |
 | :--- | :--- |
-| `npm run dev` | Khởi động Next.js development server với Turbopack tại port 3000 |
-| `npm run build` | Kiểm tra tính đúng đắn của TypeScript và đóng gói bản phát hành Production |
-| `npm run start` | Khởi chạy máy chủ Production sau khi hoàn tất lệnh build |
-| `npm run lint` | Chạy bộ kiểm tra tĩnh mã nguồn ESLint v9 |
-| `npm run db:seed` | Nạp toàn bộ dữ liệu cơ sở, tòa nhà, tầng, phòng học vào PostgreSQL qua Prisma |
-| `npm run models:optimize` | Quét thư mục `public/models/` và nén tự động các mô hình `.glb` qua `meshoptimizer` |
-| `npx prisma studio` | Khởi chạy giao diện web quản trị cơ sở dữ liệu trực quan |
-
----
-
-## 7. Engineering Standards
-
-Toàn bộ quy trình phát triển và kiểm thử mã nguồn được kiểm soát bởi các nguyên tắc trong tài liệu `constitution.md`:
-
-- **Type Safety Tuyệt Đối (Zero `any`):** Mọi dữ liệu vào/ra từ API, Component Props và State Store phải được định kiểu tường minh bằng TypeScript Interface/Type. Sử dụng `unknown` kết hợp type guards trong trường hợp dữ liệu dynamic.
-- **Tính Lặp Lại Của Dữ Liệu (Idempotent Seed):** Mọi thao tác ghi dữ liệu mẫu trong `prisma/seed.ts` bắt buộc sử dụng `upsert` hoặc xóa theo cascade để đảm bảo script có thể chạy vô số lần mà không gây ra lỗi xung đột khóa chính (`Unique constraint failed`).
-- **Chính Sách Soft Delete:** Tuyệt đối không xóa cứng (hard delete) dữ liệu phòng học (`Room`) hoặc điểm mốc định vị (`QrNode`) trên môi trường vận hành. Trạng thái hoạt động được quản lý bằng trường `isActive`.
-- **Phân Định Trách Nhiệm Ngôn Ngữ:**
-  - Định danh kỹ thuật (Tên file, component, hàm, biến, type): 100% bằng tiếng Anh.
-  - Chú thích kỹ thuật (Code comments), tài liệu giải thích (Architecture docs) và giao diện người dùng: Tiếng Việt chuẩn mực kỹ thuật.
-- **Quy Chuẩn Commit (Conventional Commits):** Mọi commit phải tuân thủ định dạng chuẩn (`feat:`, `fix:`, `docs:`, `perf:`, `refactor:`).
-- **Quality Gates Trước Khi Merge:** Bắt buộc vượt qua 3 chốt chặn:
-  1. `npx tsc --noEmit` đạt 0 lỗi biên dịch.
-  2. `npm run lint` đạt 0 lỗi và 0 cảnh báo.
-  3. `npm run build` tạo artifact production thành công.
+| `npm run dev` | Khởi động Next.js development server (Turbopack) tại port 3000 |
+| `npm run build` | Kiểm tra TypeScript và build bản Production |
+| `npm run start` | Khởi chạy máy chủ Production |
+| `npm run lint` | Kiểm tra tĩnh mã nguồn bằng ESLint v9 (React 19 strict rules) |
+| `npm run db:seed` | Nạp dữ liệu cơ sở, tòa nhà, tầng, phòng vào PostgreSQL qua Prisma |
+| `npm run models:optimize` | Nén tối ưu các mô hình 3D `.glb` trong `public/models/` |
+| `npm run viz:codecharta` | Cập nhật bản đồ Thành phố 3D `visualizations/3dmaputh-codecity.cc.json` |
+| `npm run viz:gource` | Xuất video MP4 hoạt hình lịch sử commit Git bằng Gource + FFmpeg |

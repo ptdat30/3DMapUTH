@@ -12,10 +12,12 @@ import { StepBottomSheet } from '@/components/ui/StepBottomSheet';
 import { FloorClimbTransitionModal } from '@/components/ui/FloorClimbTransitionModal';
 import { Building2DNavigator } from '@/components/navigation2d/Building2DNavigator';
 import { BuildingB2DNavigator } from '@/components/navigation2d/BuildingB2DNavigator';
+import { BuildingC2DNavigator } from '@/components/navigation2d/BuildingC2DNavigator';
 import { BuildingD2DNavigator } from '@/components/navigation2d/BuildingD2DNavigator';
 import { BuildingE2DNavigator } from '@/components/navigation2d/BuildingE2DNavigator';
 import { BuildingF2DNavigator } from '@/components/navigation2d/BuildingF2DNavigator';
 import { BuildingBGateId } from '@/data/buildingB2dData';
+import { normalizeBuildingCRoomCode } from '@/data/buildingC2dData';
 import { normalizeBuildingDRoomCode } from '@/data/buildingD2dData';
 import { normalizeBuildingERoomCode } from '@/data/buildingE2dData';
 import { normalizeBuildingFRoomCode } from '@/data/buildingF2dData';
@@ -49,7 +51,7 @@ function NavigationAppContent() {
 
   const isTwinMode = useTwinStore((state) => state.isTwinMode);
   const [show2dModal, setShow2dModal] = useState(false);
-  const [active2dBuilding, setActive2dBuilding] = useState<'toa_b' | 'toa_d' | 'toa_e' | 'toa_f'>('toa_b');
+  const [active2dBuilding, setActive2dBuilding] = useState<'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f'>('toa_b');
   const [autoOpenSearch, setAutoOpenSearch] = useState(false);
   const [showFloorConfirmModal, setShowFloorConfirmModal] = useState(false);
   const [selectedBuildingBGate, setSelectedBuildingBGate] = useState<BuildingBGateId | undefined>(
@@ -82,6 +84,7 @@ function NavigationAppContent() {
       currentCampusCode === 'cs1' &&
       bldCode &&
       bldCode !== 'toa_b' &&
+      bldCode !== 'toa_c' &&
       bldCode !== 'toa_d' &&
       bldCode !== 'toa_e' &&
       bldCode !== 'toa_f'
@@ -101,7 +104,7 @@ function NavigationAppContent() {
 
     if (
       currentCampusCode === 'cs1' &&
-      (bldCode === 'toa_d' || bldCode === 'toa_e' || bldCode === 'toa_f')
+      (bldCode === 'toa_c' || bldCode === 'toa_d' || bldCode === 'toa_e' || bldCode === 'toa_f')
     ) {
       setActive2dBuilding(bldCode);
       setShowFloorConfirmModal(true);
@@ -223,6 +226,18 @@ function NavigationAppContent() {
                   >
                     <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
                     <span>B</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActive2dBuilding('toa_c');
+                      setShow2dModal(true);
+                    }}
+                    className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-amber-600 hover:bg-amber-700 active:scale-95 text-white shadow-md border border-amber-500 text-xs font-bold transition-all cursor-pointer shrink-0"
+                    title="Mở bản đồ 2D Tòa C (Cơ sở 1)"
+                  >
+                    <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>C</span>
                   </button>
                   <button
                     type="button"
@@ -365,7 +380,16 @@ function NavigationAppContent() {
               className="w-full h-full sm:max-w-7xl sm:h-[92vh] sm:rounded-[32px] overflow-hidden shadow-2xl border border-slate-700/60 bg-slate-900 flex flex-col"
             >
               {currentCampusCode === 'cs1' ? (
-                active2dBuilding === 'toa_d' ? (
+                active2dBuilding === 'toa_c' ? (
+                  <BuildingC2DNavigator
+                    initialRoomCode={
+                      targetRoom?.buildingCode === 'toa_c' && targetRoom?.code
+                        ? normalizeBuildingCRoomCode(targetRoom.code)
+                        : 'C101'
+                    }
+                    onClose={() => setShow2dModal(false)}
+                  />
+                ) : active2dBuilding === 'toa_d' ? (
                   <BuildingD2DNavigator
                     initialRoomCode={
                       targetRoom?.buildingCode === 'toa_d' && targetRoom?.code

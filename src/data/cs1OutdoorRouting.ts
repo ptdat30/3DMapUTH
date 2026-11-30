@@ -71,7 +71,7 @@ export const CS1_BUILDING_ENTRANCES: Record<string, BuildingEntranceInfo> = {
     entranceName: 'Sảnh vào Cánh Đông Tòa Nhà C',
     coordinates: [11.0, 0.35, 2.2],
     cameraPos: [22, 22, 18],
-    has2DMap: false,
+    has2DMap: true,
   },
   toa_d: {
     buildingCode: 'toa_d',

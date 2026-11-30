@@ -65,14 +65,40 @@ export function TopSearchBar({ autoOpen = false, onAutoOpenHandled }: TopSearchB
   const filteredRooms = useMemo(() => {
     // Mỗi cơ sở chỉ tìm được phòng của chính nó
     const pool = MOCK_ROOMS.filter((r) => (r.campus ?? 'cs1') === currentCampusCode);
-    if (!searchQuery.trim()) return pool;
-    const query = searchQuery.toLowerCase();
-    return pool.filter(
-      (room) =>
-        room.code.toLowerCase().includes(query) ||
-        room.name.toLowerCase().includes(query) ||
-        room.searchKeywords.toLowerCase().includes(query)
-    );
+    const rawQuery = searchQuery.trim().toLowerCase();
+    if (!rawQuery) return pool;
+
+    const compactQuery = rawQuery.replace(/\./g, '');
+
+    // Khi gõ đúng 1 chữ cái mã tòa (VD: "c", "b", "d", "e", "f", "a", "k"...),
+    // lọc thẳng các phòng có mã bắt đầu bằng chữ cái đó (tránh khớp nhầm chữ "c" trong "Phòng học")
+    if (/^[a-z]$/.test(compactQuery)) {
+      const byBuildingLetter = pool.filter((room) =>
+        room.code.toLowerCase().replace(/\./g, '').startsWith(compactQuery)
+      );
+      if (byBuildingLetter.length > 0) {
+        return byBuildingLetter;
+      }
+    }
+
+    const scoreRoom = (room: RoomData): number => {
+      const codeNorm = room.code.toLowerCase().replace(/\./g, '');
+      const nameLow = room.name.toLowerCase();
+      const kwLow = room.searchKeywords.toLowerCase();
+
+      if (codeNorm === compactQuery) return 100;
+      if (codeNorm.startsWith(compactQuery)) return 80;
+      if (codeNorm.includes(compactQuery)) return 60;
+      if (nameLow.includes(rawQuery)) return 40;
+      if (kwLow.includes(rawQuery)) return 20;
+      return 0;
+    };
+
+    return pool
+      .map((room) => ({ room, score: scoreRoom(room) }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((entry) => entry.room);
   }, [searchQuery, currentCampusCode]);
 
   const handleSelectRoom = (room: RoomData) => {
