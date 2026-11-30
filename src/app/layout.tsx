@@ -9,9 +9,32 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://3dmaputh.vercel.app'),
   title: 'UTH 3D Map - Hệ Thống Dẫn Đường Thông Minh',
   description:
-    'Hệ thống dẫn đường 3D từng bước (Step-by-step) trong khuôn viên Đại học Giao thông vận tải TP.HCM (UTH) qua mã QR.',
+    'Hệ thống bản đồ số 3D, Camera AR và dẫn đường 2D trong nhà tại Trường Đại học Giao thông Vận tải TP.HCM (UTH) qua mã QR.',
+  openGraph: {
+    title: 'UTH 3D Map - Hệ Thống Dẫn Đường Thông Minh',
+    description:
+      'Bản đồ 3D, Camera AR La bàn và định vị phòng học 2D tại Đại học Giao thông Vận tải TP.HCM (UTH).',
+    type: 'website',
+    locale: 'vi_VN',
+    images: [
+      {
+        url: '/images/og-uth-cover.jpg',
+        width: 1200,
+        height: 675,
+        alt: 'UTH 3D Map - Trường Đại học Giao thông Vận tải TP.HCM',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'UTH 3D Map - Hệ Thống Dẫn Đường Thông Minh',
+    description:
+      'Bản đồ 3D, Camera AR La bàn và định vị phòng học 2D tại Đại học Giao thông Vận tải TP.HCM (UTH).',
+    images: ['/images/og-uth-cover.jpg'],
+  },
 };
 
 export const viewport: Viewport = {
