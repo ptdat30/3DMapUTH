@@ -12,7 +12,13 @@ import { StepBottomSheet } from '@/components/ui/StepBottomSheet';
 import { FloorClimbTransitionModal } from '@/components/ui/FloorClimbTransitionModal';
 import { Building2DNavigator } from '@/components/navigation2d/Building2DNavigator';
 import { BuildingB2DNavigator } from '@/components/navigation2d/BuildingB2DNavigator';
+import { BuildingD2DNavigator } from '@/components/navigation2d/BuildingD2DNavigator';
+import { BuildingE2DNavigator } from '@/components/navigation2d/BuildingE2DNavigator';
+import { BuildingF2DNavigator } from '@/components/navigation2d/BuildingF2DNavigator';
 import { BuildingBGateId } from '@/data/buildingB2dData';
+import { normalizeBuildingDRoomCode } from '@/data/buildingD2dData';
+import { normalizeBuildingERoomCode } from '@/data/buildingE2dData';
+import { normalizeBuildingFRoomCode } from '@/data/buildingF2dData';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { useTwinStore } from '@/store/useTwinStore';
 import { MOCK_QR_NODES, MOCK_STEPS_CS1_TO_B302 } from '@/data/mockNavigationData';
@@ -43,6 +49,7 @@ function NavigationAppContent() {
 
   const isTwinMode = useTwinStore((state) => state.isTwinMode);
   const [show2dModal, setShow2dModal] = useState(false);
+  const [active2dBuilding, setActive2dBuilding] = useState<'toa_b' | 'toa_d' | 'toa_e' | 'toa_f'>('toa_b');
   const [autoOpenSearch, setAutoOpenSearch] = useState(false);
   const [showFloorConfirmModal, setShowFloorConfirmModal] = useState(false);
   const [selectedBuildingBGate, setSelectedBuildingBGate] = useState<BuildingBGateId | undefined>(
@@ -61,7 +68,7 @@ function NavigationAppContent() {
       if (matchedQr) {
         setCurrentQr(matchedQr);
         resetNavigation();
-        setAutoOpenSearch(true);
+        queueMicrotask(() => setAutoOpenSearch(true));
       }
     }
   }, [campusParam, qrParam, setCampus, setCurrentQr, resetNavigation]);
@@ -71,7 +78,14 @@ function NavigationAppContent() {
     const bldCode = targetRoom?.buildingCode;
     const floorLevel = targetRoom?.floorLevel ?? 0;
 
-    if (currentCampusCode === 'cs1' && bldCode && bldCode !== 'toa_b') {
+    if (
+      currentCampusCode === 'cs1' &&
+      bldCode &&
+      bldCode !== 'toa_b' &&
+      bldCode !== 'toa_d' &&
+      bldCode !== 'toa_e' &&
+      bldCode !== 'toa_f'
+    ) {
       const info = CS1_BUILDING_ENTRANCES[bldCode];
       if (!info?.has2DMap) {
         setNo2dNoticeRoom(
@@ -85,9 +99,18 @@ function NavigationAppContent() {
 
     setNo2dNoticeRoom(null);
 
+    if (
+      currentCampusCode === 'cs1' &&
+      (bldCode === 'toa_d' || bldCode === 'toa_e' || bldCode === 'toa_f')
+    ) {
+      setActive2dBuilding(bldCode);
+      setShowFloorConfirmModal(true);
+      return;
+    }
+
     // Always ask which of the 3 Building B gates the user entered (+ floor climb if floor > 0)
-    // so cross-wing routing (e.g., entering East wing while targeting South wing) is always accurate!
     if (currentCampusCode === 'cs1' && (!bldCode || bldCode === 'toa_b')) {
+      setActive2dBuilding('toa_b');
       setShowFloorConfirmModal(true);
       return;
     }
@@ -97,7 +120,6 @@ function NavigationAppContent() {
       return;
     }
 
-    // Ground floor for other buildings -> open 2D indoor map directly
     setShow2dModal(true);
   };
 
@@ -187,16 +209,69 @@ function NavigationAppContent() {
                 </button>
               </div>
 
-              {/* 2D Indoor Wayfinding Navigator Launcher Button */}
-              <button
-                type="button"
-                onClick={() => setShow2dModal(true)}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-md border border-indigo-500 text-xs font-bold transition-all cursor-pointer shrink-0"
-                title={currentCampusCode === 'cs1' ? "Mở hệ thống dẫn đường 2D Tòa B (Cơ sở 1)" : "Mở hệ thống dẫn đường 2D Tòa K (Cơ sở 3)"}
-              >
-                <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
-                <span>{currentCampusCode === 'cs1' ? '2D Tòa B' : '2D Tòa K'}</span>
-              </button>
+              {/* 2D Indoor Wayfinding Navigator Launcher Buttons */}
+              {currentCampusCode === 'cs1' ? (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActive2dBuilding('toa_b');
+                      setShow2dModal(true);
+                    }}
+                    className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-md border border-indigo-500 text-xs font-bold transition-all cursor-pointer shrink-0"
+                    title="Mở bản đồ 2D Tòa B (Cơ sở 1)"
+                  >
+                    <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>B</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActive2dBuilding('toa_d');
+                      setShow2dModal(true);
+                    }}
+                    className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-violet-600 hover:bg-violet-700 active:scale-95 text-white shadow-md border border-violet-500 text-xs font-bold transition-all cursor-pointer shrink-0"
+                    title="Mở bản đồ 2D Tòa D (Cơ sở 1)"
+                  >
+                    <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>D</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActive2dBuilding('toa_e');
+                      setShow2dModal(true);
+                    }}
+                    className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white shadow-md border border-emerald-500 text-xs font-bold transition-all cursor-pointer shrink-0"
+                    title="Mở bản đồ 2D Tòa E (Cơ sở 1)"
+                  >
+                    <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>E</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActive2dBuilding('toa_f');
+                      setShow2dModal(true);
+                    }}
+                    className="flex items-center gap-1 px-2 py-1.5 rounded-2xl bg-sky-600 hover:bg-sky-700 active:scale-95 text-white shadow-md border border-sky-500 text-xs font-bold transition-all cursor-pointer shrink-0"
+                    title="Mở bản đồ 2D Tòa F (Cơ sở 1)"
+                  >
+                    <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>F</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShow2dModal(true)}
+                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-md border border-indigo-500 text-xs font-bold transition-all cursor-pointer shrink-0"
+                  title="Mở hệ thống dẫn đường 2D Tòa K (Cơ sở 3)"
+                >
+                  <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>2D Tòa K</span>
+                </button>
+              )}
 
               {/* High-Tech Digital Twin NOC ON/OFF Toggle Button */}
               <div className="shrink-0">
@@ -290,13 +365,44 @@ function NavigationAppContent() {
               className="w-full h-full sm:max-w-7xl sm:h-[92vh] sm:rounded-[32px] overflow-hidden shadow-2xl border border-slate-700/60 bg-slate-900 flex flex-col"
             >
               {currentCampusCode === 'cs1' ? (
-                <BuildingB2DNavigator
-                  initialRoomCode={
-                    targetRoom?.code ? normalizeBuildingBRoomCode(targetRoom.code) : 'B.003'
-                  }
-                  initialEntryGate={selectedBuildingBGate}
-                  onClose={() => setShow2dModal(false)}
-                />
+                active2dBuilding === 'toa_d' ? (
+                  <BuildingD2DNavigator
+                    initialRoomCode={
+                      targetRoom?.buildingCode === 'toa_d' && targetRoom?.code
+                        ? normalizeBuildingDRoomCode(targetRoom.code)
+                        : 'D.101'
+                    }
+                    onClose={() => setShow2dModal(false)}
+                  />
+                ) : active2dBuilding === 'toa_e' ? (
+                  <BuildingE2DNavigator
+                    initialRoomCode={
+                      targetRoom?.buildingCode === 'toa_e' && targetRoom?.code
+                        ? normalizeBuildingERoomCode(targetRoom.code)
+                        : 'E.101'
+                    }
+                    onClose={() => setShow2dModal(false)}
+                  />
+                ) : active2dBuilding === 'toa_f' ? (
+                  <BuildingF2DNavigator
+                    initialRoomCode={
+                      targetRoom?.buildingCode === 'toa_f' && targetRoom?.code
+                        ? normalizeBuildingFRoomCode(targetRoom.code)
+                        : 'F.101'
+                    }
+                    onClose={() => setShow2dModal(false)}
+                  />
+                ) : (
+                  <BuildingB2DNavigator
+                    initialRoomCode={
+                      targetRoom?.buildingCode === 'toa_b' && targetRoom?.code
+                        ? normalizeBuildingBRoomCode(targetRoom.code)
+                        : 'B.003'
+                    }
+                    initialEntryGate={selectedBuildingBGate}
+                    onClose={() => setShow2dModal(false)}
+                  />
+                )
               ) : (
                 <Building2DNavigator onClose={() => setShow2dModal(false)} />
               )}

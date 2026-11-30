@@ -80,11 +80,13 @@ export function Building2DNavigator({
 
   // When route changes, auto switch to start floor
   useEffect(() => {
-    if (GRAPH_NODES[startId]) {
-      setCurrentFloor(GRAPH_NODES[startId].floor);
-    }
-    setSimProgress(0);
-    setSimPlaying(false);
+    queueMicrotask(() => {
+      if (GRAPH_NODES[startId]) {
+        setCurrentFloor(GRAPH_NODES[startId].floor);
+      }
+      setSimProgress(0);
+      setSimPlaying(false);
+    });
   }, [startId]);
 
   // Simulation Loop
@@ -211,20 +213,19 @@ export function Building2DNavigator({
   };
 
   // Stair transition detection on current floor
-  const stairTransition = useMemo(() => {
-    if (!route) return null;
-    const f = currentFloor;
+  let stairTransition: { targetFloor: number; title: string } | null = null;
+  if (route) {
     for (let i = 0; i < route.steps.length; i++) {
       const step = route.steps[i];
-      if (step.floor === f && step.targetFloor !== undefined) {
-        return {
+      if (step.floor === currentFloor && step.targetFloor !== undefined) {
+        stairTransition = {
           targetFloor: step.targetFloor,
           title: step.title,
         };
+        break;
       }
     }
-    return null;
-  }, [route, currentFloor]);
+  }
 
   if (viewStyle === 'minimalist') {
     return (

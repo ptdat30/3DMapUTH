@@ -28,8 +28,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className="h-full bg-slate-950 text-slate-100">
-      <body className={`${inter.className} h-full overflow-hidden select-none antialiased`}>
+    <html lang="vi" suppressHydrationWarning className="h-full bg-slate-950 text-slate-100">
+      <body
+        suppressHydrationWarning
+        className={`${inter.className} h-full overflow-hidden select-none antialiased`}
+      >
         <ClientPatch />
         {children}
       </body>

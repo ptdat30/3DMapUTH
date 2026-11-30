@@ -253,6 +253,224 @@ function BuildingBOverviewGateStage({
   );
 }
 
+type SimpleGateId = 'gate_1' | 'gate_2';
+
+/**
+ * Interactive Overview + Gate Picker Stage for Building D, E, and F
+ * matching Building B's radar pulse + animated entry guide style.
+ */
+function GenericBuildingOverviewGateStage({
+  buildingCode,
+  selectedGate,
+  targetRoomCode,
+  onSelectGate,
+}: {
+  buildingCode: 'toa_d' | 'toa_e' | 'toa_f';
+  selectedGate: SimpleGateId;
+  targetRoomCode: string;
+  onSelectGate: (gate: SimpleGateId) => void;
+}) {
+  // Per-building gate coordinates inside viewBox 0 0 320 185
+  const gateMap: Record<
+    'toa_d' | 'toa_e' | 'toa_f',
+    Record<SimpleGateId, { x: number; y: number; walkFrom: [number, number]; label: string; badgeDy: number }>
+  > = {
+    toa_d: {
+      gate_1: { x: 160, y: 34, walkFrom: [160, 8], label: 'Cổng 1', badgeDy: 16 },
+      gate_2: { x: 160, y: 152, walkFrom: [160, 178], label: 'Cổng 2', badgeDy: -16 },
+    },
+    toa_e: {
+      gate_1: { x: 66, y: 132, walkFrom: [66, 168], label: 'Cổng 1', badgeDy: -18 },
+      gate_2: { x: 254, y: 132, walkFrom: [254, 168], label: 'Cổng 2', badgeDy: -18 },
+    },
+    toa_f: {
+      gate_1: { x: 24, y: 126, walkFrom: [4, 126], label: 'Cổng 1', badgeDy: 24 },
+      gate_2: { x: 274, y: 50, walkFrom: [304, 50], label: 'Cổng 2', badgeDy: -18 },
+    },
+  };
+
+  const titleMap: Record<'toa_d' | 'toa_e' | 'toa_f', string> = {
+    toa_d: 'Toàn cảnh Tòa D',
+    toa_e: 'Toàn cảnh Tòa E',
+    toa_f: 'Toàn cảnh Tòa F',
+  };
+
+  const gates = gateMap[buildingCode];
+  const activeGateCoord = gates[selectedGate];
+
+  return (
+    <div className="relative w-full flex-1 min-h-[240px] sm:flex-none sm:h-48 rounded-[24px] overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#E8F2FF] to-[#DCEBFF] border border-blue-200/70 shadow-inner flex items-center justify-center p-2">
+      <div className="absolute top-2.5 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-slate-600 text-[10px] font-bold border border-slate-200/80 shadow-xs">
+        {titleMap[buildingCode]}
+      </div>
+
+      <div className="absolute top-2.5 right-3 px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold shadow-sm flex items-center gap-1">
+        <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+        <span>{targetRoomCode}</span>
+      </div>
+
+      <svg viewBox="0 0 320 185" className="w-full h-full max-w-[330px]" aria-label={titleMap[buildingCode]}>
+        {buildingCode === 'toa_d' && (
+          <>
+            {/* Square footprint of Building D */}
+            <rect x="64" y="32" width="192" height="122" rx="8" fill="#FFFFFF" stroke="#334155" strokeWidth="2.4" />
+            {/* Left lounge + Security + CT1 */}
+            <rect x="67" y="35" width="60" height="32" rx="3" fill="#F8FAFC" stroke="#475569" strokeWidth="1.2" />
+            <text x="97" y="54" fill="#334155" fontSize="7.5" fontWeight="800" textAnchor="middle">BẢO VỆ</text>
+            <rect x="67" y="69" width="60" height="82" rx="3" fill="#DBEAFE" stroke="#64748B" strokeWidth="1.2" />
+            <text x="97" y="106" fill="#1E293B" fontSize="8" fontWeight="800" textAnchor="middle">NGHỈ NGƠI</text>
+            <rect x="67" y="114" width="24" height="24" rx="4" fill="#0F172A" />
+            <text x="79" y="129" fill="#FFFFFF" fontSize="7" fontWeight="800" textAnchor="middle">CT1</text>
+
+            {/* Right lounge + CT2 */}
+            <rect x="193" y="35" width="60" height="116" rx="3" fill="#DBEAFE" stroke="#64748B" strokeWidth="1.2" />
+            <text x="223" y="96" fill="#1E293B" fontSize="8" fontWeight="800" textAnchor="middle">NGHỈ NGƠI</text>
+            <rect x="229" y="114" width="24" height="24" rx="4" fill="#0F172A" />
+            <text x="241" y="129" fill="#FFFFFF" fontSize="7" fontWeight="800" textAnchor="middle">CT2</text>
+
+            {/* Central Walkway */}
+            <text x="160" y="96" fill="#64748B" fontSize="8.5" fontWeight="800" textAnchor="middle">LỐI ĐI CHÍNH</text>
+            {/* Open top & bottom gate gaps */}
+            <rect x="130" y="29" width="60" height="7" fill="#E8F2FF" />
+            <rect x="130" y="150" width="60" height="7" fill="#E8F2FF" />
+          </>
+        )}
+
+        {buildingCode === 'toa_e' && (
+          <>
+            {/* Horizontal footprint of Building E */}
+            <rect x="18" y="42" width="284" height="92" rx="8" fill="#FFFFFF" stroke="#334155" strokeWidth="2.4" />
+            {/* Left utility */}
+            <rect x="22" y="46" width="24" height="62" rx="3" fill="#CBD5E1" stroke="#475569" strokeWidth="1.2" />
+            {/* CT1 */}
+            <rect x="50" y="46" width="32" height="32" rx="5" fill="#0F172A" />
+            <text x="66" y="65" fill="#FFFFFF" fontSize="7.5" fontWeight="800" textAnchor="middle">CT1</text>
+            {/* E.001 Gym center */}
+            <rect x="86" y="46" width="148" height="84" rx="4" fill="#BFDBFE" stroke="#1A63EB" strokeWidth="1.8" />
+            <text x="160" y="85" fill="#1E3A8A" fontSize="10" fontWeight="800" textAnchor="middle">E.001 • GYM</text>
+            <text x="160" y="98" fill="#334155" fontSize="7.5" fontWeight="600" textAnchor="middle">Khối phòng học T1–T3</text>
+            {/* CT2 */}
+            <rect x="238" y="46" width="32" height="32" rx="5" fill="#0F172A" />
+            <text x="254" y="65" fill="#FFFFFF" fontSize="7.5" fontWeight="800" textAnchor="middle">CT2</text>
+            {/* E.002 Right */}
+            <rect x="273" y="46" width="25" height="84" rx="3" fill="#DBEAFE" stroke="#475569" strokeWidth="1.2" />
+            <text x="285.5" y="91" fill="#1E293B" fontSize="7" fontWeight="800" textAnchor="middle">E.002</text>
+            {/* Open bottom gate gaps under CT1 & CT2 */}
+            <rect x="50" y="131" width="32" height="7" fill="#E8F2FF" />
+            <rect x="238" y="131" width="32" height="7" fill="#E8F2FF" />
+          </>
+        )}
+
+        {buildingCode === 'toa_f' && (
+          <>
+            {/* Footprint of Building F */}
+            <rect x="20" y="34" width="254" height="106" rx="8" fill="#FFFFFF" stroke="#334155" strokeWidth="2.4" />
+            {/* Top Canteen strip */}
+            <rect x="24" y="38" width="246" height="24" rx="4" fill="#FFF7ED" stroke="#CBD5E1" strokeWidth="1" />
+            <text x="147" y="53" fill="#9A3412" fontSize="8.5" fontWeight="800" textAnchor="middle">CĂN TIN TÒA F</text>
+            {/* WC + CT1 + Rooms + CT2 */}
+            <rect x="24" y="66" width="26" height="46" rx="3" fill="#D1E4EE" stroke="#475569" strokeWidth="1.2" />
+            <text x="37" y="92" fill="#1E293B" fontSize="7.5" fontWeight="800" textAnchor="middle">WC</text>
+            <rect x="53" y="66" width="26" height="46" rx="4" fill="#0F172A" />
+            <text x="66" y="92" fill="#FFFFFF" fontSize="7.5" fontWeight="800" textAnchor="middle">CT1</text>
+            <rect x="83" y="66" width="154" height="46" rx="4" fill="#BFDBFE" stroke="#1A63EB" strokeWidth="1.6" />
+            <text x="160" y="92" fill="#1E3A8A" fontSize="9.5" fontWeight="800" textAnchor="middle">F.001 – F.003 (T1–T6)</text>
+            <rect x="241" y="66" width="28" height="46" rx="4" fill="#0F172A" />
+            <text x="255" y="92" fill="#FFFFFF" fontSize="7.5" fontWeight="800" textAnchor="middle">CT2</text>
+            {/* Elevator protruding bottom-right */}
+            <rect x="276" y="106" width="28" height="32" rx="4" fill="#38BDF8" stroke="#1E293B" strokeWidth="1.8" />
+            <text x="290" y="125" fill="#0F172A" fontSize="7.5" fontWeight="800" textAnchor="middle">TM</text>
+            {/* Open wall cutouts at Gate 1 (bottom-left) & Gate 2 (top-right canteen) */}
+            <rect x="17" y="114" width="7" height="24" fill="#E8F2FF" />
+            <rect x="270" y="38" width="7" height="24" fill="#E8F2FF" />
+          </>
+        )}
+
+        {/* Animated Dual Radar Ripple + Moving Entry Dot at Selected Gate */}
+        <g key={`generic-gate-anim-${buildingCode}-${selectedGate}`} pointerEvents="none">
+          <circle cx={activeGateCoord.x} cy={activeGateCoord.y} r="7" fill="none" stroke="#1A63EB" strokeWidth="2.2">
+            <animate attributeName="r" values="6;22" dur="1.5s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0.9;0" dur="1.5s" repeatCount="indefinite" />
+          </circle>
+          <circle cx={activeGateCoord.x} cy={activeGateCoord.y} r="7" fill="none" stroke="#38BDF8" strokeWidth="1.6">
+            <animate attributeName="r" values="6;22" begin="0.75s" dur="1.5s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0.75;0" begin="0.75s" dur="1.5s" repeatCount="indefinite" />
+          </circle>
+          <line
+            x1={activeGateCoord.walkFrom[0]}
+            y1={activeGateCoord.walkFrom[1]}
+            x2={activeGateCoord.x}
+            y2={activeGateCoord.y}
+            stroke="#1A63EB"
+            strokeWidth="2.5"
+            strokeDasharray="4 4"
+            strokeLinecap="round"
+            opacity="0.85"
+          >
+            <animate attributeName="stroke-dashoffset" values="16;0" dur="0.9s" repeatCount="indefinite" />
+          </line>
+          <motion.circle
+            r="4.2"
+            fill="#1A63EB"
+            stroke="#FFFFFF"
+            strokeWidth="1.5"
+            initial={{ cx: activeGateCoord.walkFrom[0], cy: activeGateCoord.walkFrom[1], opacity: 0 }}
+            animate={{
+              cx: [activeGateCoord.walkFrom[0], activeGateCoord.x],
+              cy: [activeGateCoord.walkFrom[1], activeGateCoord.y],
+              opacity: [0, 1, 1, 0],
+            }}
+            transition={{
+              duration: 1.4,
+              times: [0, 0.15, 0.85, 1],
+              repeat: Infinity,
+              ease: 'easeInOut',
+            }}
+          />
+        </g>
+
+        {/* Clickable Gate Pins on the Overview Map */}
+        {(['gate_1', 'gate_2'] as SimpleGateId[]).map((gId) => {
+          const pt = gates[gId];
+          const isActive = selectedGate === gId;
+          return (
+            <g key={`pin-${gId}`} onClick={() => onSelectGate(gId)} className="cursor-pointer">
+              <circle
+                cx={pt.x}
+                cy={pt.y}
+                r={isActive ? 7.5 : 5.5}
+                fill={isActive ? '#1A63EB' : '#FFFFFF'}
+                stroke={isActive ? '#FFFFFF' : '#334155'}
+                strokeWidth="2"
+              />
+              <rect
+                x={pt.x - 21}
+                y={pt.y + pt.badgeDy - 7}
+                width="42"
+                height="15"
+                rx="7.5"
+                fill={isActive ? '#1A63EB' : '#FFFFFF'}
+                stroke={isActive ? '#1D4ED8' : '#CBD5E1'}
+                strokeWidth="1.2"
+              />
+              <text
+                x={pt.x}
+                y={pt.y + pt.badgeDy + 3.5}
+                fill={isActive ? '#FFFFFF' : '#1E293B'}
+                fontSize="8.2"
+                fontWeight="800"
+                textAnchor="middle"
+              >
+                {pt.label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
 /**
  * Step 2 Animation: Seamless monolithic stick-figure climbing 3D-shaded stairs.
  */
@@ -520,12 +738,16 @@ export function FloorClimbTransitionModal({
 }: FloorClimbTransitionModalProps) {
   const targetFloor = targetRoom?.floorLevel ?? 0;
   const isUpperFloor = targetFloor > 0;
+  const bldCode = targetRoom?.buildingCode ?? 'toa_b';
+  const isBuildingB = bldCode === 'toa_b';
+  const overviewBuilding: 'toa_d' | 'toa_e' | 'toa_f' =
+    bldCode === 'toa_d' || bldCode === 'toa_e' || bldCode === 'toa_f' ? bldCode : 'toa_f';
 
   // Match room in Building B 2D dataset to determine exact wing & recommended gate
   const roomBInfo = useMemo(() => {
-    if (!targetRoom?.code) return undefined;
+    if (!isBuildingB || !targetRoom?.code) return undefined;
     return getRoomByCode(targetRoom.code);
-  }, [targetRoom]);
+  }, [isBuildingB, targetRoom]);
 
   const recommendedGateId: BuildingBGateId = useMemo(() => {
     if (!roomBInfo) return 'gate1_parking';
@@ -533,15 +755,41 @@ export function FloorClimbTransitionModal({
   }, [roomBInfo]);
 
   const [selectedGate, setSelectedGate] = useState<BuildingBGateId>(recommendedGateId);
+  const [selectedSimpleGate, setSelectedSimpleGate] = useState<SimpleGateId>('gate_1');
   const [wizardStep, setWizardStep] = useState<'select_gate' | 'climb_floor'>('select_gate');
 
-  // Always start at Step 1 (Overview map + Gate picker) whenever modal opens
+  // Every supported building (B, D, E, F) starts at Step 1: Overview map + Gate picker
   useEffect(() => {
     if (isOpen) {
-      setSelectedGate(recommendedGateId);
-      setWizardStep('select_gate');
+      queueMicrotask(() => {
+        setSelectedGate(recommendedGateId);
+        setSelectedSimpleGate('gate_1');
+        setWizardStep('select_gate');
+      });
     }
   }, [isOpen, recommendedGateId]);
+
+  const simpleGateOptions: Record<
+    'toa_d' | 'toa_e' | 'toa_f',
+    Array<{ id: SimpleGateId; label: string; desc: string; stairsHint: string }>
+  > = {
+    toa_d: [
+      { id: 'gate_1', label: 'Cổng 1', desc: 'Phía trên • Bảo vệ', stairsHint: 'CT1 / Thang máy' },
+      { id: 'gate_2', label: 'Cổng 2', desc: 'Phía dưới • Lối đi', stairsHint: 'CT2 / Thang máy' },
+    ],
+    toa_e: [
+      { id: 'gate_1', label: 'Cổng 1', desc: 'Bên trái • CT1', stairsHint: 'Cầu thang CT1' },
+      { id: 'gate_2', label: 'Cổng 2', desc: 'Bên phải • CT2', stairsHint: 'Cầu thang CT2' },
+    ],
+    toa_f: [
+      { id: 'gate_1', label: 'Cổng 1', desc: 'Góc trái • Hành lang', stairsHint: 'Cầu thang CT1' },
+      { id: 'gate_2', label: 'Cổng 2', desc: 'Góc phải • Căn tin', stairsHint: 'CT2 / Thang máy' },
+    ],
+  };
+
+  const activeSimpleGateInfo =
+    simpleGateOptions[overviewBuilding].find((g) => g.id === selectedSimpleGate) ??
+    simpleGateOptions[overviewBuilding][0];
 
   const selectedGateInfo = BUILDING_B_GATES[selectedGate];
   const isDifferentWing = Boolean(
@@ -570,7 +818,7 @@ export function FloorClimbTransitionModal({
             onClick={(e) => e.stopPropagation()}
             className="w-full h-[100dvh] sm:h-auto sm:max-w-[420px] sm:max-h-[92dvh] overflow-y-auto bg-white sm:bg-white/98 sm:backdrop-blur-xl rounded-none sm:rounded-[30px] px-5 pt-6 pb-8 sm:p-5 sm:shadow-[0_24px_60px_rgba(15,23,42,0.28)] sm:border sm:border-white/90 text-center flex flex-col"
           >
-            {/* Step Indicator Dots (only shown when upper floor requires 2 steps) */}
+            {/* Step Indicator Dots (shown for all buildings when upper floor requires 2 steps) */}
             {isUpperFloor && (
               <div className="flex items-center justify-center gap-1.5 mb-4 sm:mb-3 shrink-0">
                 <span
@@ -597,69 +845,109 @@ export function FloorClimbTransitionModal({
                   transition={{ duration: 0.24, ease: IOS_EASE }}
                   className="flex-1 flex flex-col justify-between gap-4 sm:gap-3.5"
                 >
-                  {/* Full L-Shape Building B Overview Map with Animated Gate Entry */}
-                  <BuildingBOverviewGateStage
-                    selectedGate={selectedGate}
-                    recommendedGate={recommendedGateId}
-                    targetPart={targetPart}
-                    targetRoomCode={targetRoom.code}
-                    onSelectGate={setSelectedGate}
-                  />
+                  {/* Full Building Overview Map with Animated Gate Entry */}
+                  {isBuildingB ? (
+                    <BuildingBOverviewGateStage
+                      selectedGate={selectedGate}
+                      recommendedGate={recommendedGateId}
+                      targetPart={targetPart}
+                      targetRoomCode={targetRoom.code}
+                      onSelectGate={setSelectedGate}
+                    />
+                  ) : (
+                    <GenericBuildingOverviewGateStage
+                      buildingCode={overviewBuilding}
+                      selectedGate={selectedSimpleGate}
+                      targetRoomCode={targetRoom.code}
+                      onSelectGate={setSelectedSimpleGate}
+                    />
+                  )}
 
                   {/* Concise Title */}
                   <div className="space-y-1">
                     <span className="inline-block px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[11px] font-extrabold tracking-wide border border-blue-100">
                       {targetRoom.code}
-                      {roomBInfo
+                      {isBuildingB && roomBInfo
                         ? ` • ${roomBInfo.partLabel.replace(/^Phần \d+\s*\((.+)\)$/, '$1')}`
-                        : ''}
+                        : ` • ${targetRoom.buildingName ?? 'Tòa nhà'}`}
                     </span>
                     <h2 className="text-[20px] font-extrabold text-slate-900 tracking-tight leading-snug">
                       Chọn cổng bạn vào
                     </h2>
                   </div>
 
-                  {/* Compact 3-Column Gate Picker */}
-                  <div className="grid grid-cols-3 gap-1.5 pt-1">
-                    {BUILDING_B_GATE_LIST.map((gate) => {
-                      const isActive = selectedGate === gate.id;
-                      const isRecommended = recommendedGateId === gate.id;
-                      const shortDesc =
-                        gate.id === 'gate1_parking'
-                          ? 'Gần nhà xe'
-                          : gate.id === 'gate2_north_south'
-                          ? 'Bắc – Nam'
-                          : 'Bắc – Đông';
-                      return (
-                        <button
-                          key={gate.id}
-                          type="button"
-                          onClick={() => setSelectedGate(gate.id)}
-                          className={`relative px-2 py-2.5 rounded-2xl border text-center transition-all cursor-pointer ${
-                            isActive
-                              ? 'bg-blue-50 border-[#1A63EB] ring-2 ring-blue-500/15'
-                              : 'bg-slate-50 border-slate-200/80 hover:bg-slate-100'
-                          }`}
-                        >
-                          {isRecommended && (
-                            <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full bg-emerald-500 text-white text-[9px] font-bold whitespace-nowrap shadow-xs">
-                              Gần nhất
-                            </span>
-                          )}
-                          <div
-                            className={`text-xs font-extrabold ${
-                              isActive ? 'text-[#1A63EB]' : 'text-slate-900'
+                  {/* Compact Gate Picker (3 columns for Building B, 2 columns for D / E / F) */}
+                  {isBuildingB ? (
+                    <div className="grid grid-cols-3 gap-1.5 pt-1">
+                      {BUILDING_B_GATE_LIST.map((gate) => {
+                        const isActive = selectedGate === gate.id;
+                        const isRecommended = recommendedGateId === gate.id;
+                        const shortDesc =
+                          gate.id === 'gate1_parking'
+                            ? 'Gần nhà xe'
+                            : gate.id === 'gate2_north_south'
+                            ? 'Bắc – Nam'
+                            : 'Bắc – Đông';
+                        return (
+                          <button
+                            key={gate.id}
+                            type="button"
+                            onClick={() => setSelectedGate(gate.id)}
+                            className={`relative px-2 py-2.5 rounded-2xl border text-center transition-all cursor-pointer ${
+                              isActive
+                                ? 'bg-blue-50 border-[#1A63EB] ring-2 ring-blue-500/15'
+                                : 'bg-slate-50 border-slate-200/80 hover:bg-slate-100'
                             }`}
                           >
-                            {gate.shortLabel}
-                          </div>
-                          <div className="text-[10.5px] text-slate-500 mt-0.5 truncate">
-                            {shortDesc}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                            {isRecommended && (
+                              <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full bg-emerald-500 text-white text-[9px] font-bold whitespace-nowrap shadow-xs">
+                                Gần nhất
+                              </span>
+                            )}
+                            <div
+                              className={`text-xs font-extrabold ${
+                                isActive ? 'text-[#1A63EB]' : 'text-slate-900'
+                              }`}
+                            >
+                              {gate.shortLabel}
+                            </div>
+                            <div className="text-[10.5px] text-slate-500 mt-0.5 truncate">
+                              {shortDesc}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      {simpleGateOptions[overviewBuilding].map((gate) => {
+                        const isActive = selectedSimpleGate === gate.id;
+                        return (
+                          <button
+                            key={gate.id}
+                            type="button"
+                            onClick={() => setSelectedSimpleGate(gate.id)}
+                            className={`px-3 py-2.5 rounded-2xl border text-center transition-all cursor-pointer ${
+                              isActive
+                                ? 'bg-blue-50 border-[#1A63EB] ring-2 ring-blue-500/15'
+                                : 'bg-slate-50 border-slate-200/80 hover:bg-slate-100'
+                            }`}
+                          >
+                            <div
+                              className={`text-xs font-extrabold ${
+                                isActive ? 'text-[#1A63EB]' : 'text-slate-900'
+                              }`}
+                            >
+                              {gate.label}
+                            </div>
+                            <div className="text-[10.5px] text-slate-500 mt-0.5 truncate">
+                              {gate.desc}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   {/* Step 1 Primary CTA */}
                   <div className="space-y-1.5 pt-0.5">
@@ -716,7 +1004,9 @@ export function FloorClimbTransitionModal({
                   {/* Minimal Floor Climb Header */}
                   <div className="space-y-1">
                     <span className="inline-block px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[11px] font-extrabold tracking-wide border border-blue-100">
-                      {selectedGateInfo.shortLabel} • Cầu thang {selectedGateInfo.stairsCode}
+                      {isBuildingB
+                        ? `${selectedGateInfo.shortLabel} • Cầu thang ${selectedGateInfo.stairsCode}`
+                        : `${activeSimpleGateInfo.label} • ${activeSimpleGateInfo.stairsHint}`}
                     </span>
                     <h2 className="text-[20px] font-extrabold text-slate-900 tracking-tight leading-snug">
                       Lên Tầng {targetFloor}
@@ -724,7 +1014,7 @@ export function FloorClimbTransitionModal({
                   </div>
 
                   {/* Single-line cross-wing hint only when entering a different wing */}
-                  {isDifferentWing && roomBInfo && (
+                  {isBuildingB && isDifferentWing && roomBInfo && (
                     <div className="rounded-xl bg-amber-50 border border-amber-200/80 px-3 py-2 flex items-center justify-center gap-1.5 text-[11.5px] font-semibold text-amber-800">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" strokeWidth={1.8} />
                       <span>Khác cánh • Sẽ mở sơ đồ tổng thể 3 khối</span>

@@ -55,8 +55,10 @@ export function TopSearchBar({ autoOpen = false, onAutoOpenHandled }: TopSearchB
 
   useEffect(() => {
     if (autoOpen) {
-      setIsSearchOpen(true);
-      onAutoOpenHandled?.();
+      queueMicrotask(() => {
+        setIsSearchOpen(true);
+        onAutoOpenHandled?.();
+      });
     }
   }, [autoOpen, onAutoOpenHandled]);
 

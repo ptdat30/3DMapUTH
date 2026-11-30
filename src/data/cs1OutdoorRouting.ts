@@ -79,7 +79,7 @@ export const CS1_BUILDING_ENTRANCES: Record<string, BuildingEntranceInfo> = {
     entranceName: 'Lối vào sảnh giữa Tòa Nhà D',
     coordinates: [-3.6, 0.35, -14.2],
     cameraPos: [10, 26, 8],
-    has2DMap: false,
+    has2DMap: true,
   },
   toa_e: {
     buildingCode: 'toa_e',
@@ -87,7 +87,7 @@ export const CS1_BUILDING_ENTRANCES: Record<string, BuildingEntranceInfo> = {
     entranceName: 'Sảnh bậc tam cấp Tòa Nhà E',
     coordinates: [20.6, 0.35, 14.2],
     cameraPos: [30, 20, 26],
-    has2DMap: false,
+    has2DMap: true,
   },
   toa_f: {
     buildingCode: 'toa_f',
@@ -95,7 +95,7 @@ export const CS1_BUILDING_ENTRANCES: Record<string, BuildingEntranceInfo> = {
     entranceName: 'Lối vào góc Tây Bắc Tòa Nhà F',
     coordinates: [-16.4, 0.35, -12.4],
     cameraPos: [-4, 26, 8],
-    has2DMap: false,
+    has2DMap: true,
   },
 };
 

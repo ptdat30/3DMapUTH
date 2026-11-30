@@ -17,7 +17,8 @@ export function RightInspectorDock() {
   // Auto-expand on desktop screens (>= 1024px)
   useEffect(() => {
     if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
-      setIsCollapsed(false);
+      const raf = requestAnimationFrame(() => setIsCollapsed(false));
+      return () => cancelAnimationFrame(raf);
     }
   }, []);
 

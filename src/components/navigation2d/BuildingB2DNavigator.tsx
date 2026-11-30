@@ -262,50 +262,6 @@ export function BuildingB2DNavigator({
     }, '');
   }, [routeWaypoints]);
 
-  // Compute user puck position & heading angle along route
-  const puckState = useMemo(() => {
-    if (routeWaypoints.length < 2) {
-      return { x: routeWaypoints[0]?.x ?? 0, y: routeWaypoints[0]?.y ?? 0, angle: 0 };
-    }
-
-    const lengths: number[] = [];
-    let totalLength = 0;
-    for (let i = 0; i < routeWaypoints.length - 1; i++) {
-      const len = Math.hypot(
-        routeWaypoints[i + 1].x - routeWaypoints[i].x,
-        routeWaypoints[i + 1].y - routeWaypoints[i].y
-      );
-      lengths.push(len);
-      totalLength += len;
-    }
-
-    if (totalLength === 0) {
-      return { x: routeWaypoints[0].x, y: routeWaypoints[0].y, angle: 0 };
-    }
-
-    const targetDist = simProgress * totalLength;
-    let accumulated = 0;
-
-    for (let i = 0; i < lengths.length; i++) {
-      const segLen = lengths[i];
-      if (accumulated + segLen >= targetDist || i === lengths.length - 1) {
-        const ratio = segLen > 0 ? Math.max(0, Math.min(1, (targetDist - accumulated) / segLen)) : 0;
-        const p1 = routeWaypoints[i];
-        const p2 = routeWaypoints[i + 1];
-        const angle = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180) / Math.PI + 90;
-        return {
-          x: p1.x + (p2.x - p1.x) * ratio,
-          y: p1.y + (p2.y - p1.y) * ratio,
-          angle,
-        };
-      }
-      accumulated += segLen;
-    }
-
-    const last = routeWaypoints[routeWaypoints.length - 1];
-    return { x: last.x, y: last.y, angle: 0 };
-  }, [routeWaypoints, simProgress]);
-
   // Turn instruction matching corridor direction (supports cross-wing L-shape routing)
   const turnInstruction: TurnInstruction = useMemo(() => {
     if (isCrossWing && activePart === 'master') {

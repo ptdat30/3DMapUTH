@@ -1,19 +1,15 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Printer, ExternalLink, QrCode, MapPin, Copy, Check } from 'lucide-react';
 import { CS1_QR_STATIONS } from '@/data/cs1OutdoorRouting';
 
 export default function QrAdminPage() {
-  const [baseUrl, setBaseUrl] = useState<string>('http://localhost:3000');
+  const [baseUrl, setBaseUrl] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
+  );
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setBaseUrl(window.location.origin);
-    }
-  }, []);
 
   const handleCopy = (code: string, url: string) => {
     navigator.clipboard?.writeText(url);
