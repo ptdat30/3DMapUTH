@@ -12,6 +12,7 @@ import { FloorClimbTransitionModal } from '@/components/ui/FloorClimbTransitionM
 import { AiCopilotDrawer } from '@/components/ui/AiCopilotDrawer';
 import { ScheduleScannerModal } from '@/components/ui/ScheduleScannerModal';
 import { DailyScheduleTimeline } from '@/components/ui/DailyScheduleTimeline';
+import { WebArCompassModal } from '@/components/ui/WebArCompassModal';
 import { Building2DNavigator } from '@/components/navigation2d/Building2DNavigator';
 import { BuildingB2DNavigator } from '@/components/navigation2d/BuildingB2DNavigator';
 import { BuildingC2DNavigator } from '@/components/navigation2d/BuildingC2DNavigator';
@@ -72,6 +73,7 @@ function NavigationAppContent() {
   const [showFloorConfirmModal, setShowFloorConfirmModal] = useState(false);
   const [showAiCopilot, setShowAiCopilot] = useState(false);
   const [showScheduleScanner, setShowScheduleScanner] = useState(false);
+  const [showArCompass, setShowArCompass] = useState(false);
   const [selectedBuildingBGate, setSelectedBuildingBGate] = useState<BuildingBGateId | undefined>(
     undefined
   );
@@ -344,8 +346,20 @@ function NavigationAppContent() {
             </div>
           </header>
 
-          {/* Layer 3: Bottom Sheet Card (Step-by-step navigation drawer with 2D Handoff) */}
-          <StepBottomSheet onConfirmArrivedBuilding={handleConfirmArrivedBuilding} />
+          {/* Layer 3: Bottom Sheet Card (Step-by-step navigation drawer with 2D Handoff & WebAR Compass) */}
+          <StepBottomSheet
+            onConfirmArrivedBuilding={handleConfirmArrivedBuilding}
+            onOpenArCompass={() => setShowArCompass(true)}
+          />
+
+          {/* WebAR Compass Arrow Fullscreen Overlay (CS1 Outdoor) */}
+          <WebArCompassModal
+            isOpen={showArCompass}
+            originQr={currentQr}
+            targetRoom={targetRoom}
+            onClose={() => setShowArCompass(false)}
+            onConfirmArrivedBuilding={handleConfirmArrivedBuilding}
+          />
 
           {/* Floor Escalation Confirmation Modal with Climbing Stairs Animation & iOS Spring */}
           <FloorClimbTransitionModal

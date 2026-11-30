@@ -10,6 +10,7 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  Camera,
 } from 'lucide-react';
 import { useNavigationStore } from '@/store/useNavigationStore';
 
@@ -31,10 +32,16 @@ function WalkingPersonIcon({ className = 'w-7 h-7 text-slate-900' }: { className
 
 export interface StepBottomSheetProps {
   onConfirmArrivedBuilding?: () => void;
+  onOpenArCompass?: () => void;
 }
 
-export function StepBottomSheet({ onConfirmArrivedBuilding }: StepBottomSheetProps) {
+export function StepBottomSheet({
+  onConfirmArrivedBuilding,
+  onOpenArCompass,
+}: StepBottomSheetProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const currentCampusCode = useNavigationStore((state) => state.currentCampusCode);
 
   const activeSteps = useNavigationStore((state) => state.activeSteps);
   const activeRoute = useNavigationStore((state) => state.activeRoute);
@@ -226,50 +233,75 @@ export function StepBottomSheet({ onConfirmArrivedBuilding }: StepBottomSheetPro
 
           {/* Action Buttons */}
           {totalSteps === 1 && onConfirmArrivedBuilding ? (
-            <button
-              type="button"
-              onClick={onConfirmArrivedBuilding}
-              className="w-full py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all text-center shadow-md cursor-pointer bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/30 active:scale-[0.98]"
-            >
-              ✓ Tôi đã tới {targetRoom?.buildingName ?? 'tòa nhà'}
-            </button>
-          ) : (
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={prevStep}
-                disabled={isFirstStep}
-                className={`py-2.5 sm:py-3 rounded-xl font-semibold text-xs transition-all text-center cursor-pointer ${
-                  isFirstStep
-                    ? 'bg-[#e9edf2]/50 text-slate-400 cursor-not-allowed'
-                    : 'bg-[#e9edf2] text-slate-800 hover:bg-[#dfe4eb] active:scale-[0.98]'
-                }`}
-              >
-                Quay lại
-              </button>
-
-              {isLastStep && onConfirmArrivedBuilding ? (
+            <div className="flex items-center gap-2">
+              {currentCampusCode === 'cs1' && onOpenArCompass && (
                 <button
                   type="button"
-                  onClick={onConfirmArrivedBuilding}
-                  className="py-2.5 sm:py-3 px-2 rounded-xl font-bold text-xs transition-all text-center shadow-md cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/30 active:scale-[0.98]"
+                  onClick={onOpenArCompass}
+                  className="shrink-0 py-3 px-3.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer bg-slate-900 hover:bg-slate-800 text-sky-300 border border-sky-400/40 active:scale-[0.98]"
+                  title="Bật Camera AR La bàn chỉ đường ngoài sân Cơ sở 1"
                 >
-                  ✓ Tôi đã tới {targetRoom?.buildingName ?? 'tòa nhà'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={nextStep}
-                  disabled={isLastStep}
-                  className={`py-2.5 sm:py-3 rounded-xl font-semibold text-xs transition-all text-center shadow-md cursor-pointer ${
-                    isLastStep
-                      ? 'bg-emerald-600 text-white shadow-emerald-600/25'
-                      : 'bg-[#1d74f5] text-white hover:bg-[#1565d8] shadow-blue-500/25 active:scale-[0.98]'
-                  }`}
-                >
-                  {isLastStep ? 'Đã đến nơi' : 'Bước tiếp theo'}
+                  <Camera className="w-4 h-4" strokeWidth={1.5} />
+                  <span>Camera AR</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={onConfirmArrivedBuilding}
+                className="flex-1 py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all text-center shadow-md cursor-pointer bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/30 active:scale-[0.98]"
+              >
+                ✓ Tôi đã tới {targetRoom?.buildingName ?? 'tòa nhà'}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {currentCampusCode === 'cs1' && step.stage === 'OUTDOOR' && onOpenArCompass && (
+                <button
+                  type="button"
+                  onClick={onOpenArCompass}
+                  className="w-full py-2.5 px-3.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer bg-slate-900 hover:bg-slate-800 text-sky-300 border border-sky-400/40 active:scale-[0.98]"
+                >
+                  <Camera className="w-4 h-4" strokeWidth={1.5} />
+                  <span>Bật Camera AR chỉ đường ngoài sân</span>
+                </button>
+              )}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={prevStep}
+                  disabled={isFirstStep}
+                  className={`py-2.5 sm:py-3 rounded-xl font-semibold text-xs transition-all text-center cursor-pointer ${
+                    isFirstStep
+                      ? 'bg-[#e9edf2]/50 text-slate-400 cursor-not-allowed'
+                      : 'bg-[#e9edf2] text-slate-800 hover:bg-[#dfe4eb] active:scale-[0.98]'
+                  }`}
+                >
+                  Quay lại
+                </button>
+
+                {isLastStep && onConfirmArrivedBuilding ? (
+                  <button
+                    type="button"
+                    onClick={onConfirmArrivedBuilding}
+                    className="py-2.5 sm:py-3 px-2 rounded-xl font-bold text-xs transition-all text-center shadow-md cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/30 active:scale-[0.98]"
+                  >
+                    ✓ Tôi đã tới {targetRoom?.buildingName ?? 'tòa nhà'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={nextStep}
+                    disabled={isLastStep}
+                    className={`py-2.5 sm:py-3 rounded-xl font-semibold text-xs transition-all text-center shadow-md cursor-pointer ${
+                      isLastStep
+                        ? 'bg-emerald-600 text-white shadow-emerald-600/25'
+                        : 'bg-[#1d74f5] text-white hover:bg-[#1565d8] shadow-blue-500/25 active:scale-[0.98]'
+                    }`}
+                  >
+                    {isLastStep ? 'Đã đến nơi' : 'Bước tiếp theo'}
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </motion.div>
