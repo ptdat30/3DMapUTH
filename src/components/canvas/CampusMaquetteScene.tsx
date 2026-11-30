@@ -515,6 +515,11 @@ export function CampusMaquetteScene() {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const materials = useMaquetteMaterials();
   const isTwinMode = useTwinStore((state) => state.isTwinMode);
+  const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
+  const isNavigating = useNavigationStore((state) => state.isNavigating);
+  const [hasUserInteracted, setHasUserInteracted] = React.useState(false);
+
+  const shouldAutoOrbit = !isTwinMode && !hasUserInteracted && !selectedBuildingCode && !isNavigating;
 
   // Ánh xạ 6 tòa nhà từ cs1Layout.ts
   const bldA = CS1_BUILDINGS_LAYOUT.find((b) => b.code === 'toa_a')!;
@@ -531,10 +536,10 @@ export function CampusMaquetteScene() {
         dpr={[1, 1.5]}
         performance={{ min: 0.6 }}
         camera={{
-          position: [32, 42, 38],
-          fov: 34,
+          position: [36, 68, 108],
+          fov: 38,
           near: 0.5,
-          far: 250,
+          far: 320,
         }}
         gl={{
           antialias: true,
@@ -580,10 +585,13 @@ export function CampusMaquetteScene() {
           makeDefault
           enableDamping
           dampingFactor={0.08}
+          autoRotate={shouldAutoOrbit}
+          autoRotateSpeed={0.45}
+          onStart={() => setHasUserInteracted(true)}
           maxPolarAngle={Math.PI / 2 - 0.08}
           minDistance={10}
-          maxDistance={110}
-          target={[0, 2, 4]}
+          maxDistance={130}
+          target={[0, 3, 2]}
         />
 
         {/* Nền khuôn viên tổng thể (Khối đế vững chắc 140m x 140m) */}

@@ -15,8 +15,9 @@ import {
 } from '@/data/mockNavigationData';
 
 const DEFAULT_ORIGIN_QR = MOCK_QR_NODES[0];
-const DEFAULT_OVERVIEW_CAMERA_POS: Vector3Tuple = [32, 42, 38];
-const DEFAULT_OVERVIEW_CAMERA_TARGET: Vector3Tuple = [0, 2, 4];
+// Góc nhìn toàn cảnh Hero từ mặt tiền cổng chính Võ Oanh: lấy trọn Tòa A mái vòm vàng và 6 tòa CS1
+const DEFAULT_OVERVIEW_CAMERA_POS: Vector3Tuple = [8, 44, 80];
+const DEFAULT_OVERVIEW_CAMERA_TARGET: Vector3Tuple = [0, 3, 2];
 
 // Góc máy Hero chuẩn cho từng tòa nhà Cơ sở 1 (khớp chính xác góc nhìn thực tế từng mặt tiền)
 const CS1_BUILDING_CAMERA_PRESETS: Record<
@@ -325,10 +326,6 @@ export const useNavigationStore = create<NavigationStoreState>((set, get) => ({
   },
 
   resetNavigation: () => {
-    const { currentQr } = get();
-    const fallbackPos: Vector3Tuple = currentQr?.initialCameraPos ?? [0, 20, 35];
-    const fallbackTarget: Vector3Tuple = currentQr?.initialCameraTarget ?? [0, 0, 0];
-
     set({
       activeSteps: [],
       currentStepIndex: 0,
@@ -339,8 +336,8 @@ export const useNavigationStore = create<NavigationStoreState>((set, get) => ({
       viewMode: 'OVERALL_CAMPUS',
       activeBuildingCode: null,
       activeFloorLevel: null,
-      cameraPosition: fallbackPos,
-      cameraTarget: fallbackTarget,
+      cameraPosition: DEFAULT_OVERVIEW_CAMERA_POS,
+      cameraTarget: DEFAULT_OVERVIEW_CAMERA_TARGET,
       selectedLandmarkPhoto: null,
     });
   },

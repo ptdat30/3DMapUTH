@@ -55,6 +55,8 @@ function NavigationAppContent() {
   const currentCampusCode = useNavigationStore((state) => state.currentCampusCode);
   const currentQr = useNavigationStore((state) => state.currentQr);
   const targetRoom = useNavigationStore((state) => state.targetRoom);
+  const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
+  const activeSteps = useNavigationStore((state) => state.activeSteps);
   const setCampus = useNavigationStore((state) => state.setCampus);
   const setCurrentQr = useNavigationStore((state) => state.setCurrentQr);
   const setTargetRoom = useNavigationStore((state) => state.setTargetRoom);
@@ -393,6 +395,52 @@ function NavigationAppContent() {
             isOpen={showScheduleScanner}
             onClose={() => setShowScheduleScanner(false)}
           />
+
+          {/* Thanh chọn nhanh tòa nhà tối giản ở cạnh dưới (chỉ hiện khi chưa bật thẻ dẫn đường) */}
+          {currentCampusCode === 'cs1' && activeSteps.length === 0 && (
+            <div className="fixed bottom-4 inset-x-3 z-20 flex justify-center pointer-events-none">
+              <div className="pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-2xl bg-white/92 backdrop-blur-xl shadow-[0_8px_28px_rgba(15,23,42,0.12)] border border-slate-200/80">
+                <button
+                  type="button"
+                  onClick={() => resetNavigation()}
+                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer ${
+                    !selectedBuildingCode
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Toàn cảnh
+                </button>
+                {(
+                  [
+                    { code: 'toa_a', label: 'A' },
+                    { code: 'toa_b', label: 'B' },
+                    { code: 'toa_c', label: 'C' },
+                    { code: 'toa_d', label: 'D' },
+                    { code: 'toa_e', label: 'E' },
+                    { code: 'toa_f', label: 'F' },
+                  ] as const
+                ).map((item) => {
+                  const active = selectedBuildingCode === item.code;
+                  return (
+                    <button
+                      key={item.code}
+                      type="button"
+                      onClick={() => setSelectedBuilding(item.code)}
+                      className={`w-8 h-8 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                        active
+                          ? 'bg-blue-600 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-blue-50 hover:text-blue-700'
+                      }`}
+                      title={`Xem góc 3D Tòa ${item.label}`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Arrival Notice for buildings whose 2D map is coming soon */}
           <AnimatePresence>
