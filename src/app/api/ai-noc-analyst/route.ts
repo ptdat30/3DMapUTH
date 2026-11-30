@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { generateObject } from 'ai';
-import { getGeminiModel, isGeminiConfigured, resolveAiRouteError } from '@/lib/ai/gemini';
+import {
+  isGeminiConfigured,
+  resolveAiRouteError,
+  runWithGeminiKeyRotation,
+} from '@/lib/ai/gemini';
 import {
   NocAnalystRequestSchema,
   NocAnalystResponse,
@@ -72,16 +76,17 @@ export async function POST(request: Request) {
       ? `Câu hỏi của quản trị viên NOC: "${question.trim()}"`
       : 'Thực hiện chẩn đoán nhanh toàn bộ khuôn viên, chỉ ra khu vực nghiêm trọng nhất hiện tại và đề xuất phương án xử lý tức thì.';
 
-    const { object } = await generateObject({
-      model: getGeminiModel(undefined, request),
-      schema: NocAnalystResponseSchema,
-      system: `Bạn là Kỹ sư Trưởng Trung tâm Điều hành Mạng (Senior WiFi NOC Engineer) cho hệ thống Digital Twin 3D của Đại học GTVT TP.HCM (UTH).
+    const { object } = await runWithGeminiKeyRotation(request, (model) =>
+      generateObject({
+        model,
+        schema: NocAnalystResponseSchema,
+        system: `Bạn là Kỹ sư Trưởng Trung tâm Điều hành Mạng (Senior WiFi NOC Engineer) cho hệ thống Digital Twin 3D của Đại học GTVT TP.HCM (UTH).
 PHẠM VI BẮT BUỘC: Chỉ phân tích dữ liệu WiFi, AP, SLA, băng thông, nhiễu sóng, sự cố mạng trong Digital Twin UTH. Nếu câu hỏi không liên quan đến hạ tầng mạng/WiFi, hãy từ chối lịch sự trong trường summary và giữ focusBuildingCode = null, focusBuildingId = null.
 Hãy phân tích dữ liệu telemetry thời gian thực và trả về chẩn đoán chuẩn xác, súc tích bằng tiếng Việt chuyên ngành mạng (RSSI, SNR, Channel Utilization, PoE Switch, Band Steering, Fast Roaming 802.11r/k/v).
 Lưu ý:
 - focusBuildingCode phải là mã chuẩn (toa_a, toa_b, toa_c, toa_d, toa_e, toa_f) khớp với tòa có vấn đề cần kiểm tra nhất (hoặc khớp với tòa người dùng hỏi).
 - focusBuildingId phải là ID khớp trong dữ liệu snapshot (VD: bldg-A, bldg-B, bldg-C, bldg-D, bldg-E, bldg-F).`,
-      prompt: `
+        prompt: `
 SNAPSHOT TELEMETRY HIỆN TẠI:
 - Kịch bản mô phỏng: ${snapshot.scenario}
 - Khung giờ: ${formattedHour}
@@ -99,7 +104,8 @@ ${JSON.stringify(snapshot.activeAlerts, null, 2)}
 YÊU CẦU:
 ${userPrompt}
 `.trim(),
-    });
+      })
+    );
 
     const responseBody: NocAnalystResponse = object;
     return NextResponse.json(responseBody);

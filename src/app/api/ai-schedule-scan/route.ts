@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { generateObject } from 'ai';
-import { getGeminiModel, resolveAiRouteError } from '@/lib/ai/gemini';
+import { resolveAiRouteError, runWithGeminiKeyRotation } from '@/lib/ai/gemini';
 import {
   MatchedScheduleItem,
   RawScheduleExtractSchema,
@@ -39,30 +39,32 @@ export async function POST(request: Request) {
   try {
     const imageDataUrl = await extractImageDataUrl(request);
 
-    const { object } = await generateObject({
-      model: getGeminiModel(undefined, request),
-      schema: RawScheduleExtractSchema,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: `Bạn là hệ thống OCR + AI phân tích ảnh chụp Thời khóa biểu của sinh viên Trường Đại học Giao thông Vận tải TP.HCM (UTH).
+    const { object } = await runWithGeminiKeyRotation(request, (model) =>
+      generateObject({
+        model,
+        schema: RawScheduleExtractSchema,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: `Bạn là hệ thống OCR + AI phân tích ảnh chụp Thời khóa biểu của sinh viên Trường Đại học Giao thông Vận tải TP.HCM (UTH).
 Hãy đọc cẩn thận bảng thời khóa biểu trong ảnh và trích xuất TẤT CẢ các buổi học / tiết học có mặt trong ảnh:
 - subject: Tên môn học tiếng Việt đầy đủ.
 - timeSlot: Thứ (nếu có) + khung giờ hoặc tiết học (VD: "T2 • Tiết 1-3 (07:00-09:30)").
 - rawRoomCode: Mã phòng gốc trên ảnh (VD: "B.302", "C101", "D501", "E201", "F102", "K203", "H101").
 Nếu ảnh không phải thời khóa biểu hoặc quá mờ, trả về items rỗng và giải thích ngắn gọn trong notes.`,
-            },
-            {
-              type: 'image',
-              image: imageDataUrl,
-            },
-          ],
-        },
-      ],
-    });
+              },
+              {
+                type: 'image',
+                image: imageDataUrl,
+              },
+            ],
+          },
+        ],
+      })
+    );
 
     // Chuẩn hóa & đối chiếu từng mã phòng với dữ liệu thực tế CS1 & CS3
     const matchedItems: MatchedScheduleItem[] = object.items.map((item) => {

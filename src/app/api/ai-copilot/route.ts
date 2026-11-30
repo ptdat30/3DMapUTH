@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { generateText, tool } from 'ai';
-import { getGeminiModel, isGeminiConfigured, resolveAiRouteError } from '@/lib/ai/gemini';
+import {
+  isGeminiConfigured,
+  resolveAiRouteError,
+  runWithGeminiKeyRotation,
+} from '@/lib/ai/gemini';
 import {
   CampusCode,
   CopilotAction,
@@ -203,69 +207,72 @@ QUY TẮC TRẢ LỜI & GỌI CÔNG CỤ:
       content: msg.content,
     }));
 
-    const result = await generateText({
-      model: getGeminiModel(undefined, request),
-      system: systemPrompt,
-      messages: [
-        ...conversationHistory,
-        {
-          role: 'user',
-          content: parsed.message,
+    const result = await runWithGeminiKeyRotation(request, (model) => {
+      collectedActions.length = 0;
+      return generateText({
+        model,
+        system: systemPrompt,
+        messages: [
+          ...conversationHistory,
+          {
+            role: 'user',
+            content: parsed.message,
+          },
+        ],
+        tools: {
+          highlightBuilding: tool({
+            description: 'Zoom camera 3D và làm nổi bật một tòa nhà cụ thể trên sa bàn UTH.',
+            inputSchema: HighlightBuildingToolInputSchema,
+            execute: async (input) => {
+              collectedActions.push({
+                type: 'highlightBuilding',
+                payload: input,
+              });
+              return {
+                ok: true,
+                message: `Đã focus tòa ${input.buildingCode} tại ${input.campus.toUpperCase()}.`,
+              };
+            },
+          }),
+          openNavigationFlow: tool({
+            description:
+              'Kích hoạt luồng dẫn đường hoàn chỉnh từ 3D Highlight -> Wizard chọn cổng/leo tầng -> Bản đồ 2D Highlight tới phòng đích.',
+            inputSchema: OpenNavigationFlowToolInputSchema,
+            execute: async (input) => {
+              const matched = matchRoomFromCatalog(input.roomCode, input.campus);
+              const normalizedPayload = {
+                campus: matched?.campus ?? input.campus,
+                buildingCode: matched?.buildingCode ?? input.buildingCode,
+                roomCode: matched?.code ?? input.roomCode,
+                suggestedGate: input.suggestedGate,
+              };
+              collectedActions.push({
+                type: 'openNavigationFlow',
+                payload: normalizedPayload,
+              });
+              return {
+                ok: true,
+                resolvedRoom: normalizedPayload,
+              };
+            },
+          }),
+          openBuilding2DMap: tool({
+            description:
+              'Mở trực tiếp bản đồ mặt bằng 2D của một tòa nhà đã hỗ trợ (toa_b, toa_c, toa_d, toa_e, toa_f, toa_k).',
+            inputSchema: OpenBuilding2DMapToolInputSchema,
+            execute: async (input) => {
+              collectedActions.push({
+                type: 'openBuilding2DMap',
+                payload: input,
+              });
+              return {
+                ok: true,
+                opened: input,
+              };
+            },
+          }),
         },
-      ],
-      tools: {
-        highlightBuilding: tool({
-          description: 'Zoom camera 3D và làm nổi bật một tòa nhà cụ thể trên sa bàn UTH.',
-          inputSchema: HighlightBuildingToolInputSchema,
-          execute: async (input) => {
-            collectedActions.push({
-              type: 'highlightBuilding',
-              payload: input,
-            });
-            return {
-              ok: true,
-              message: `Đã focus tòa ${input.buildingCode} tại ${input.campus.toUpperCase()}.`,
-            };
-          },
-        }),
-        openNavigationFlow: tool({
-          description:
-            'Kích hoạt luồng dẫn đường hoàn chỉnh từ 3D Highlight -> Wizard chọn cổng/leo tầng -> Bản đồ 2D Highlight tới phòng đích.',
-          inputSchema: OpenNavigationFlowToolInputSchema,
-          execute: async (input) => {
-            const matched = matchRoomFromCatalog(input.roomCode, input.campus);
-            const normalizedPayload = {
-              campus: matched?.campus ?? input.campus,
-              buildingCode: matched?.buildingCode ?? input.buildingCode,
-              roomCode: matched?.code ?? input.roomCode,
-              suggestedGate: input.suggestedGate,
-            };
-            collectedActions.push({
-              type: 'openNavigationFlow',
-              payload: normalizedPayload,
-            });
-            return {
-              ok: true,
-              resolvedRoom: normalizedPayload,
-            };
-          },
-        }),
-        openBuilding2DMap: tool({
-          description:
-            'Mở trực tiếp bản đồ mặt bằng 2D của một tòa nhà đã hỗ trợ (toa_b, toa_c, toa_d, toa_e, toa_f, toa_k).',
-          inputSchema: OpenBuilding2DMapToolInputSchema,
-          execute: async (input) => {
-            collectedActions.push({
-              type: 'openBuilding2DMap',
-              payload: input,
-            });
-            return {
-              ok: true,
-              opened: input,
-            };
-          },
-        }),
-      },
+      });
     });
 
     // Nếu model chỉ gọi tool mà không sinh text, tạo lời phản hồi tiếng Việt rõ ràng từ action

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { generateObject } from 'ai';
-import { getGeminiModel, resolveAiRouteError } from '@/lib/ai/gemini';
+import { resolveAiRouteError, runWithGeminiKeyRotation } from '@/lib/ai/gemini';
 import {
   BlueprintDigitizeRequest,
   BlueprintDigitizeRequestSchema,
@@ -46,16 +46,17 @@ export async function POST(request: Request) {
     const resolvedFloorLabel =
       input.floorLabel?.trim() || (input.floorLevel === 0 ? 'Tầng Trệt' : `Tầng ${input.floorLevel}`);
 
-    const { object } = await generateObject({
-      model: getGeminiModel(undefined, request),
-      schema: DigitizedFloorPlanSchema,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: `Bạn là Kiến trúc sư Số hóa Bản đồ 2D cho hệ thống 3DMapUTH.
+    const { object } = await runWithGeminiKeyRotation(request, (model) =>
+      generateObject({
+        model,
+        schema: DigitizedFloorPlanSchema,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: `Bạn là Kiến trúc sư Số hóa Bản đồ 2D cho hệ thống 3DMapUTH.
 Hãy phân tích ảnh bản vẽ mặt bằng tầng **${resolvedFloorLabel}** của tòa **${input.buildingCode.toUpperCase()}** và trích xuất toàn bộ bố cục thành tọa độ hình chữ nhật sạch đẹp trên khung SVG chuẩn **viewBox 0 0 1120 620** (giữ lề padding ~24px xung quanh, các phòng không chồng lấn nhau):
 
 1. Nhận diện đầy đủ các khối trong ảnh:
@@ -69,15 +70,16 @@ Hãy phân tích ảnh bản vẽ mặt bằng tầng **${resolvedFloorLabel}** 
    - Mỗi entrance gồm id, label (VD: "CỔNG VÀO 1"), tọa độ (x, y) nằm trên viền khung bao, và direction ("top" | "bottom" | "left" | "right").
 3. Đặt id dạng snake_case gọn (VD: "${input.buildingCode.replace('toa_', '')}_${input.floorLevel}_101", "${input.buildingCode.replace('toa_', '')}_${input.floorLevel}_ct1").
 4. Giữ nguyên buildingCode = "${input.buildingCode}", floorLevel = ${input.floorLevel}, floorLabel = "${resolvedFloorLabel}", viewBoxWidth = 1120, viewBoxHeight = 620.`,
-            },
-            {
-              type: 'image',
-              image: input.imageDataUrl,
-            },
-          ],
-        },
-      ],
-    });
+              },
+              {
+                type: 'image',
+                image: input.imageDataUrl,
+              },
+            ],
+          },
+        ],
+      })
+    );
 
     const responseBody: DigitizedFloorPlan = {
       ...object,
