@@ -3,7 +3,7 @@
 import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Map, Navigation } from 'lucide-react';
+import { Map } from 'lucide-react';
 import { CampusMaquetteScene } from '@/components/canvas/CampusMaquetteScene';
 import { CampusCS3Scene } from '@/components/canvas/CampusCS3Scene';
 import { TopSearchBar } from '@/components/ui/TopSearchBar';
@@ -29,7 +29,7 @@ import { normalizeBuildingERoomCode } from '@/data/buildingE2dData';
 import { normalizeBuildingFRoomCode } from '@/data/buildingF2dData';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { useTwinStore } from '@/store/useTwinStore';
-import { MOCK_QR_NODES, MOCK_STEPS_CS1_TO_B302 } from '@/data/mockNavigationData';
+import { MOCK_QR_NODES } from '@/data/mockNavigationData';
 import {
   buildCs1OutdoorRoute,
   CS1_BUILDING_ENTRANCES,
@@ -61,7 +61,6 @@ function NavigationAppContent() {
   const setSelectedBuilding = useNavigationStore((state) => state.setSelectedBuilding);
   const setRouteSteps = useNavigationStore((state) => state.setRouteSteps);
   const resetNavigation = useNavigationStore((state) => state.resetNavigation);
-  const isNavigating = useNavigationStore((state) => state.isNavigating);
   const pendingOpen2DRequest = useNavigationStore((state) => state.pendingOpen2DRequest);
   const clearOpen2DMapRequest = useNavigationStore((state) => state.clearOpen2DMapRequest);
   const pendingAiNavRequest = useNavigationStore((state) => state.pendingAiNavRequest);
@@ -419,21 +418,6 @@ function NavigationAppContent() {
               </motion.div>
             )}
           </AnimatePresence>
-
-          {/* Floating Quick Route Starter Pill (Shown only when not currently in navigation) */}
-          {!isNavigating && (
-            <div className="absolute bottom-4 inset-x-4 max-w-sm mx-auto z-20 pointer-events-auto flex items-center justify-center">
-              <button
-                type="button"
-                onClick={() => setRouteSteps(MOCK_STEPS_CS1_TO_B302)}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/95 backdrop-blur-md hover:bg-white text-slate-800 hover:text-blue-600 shadow-[0_4px_20px_rgba(0,0,0,0.12)] border border-slate-200/90 text-xs font-bold transition-all active:scale-95 cursor-pointer"
-                title="Bắt đầu trải nghiệm dẫn đường mẫu từ Cổng chính đến Phòng 302 Tòa B"
-              >
-                <Navigation className="w-4 h-4 text-blue-600 shrink-0" strokeWidth={1.5} />
-                <span className="truncate">Lộ trình mẫu: Cổng chính → P.302 (Tòa B)</span>
-              </button>
-            </div>
-          )}
         </>
       )}
 

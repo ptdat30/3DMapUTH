@@ -11,13 +11,12 @@ import {
 } from '@/types/navigation';
 import {
   MOCK_QR_NODES,
-  MOCK_ROOMS,
-  MOCK_STEPS_CS1_TO_B302,
   MOCK_ROUTE_CS3_H_TO_J,
 } from '@/data/mockNavigationData';
 
 const DEFAULT_ORIGIN_QR = MOCK_QR_NODES[0];
-const DEFAULT_TARGET_ROOM = MOCK_ROOMS[0];
+const DEFAULT_OVERVIEW_CAMERA_POS: Vector3Tuple = [32, 42, 38];
+const DEFAULT_OVERVIEW_CAMERA_TARGET: Vector3Tuple = [0, 2, 4];
 
 // Góc máy Hero chuẩn cho từng tòa nhà Cơ sở 1 (khớp chính xác góc nhìn thực tế từng mặt tiền)
 const CS1_BUILDING_CAMERA_PRESETS: Record<
@@ -57,23 +56,23 @@ const CS1_BUILDING_CAMERA_PRESETS: Record<
 };
 
 export const useNavigationStore = create<NavigationStoreState>((set, get) => ({
-  // Defaults
+  // Defaults: Bắt đầu ở trạng thái sạch (chưa chọn phòng / chưa bật dẫn đường mẫu cũ)
   currentCampusCode: 'cs1',
   currentQr: DEFAULT_ORIGIN_QR,
-  targetRoom: DEFAULT_TARGET_ROOM,
+  targetRoom: null,
   selectedBuildingCode: null,
   activeRoute: null,
 
-  activeSteps: MOCK_STEPS_CS1_TO_B302,
+  activeSteps: [],
   currentStepIndex: 0,
-  isNavigating: true,
+  isNavigating: false,
 
   viewMode: 'OVERALL_CAMPUS',
   activeBuildingCode: null,
   activeFloorLevel: null,
 
-  cameraPosition: DEFAULT_ORIGIN_QR.initialCameraPos,
-  cameraTarget: DEFAULT_ORIGIN_QR.initialCameraTarget,
+  cameraPosition: DEFAULT_OVERVIEW_CAMERA_POS,
+  cameraTarget: DEFAULT_OVERVIEW_CAMERA_TARGET,
   isCameraAnimating: false,
   selectedLandmarkPhoto: null,
 
