@@ -605,13 +605,13 @@ export function CampusMaquetteScene() {
         {/* Nền đô thị mở rộng (hòa mượt vào đường chân trời nhờ fog) */}
         <mesh position={[0, -0.06, 0]} receiveShadow>
           <boxGeometry args={[380, 0.04, 380]} />
-          <meshStandardMaterial color={isTwinMode ? '#080e1a' : '#d5e4d8'} roughness={0.95} />
+          <meshStandardMaterial color={isTwinMode ? '#080e1a' : '#dbe4ee'} roughness={0.95} />
         </mesh>
 
         {/* Nền khuôn viên tổng thể (Khối đế vững chắc 140m x 140m) */}
         <mesh position={[0, -0.02, 0]} receiveShadow>
           <boxGeometry args={[140, 0.04, 140]} />
-          <meshStandardMaterial color={isTwinMode ? '#0b1120' : '#dde7e0'} roughness={0.9} />
+          <meshStandardMaterial color={isTwinMode ? '#0b1120' : '#e2e8f0'} roughness={0.9} />
         </mesh>
 
         {/* Sân nền chính của cơ sở 1 (Khối đế sân trường 68m x 64m, cao độ +0.02m) */}
