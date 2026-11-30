@@ -2,7 +2,19 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Search, X, ChevronRight, MapPin, ScanLine } from 'lucide-react';
+import {
+  ArrowLeft,
+  Search,
+  X,
+  ChevronRight,
+  ScanLine,
+  Building2,
+  Utensils,
+  BookOpen,
+  Dumbbell,
+  Headphones,
+  Sparkles,
+} from 'lucide-react';
 import { AnimatedUthMascot, MascotMood } from '@/components/ui/AnimatedUthMascot';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { MOCK_ROOMS } from '@/data/mockNavigationData';
@@ -46,6 +58,7 @@ export function TopSearchBar({
   onOpenScheduleScanner,
 }: TopSearchBarProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedBuildingFilter, setSelectedBuildingFilter] = useState<string>('ALL');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [showAiGreeting, setShowAiGreeting] = useState(true);
   const [mascotEmotion, setMascotEmotion] = useState<MascotMood>('greeting');
@@ -71,7 +84,6 @@ export function TopSearchBar({
   const setRouteSteps = useNavigationStore((state) => state.setRouteSteps);
   const setCampus = useNavigationStore((state) => state.setCampus);
   const setSelectedBuilding = useNavigationStore((state) => state.setSelectedBuilding);
-  const startRouteBetweenBuildings = useNavigationStore((state) => state.startRouteBetweenBuildings);
   const resetNavigation = useNavigationStore((state) => state.resetNavigation);
 
   const currentCampusCode = useNavigationStore((state) => state.currentCampusCode);
@@ -87,7 +99,12 @@ export function TopSearchBar({
 
   const filteredRooms = useMemo(() => {
     // Mỗi cơ sở chỉ tìm được phòng của chính nó
-    const pool = MOCK_ROOMS.filter((r) => (r.campus ?? 'cs1') === currentCampusCode);
+    const campusPool = MOCK_ROOMS.filter((r) => (r.campus ?? 'cs1') === currentCampusCode);
+    const pool =
+      selectedBuildingFilter === 'ALL'
+        ? campusPool
+        : campusPool.filter((r) => r.buildingCode === selectedBuildingFilter);
+
     const rawQuery = searchQuery.trim().toLowerCase();
     if (!rawQuery) return pool;
 
@@ -122,7 +139,62 @@ export function TopSearchBar({
       .filter((entry) => entry.score > 0)
       .sort((a, b) => b.score - a.score)
       .map((entry) => entry.room);
-  }, [searchQuery, currentCampusCode]);
+  }, [searchQuery, currentCampusCode, selectedBuildingFilter]);
+
+  const buildingFilterChips = useMemo(() => {
+    if (currentCampusCode === 'cs3') {
+      return [
+        { code: 'ALL', label: 'Tất cả' },
+        { code: 'toa_h', label: 'Tòa H' },
+        { code: 'toa_i_lon', label: 'Tòa I' },
+        { code: 'toa_j', label: 'Tòa J' },
+        { code: 'toa_k', label: 'Tòa K' },
+        { code: 'toa_l', label: 'Tòa L' },
+      ];
+    }
+    return [
+      { code: 'ALL', label: 'Tất cả' },
+      { code: 'toa_a', label: 'Tòa A' },
+      { code: 'toa_b', label: 'Tòa B' },
+      { code: 'toa_c', label: 'Tòa C' },
+      { code: 'toa_d', label: 'Tòa D' },
+      { code: 'toa_e', label: 'Tòa E' },
+      { code: 'toa_f', label: 'Tòa F' },
+    ];
+  }, [currentCampusCode]);
+
+  const getBuildingBadgeColor = (buildingCode?: string): string => {
+    switch (buildingCode) {
+      case 'toa_a':
+        return 'bg-slate-800 text-white';
+      case 'toa_b':
+        return 'bg-blue-600 text-white';
+      case 'toa_c':
+        return 'bg-amber-500 text-white';
+      case 'toa_d':
+        return 'bg-violet-600 text-white';
+      case 'toa_e':
+        return 'bg-emerald-600 text-white';
+      case 'toa_f':
+        return 'bg-sky-500 text-white';
+      default:
+        return 'bg-indigo-600 text-white';
+    }
+  };
+
+  const handleQuickSpotlightPick = (keyword: string) => {
+    const pool = MOCK_ROOMS.filter((r) => (r.campus ?? 'cs1') === 'cs1');
+    const found = pool.find(
+      (r) =>
+        r.code.toLowerCase().replace(/\./g, '') === keyword.toLowerCase().replace(/\./g, '') ||
+        r.name.toLowerCase().includes(keyword.toLowerCase())
+    );
+    if (found) {
+      handleSelectRoom(found);
+    } else {
+      setSearchQuery(keyword);
+    }
+  };
 
   const handleSelectRoom = (room: RoomData) => {
     setTargetRoom(room);
@@ -281,7 +353,7 @@ export function TopSearchBar({
         )}
       </div>
 
-      {/* Search Modal Overlay (iPhone Spotlight Spring Transition) */}
+      {/* Search Modal Overlay (Apple Spotlight Glass Redesign) */}
       <AnimatePresence>
         {isSearchOpen && (
           <motion.div
@@ -291,96 +363,204 @@ export function TopSearchBar({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
             onClick={() => setIsSearchOpen(false)}
-            className="fixed inset-0 z-50 pointer-events-auto bg-slate-900/45 backdrop-blur-md flex items-start justify-center p-4 pt-16"
+            className="fixed inset-0 z-50 pointer-events-auto bg-slate-950/45 backdrop-blur-md flex items-start justify-center p-3 sm:p-4 pt-12 sm:pt-16"
           >
             <motion.div
               key="search-card"
-              initial={{ y: -20, scale: 0.95, opacity: 0 }}
+              initial={{ y: -24, scale: 0.96, opacity: 0 }}
               animate={{ y: 0, scale: 1, opacity: 1 }}
               exit={{ y: -14, scale: 0.96, opacity: 0 }}
               transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.85 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-white/98 backdrop-blur-xl rounded-3xl w-full max-w-md p-4 shadow-2xl border border-white/90"
+              className="bg-white/98 backdrop-blur-2xl rounded-[28px] w-full max-w-md shadow-[0_24px_64px_rgba(15,23,42,0.28)] border border-white overflow-hidden"
             >
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <div className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-blue-600" />
-                <span>Tra cứu phòng & khu chức năng UTH</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSearchOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" strokeWidth={1.5} />
-              </button>
-            </div>
-
-            {/* Quick Actions (CS3 Route) */}
-            <div className="mt-3 p-2.5 rounded-xl bg-gradient-to-r from-sky-50 to-blue-50 border border-sky-100 flex items-center justify-between">
-              <div>
-                <div className="text-xs font-bold text-sky-900">Lộ trình mẫu Cơ sở 3</div>
-                <div className="text-[11px] text-sky-700">Tòa H → Tòa J (75m, ~1 phút)</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  startRouteBetweenBuildings('toa_h', 'toa_j');
-                  setIsSearchOpen(false);
-                }}
-                className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
-              >
-                Dẫn đường
-              </button>
-            </div>
-
-            <div className="relative mt-3">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" strokeWidth={1.5} />
-              <input
-                type="text"
-                autoFocus
-                placeholder="Nhập mã phòng, tên phòng hoặc viện (I001, K001, H101, Viện CNTT, WC...)"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-blue-500"
-              />
-            </div>
-
-            <div className="mt-3 max-h-72 overflow-y-auto space-y-1 pr-1">
-              {filteredRooms.map((room) => (
-                <button
-                  key={room.id}
-                  type="button"
-                  onClick={() => handleSelectRoom(room)}
-                  className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left group"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs shrink-0">
-                      {room.code.slice(0, 1)}
-                    </div>
-                    <div>
-                      <div className="text-sm font-semibold text-slate-900 group-hover:text-blue-600 transition-colors flex items-center gap-1.5 flex-wrap">
-                        <span>{room.code}</span>
-                        <span>-</span>
-                        <span>{room.name}</span>
-                        {getRoomTypeBadge(room.roomType)}
-                      </div>
-                      <div className="text-xs text-slate-500">
-                        {room.buildingName ?? 'Tòa nhà'} • {room.floorLevel === 0 ? 'Tầng Trệt' : `Tầng ${room.floorLevel}`}
-                        {room.notes && <span className="text-slate-400 ml-1">({room.notes})</span>}
-                      </div>
-                    </div>
+              {/* Spotlight Search Input Header */}
+              <div className="px-4 pt-4 pb-3 border-b border-slate-100 bg-gradient-to-b from-slate-50/80 to-white">
+                <div className="relative flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search
+                      className="w-4.5 h-4.5 text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2"
+                      strokeWidth={2}
+                    />
+                    <input
+                      type="text"
+                      autoFocus
+                      placeholder={
+                        currentCampusCode === 'cs1'
+                          ? 'Tìm phòng (B302, C101, A001A, Căn tin...)'
+                          : 'Tìm phòng Cơ sở 3 (K001, H101, I001...)'
+                      }
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full pl-10 pr-9 py-3 rounded-2xl bg-slate-100/90 focus:bg-white border border-transparent focus:border-blue-500/70 focus:ring-4 focus:ring-blue-500/10 text-slate-900 placeholder-slate-400 text-sm font-medium focus:outline-none transition-all"
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-600 cursor-pointer"
+                        aria-label="Xóa từ khóa"
+                      >
+                        <X className="w-3 h-3" strokeWidth={2} />
+                      </button>
+                    )}
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 transition-colors shrink-0" strokeWidth={1.5} />
-                </button>
-              ))}
 
-              {filteredRooms.length === 0 && (
-                <div className="py-6 text-center text-xs text-slate-400">
-                  Không tìm thấy phòng phù hợp.
+                  <button
+                    type="button"
+                    onClick={() => setIsSearchOpen(false)}
+                    className="p-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer shrink-0"
+                    aria-label="Đóng tìm kiếm"
+                  >
+                    <X className="w-4 h-4" strokeWidth={1.8} />
+                  </button>
+                </div>
+
+                {/* 1-Tap Building Filter Chips */}
+                <div className="mt-3 flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                  {buildingFilterChips.map((chip) => {
+                    const active = selectedBuildingFilter === chip.code;
+                    return (
+                      <button
+                        key={chip.code}
+                        type="button"
+                        onClick={() => setSelectedBuildingFilter(chip.code)}
+                        className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                          active
+                            ? 'bg-slate-900 text-white shadow-xs'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Quick Campus Landmarks Strip (CS1 only when search empty) */}
+              {currentCampusCode === 'cs1' && !searchQuery && selectedBuildingFilter === 'ALL' && (
+                <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50/60">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+                    Điểm đến phổ biến
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleQuickSpotlightPick('F001')}
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white hover:bg-sky-50 border border-slate-200/80 text-left transition cursor-pointer"
+                    >
+                      <Utensils className="w-3.5 h-3.5 text-sky-600 shrink-0" strokeWidth={1.5} />
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold text-slate-800 truncate">Căn tin</div>
+                        <div className="text-[10px] text-slate-400">Trệt Tòa F</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickSpotlightPick('Thư viện')}
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white hover:bg-violet-50 border border-slate-200/80 text-left transition cursor-pointer"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 text-violet-600 shrink-0" strokeWidth={1.5} />
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold text-slate-800 truncate">Thư viện</div>
+                        <div className="text-[10px] text-slate-400">Tầng 4 Tòa D</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickSpotlightPick('A001A')}
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white hover:bg-blue-50 border border-slate-200/80 text-left transition cursor-pointer"
+                    >
+                      <Headphones className="w-3.5 h-3.5 text-blue-600 shrink-0" strokeWidth={1.5} />
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold text-slate-800 truncate">Tư vấn TS</div>
+                        <div className="text-[10px] text-slate-400">A001A • E.002</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickSpotlightPick('E001')}
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200/80 text-left transition cursor-pointer"
+                    >
+                      <Dumbbell className="w-3.5 h-3.5 text-emerald-600 shrink-0" strokeWidth={1.5} />
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold text-slate-800 truncate">Phòng Gym</div>
+                        <div className="text-[10px] text-slate-400">Trệt Tòa E</div>
+                      </div>
+                    </button>
+                  </div>
                 </div>
               )}
-            </div>
+
+              {/* Results List */}
+              <div className="px-3 py-2.5">
+                <div className="px-1.5 pb-1.5 flex items-center justify-between text-[10.5px] font-bold text-slate-400">
+                  <span className="flex items-center gap-1">
+                    <Building2 className="w-3 h-3" strokeWidth={1.5} />
+                    <span>{currentCampusCode === 'cs1' ? 'Cơ sở 1' : 'Cơ sở 3'}</span>
+                  </span>
+                  <span>{filteredRooms.length} kết quả</span>
+                </div>
+
+                <div className="max-h-72 overflow-y-auto space-y-1 pr-0.5">
+                  {filteredRooms.map((room) => (
+                    <button
+                      key={room.id}
+                      type="button"
+                      onClick={() => handleSelectRoom(room)}
+                      className="w-full flex items-center justify-between p-2.5 rounded-2xl hover:bg-blue-50/70 active:scale-[0.99] transition-all text-left group cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs shrink-0 shadow-xs ${getBuildingBadgeColor(
+                            room.buildingCode
+                          )}`}
+                        >
+                          {room.code.slice(0, 1)}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-bold text-slate-900 group-hover:text-blue-700 transition-colors flex items-center gap-1.5 flex-wrap">
+                            <span>{room.code}</span>
+                            <span className="text-slate-300">•</span>
+                            <span className="truncate font-semibold text-slate-700">{room.name}</span>
+                            {getRoomTypeBadge(room.roomType)}
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            {room.buildingName ?? 'Tòa nhà'} •{' '}
+                            {room.floorLevel === 0 ? 'Tầng Trệt' : `Tầng ${room.floorLevel}`}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight
+                        className="w-4 h-4 text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0"
+                        strokeWidth={1.8}
+                      />
+                    </button>
+                  ))}
+
+                  {filteredRooms.length === 0 && (
+                    <div className="py-8 text-center space-y-2.5">
+                      <p className="text-xs text-slate-400">
+                        Không tìm thấy phòng phù hợp với &quot;{searchQuery}&quot;.
+                      </p>
+                      {onOpenAiCopilot && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsSearchOpen(false);
+                            onOpenAiCopilot();
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          <span>Hỏi Trợ lý AI tìm giúp</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
             </motion.div>
           </motion.div>
         )}
