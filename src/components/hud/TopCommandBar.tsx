@@ -15,6 +15,7 @@ import {
   PowerOff,
 } from 'lucide-react';
 import { getStatusColorToken } from '@/simulation/healthMath';
+import { UthBrandLogo } from '@/components/brand/UthBrandLogo';
 
 const SCENARIOS: { id: ScenarioId; label: string; desc: string }[] = [
   { id: 'NORMAL_DAY', label: 'Bình thường', desc: 'Tải 40-50%, phân bổ đều' },
@@ -48,8 +49,8 @@ export function TopCommandBar() {
       {/* Left: Brand + Breadcrumb */}
       <div className="flex items-center gap-2 sm:gap-3">
         <div className="flex items-center gap-1.5 sm:gap-2 pr-2 sm:pr-3 border-r border-slate-800">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-md shadow-cyan-950/50 shrink-0">
-            <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white animate-pulse" />
+          <div className="shrink-0 drop-shadow-[0_4px_12px_rgba(56,189,248,0.35)]">
+            <UthBrandLogo size={32} variant="badge" animated />
           </div>
           <div className="flex flex-col">
             <div className="flex items-center gap-1">

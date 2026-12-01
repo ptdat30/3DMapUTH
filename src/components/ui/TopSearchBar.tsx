@@ -16,7 +16,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { AnimatedUthMascot, MascotMood } from '@/components/ui/AnimatedUthMascot';
+import { UthBrandLogo } from '@/components/brand/UthBrandLogo';
 import { useNavigationStore } from '@/store/useNavigationStore';
+import { useEnvironmentStore } from '@/store/useEnvironmentStore';
 import { MOCK_ROOMS } from '@/data/mockNavigationData';
 import { buildCs1OutdoorRoute } from '@/data/cs1OutdoorRouting';
 import { RoomData } from '@/types/navigation';
@@ -87,6 +89,9 @@ export function TopSearchBar({
   const resetNavigation = useNavigationStore((state) => state.resetNavigation);
 
   const currentCampusCode = useNavigationStore((state) => state.currentCampusCode);
+  const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
+  const isNight = timeOfDay === 'night';
+  const isSunset = timeOfDay === 'sunset';
 
   useEffect(() => {
     if (autoOpen) {
@@ -244,44 +249,67 @@ export function TopSearchBar({
 
   return (
     <>
-      {/* Floating White Top Search Bar + AI Spatial Co-Pilot & Schedule Scanner Triggers */}
+      {/* Floating Top Search Bar + AI Spatial Co-Pilot & Schedule Scanner Triggers (Real-Time Adaptive Theme) */}
       <div className="w-full max-w-md pointer-events-auto flex items-center gap-1.5">
         <div
           onClick={() => setIsSearchOpen(true)}
-          className="flex-1 min-w-0 bg-white/95 backdrop-blur-md rounded-2xl px-3.5 py-2.5 shadow-[0_4px_20px_rgba(0,0,0,0.06)] border border-slate-100 flex items-center gap-2 cursor-pointer hover:bg-white transition-all active:scale-[0.99]"
+          className={`flex-1 min-w-0 backdrop-blur-xl rounded-2xl px-3.5 py-2.5 border flex items-center gap-2 cursor-pointer transition-all duration-200 active:scale-[0.99] ${
+            isNight
+              ? 'bg-slate-900/90 hover:bg-slate-900 border-slate-700/80 shadow-[0_8px_28px_rgba(2,6,23,0.45)]'
+              : isSunset
+                ? 'bg-amber-50/90 hover:bg-amber-50 border-amber-200/80 shadow-[0_6px_22px_rgba(120,53,15,0.12)]'
+                : 'bg-white/95 hover:bg-white border-slate-100 shadow-[0_4px_20px_rgba(0,0,0,0.06)]'
+          }`}
         >
-          {/* Back Arrow */}
+          {/* Brand Logo (idle) or Back Arrow (when actively navigating/selecting) */}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               resetNavigation();
             }}
-            className="text-slate-700 hover:text-black p-0.5 rounded-lg -ml-1 transition-colors"
-            title="Quay lại"
+            className={`p-0.5 rounded-lg -ml-1 transition-colors flex items-center justify-center shrink-0 ${
+              isNight ? 'text-slate-200 hover:text-white' : 'text-slate-700 hover:text-black'
+            }`}
+            title={activeRoute || selectedBuildingCode || targetRoom ? 'Quay lại toàn cảnh' : '3DMapUTH'}
           >
-            <ArrowLeft className="w-5 h-5" strokeWidth={1.5} />
+            {activeRoute || selectedBuildingCode || targetRoom ? (
+              <ArrowLeft className="w-5 h-5" strokeWidth={1.5} />
+            ) : (
+              <UthBrandLogo size={26} variant="badge" animated />
+            )}
           </button>
 
           {/* Search Glass Icon */}
-          <Search className="w-4 h-4 text-slate-500 shrink-0" strokeWidth={1.5} />
+          <Search
+            className={`w-4 h-4 shrink-0 ${isNight ? 'text-slate-400' : 'text-slate-500'}`}
+            strokeWidth={1.5}
+          />
 
           {/* Search Text */}
           <div className="flex-1 text-[13px] leading-tight truncate">
             {activeRoute ? (
               <>
-                <span className="text-sky-600 font-semibold">Lộ trình: </span>
-                <span className="text-slate-900 font-bold">Tòa H → Tòa J (Cơ sở 3)</span>
+                <span className="text-sky-500 font-semibold">Lộ trình: </span>
+                <span className={isNight ? 'text-white font-bold' : 'text-slate-900 font-bold'}>
+                  Tòa H → Tòa J (Cơ sở 3)
+                </span>
               </>
             ) : selectedBuildingCode ? (
               <>
-                <span className="text-slate-500 font-normal">Đang chọn: </span>
-                <span className="text-slate-900 font-semibold uppercase">{selectedBuildingCode.replace(/_/g, ' ')}</span>
+                <span className={isNight ? 'text-slate-400 font-normal' : 'text-slate-500 font-normal'}>
+                  Đang chọn:{' '}
+                </span>
+                <span className={isNight ? 'text-white font-semibold uppercase' : 'text-slate-900 font-semibold uppercase'}>
+                  {selectedBuildingCode.replace(/_/g, ' ')}
+                </span>
               </>
             ) : (
               <>
-                <span className="text-slate-400 font-normal">Đến: </span>
-                <span className="text-slate-900 font-bold">
+                <span className={isNight ? 'text-slate-400 font-normal' : 'text-slate-400 font-normal'}>
+                  Đến:{' '}
+                </span>
+                <span className={isNight ? 'text-slate-100 font-bold' : 'text-slate-900 font-bold'}>
                   {targetRoom ? `${targetRoom.code} - ${targetRoom.name}` : 'Tìm phòng (B302, C101, K001...)'}
                 </span>
               </>
@@ -344,7 +372,13 @@ export function TopSearchBar({
           <button
             type="button"
             onClick={onOpenScheduleScanner}
-            className="shrink-0 h-11 px-2.5 rounded-2xl bg-white/95 hover:bg-indigo-50 text-indigo-600 shadow-[0_4px_16px_rgba(0,0,0,0.06)] border border-indigo-100 flex items-center gap-1 text-xs font-bold transition active:scale-95 cursor-pointer"
+            className={`shrink-0 h-11 px-2.5 rounded-2xl backdrop-blur-xl border flex items-center gap-1 text-xs font-bold transition-all duration-200 active:scale-95 cursor-pointer ${
+              isNight
+                ? 'bg-slate-900/90 hover:bg-slate-800 text-sky-300 border-slate-700/80 shadow-[0_8px_24px_rgba(2,6,23,0.4)]'
+                : isSunset
+                  ? 'bg-amber-50/90 hover:bg-amber-100 text-amber-700 border-amber-200/80 shadow-[0_4px_16px_rgba(120,53,15,0.1)]'
+                  : 'bg-white/95 hover:bg-indigo-50 text-indigo-600 border-indigo-100 shadow-[0_4px_16px_rgba(0,0,0,0.06)]'
+            }`}
             title="Quét ảnh Thời khóa biểu UTH bằng Vision AI"
           >
             <ScanLine className="w-4 h-4" strokeWidth={1.5} />

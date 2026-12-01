@@ -5,6 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useNavigationStore } from '@/store/useNavigationStore';
+import { useEnvironmentStore } from '@/store/useEnvironmentStore';
 
 interface CADBuildingModelProps {
   modelUrl: string;
@@ -181,6 +182,9 @@ function LoadedGLTFMesh({
   const activeBuildingCode = useNavigationStore((state) => state.activeBuildingCode);
   const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
   const setSelectedBuilding = useNavigationStore((state) => state.setSelectedBuilding);
+  const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
+  const isNight = timeOfDay === 'night';
+  const isSunset = timeOfDay === 'sunset';
 
   // Đảm bảo tại mỗi thời điểm CHỈ DUY NHẤT 1 tòa nhà được highlight (ưu tiên tòa vừa chọn)
   const highlightedCode = selectedBuildingCode ?? activeBuildingCode;
@@ -279,29 +283,56 @@ function LoadedGLTFMesh({
       {/* Minecraft Spectral Arrow Glowing Outline (chỉ render khi tòa nhà đang được chọn/đích đến) */}
       {isSelected && <SpectralBuildingOutline sourceScene={clonedScene} />}
 
-      {/* Building Name Tag in Overall View */}
+      {/* Building Name Tag in Overall View — Sleek Apple Maps Frosted Glass Badge */}
       {buildingName && (
         <Html
-          position={[0, heightOffset + 1.8, 0]}
+          position={[0, heightOffset + 1.85, 0]}
           center
-          distanceFactor={36}
+          distanceFactor={38}
           zIndexRange={[100, 0]}
           style={{
             display: viewMode === 'OVERALL_CAMPUS' ? 'block' : 'none',
             pointerEvents: viewMode === 'OVERALL_CAMPUS' ? 'auto' : 'none',
           }}
         >
-          <button
-            type="button"
-            onClick={handleClick}
-            className={`px-3 py-1 rounded-full text-xs font-bold shadow-md transition-all hover:scale-105 whitespace-nowrap cursor-pointer border ${
-              isSelected
-                ? 'bg-sky-500 text-white border-white/50 ring-2 ring-sky-300'
-                : 'bg-slate-900/90 hover:bg-sky-600 text-white border-white/20'
-            }`}
-          >
-            {buildingName}
-          </button>
+          {(() => {
+            const letter = buildingCode ? buildingCode.replace(/^toa_/i, '').toUpperCase() : '';
+            const shortSubtitle = buildingName.includes('(')
+              ? buildingName.split('(')[1].replace(')', '').split('&')[0].trim()
+              : buildingName;
+            return (
+              <button
+                type="button"
+                onClick={handleClick}
+                className={`group flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-[11px] font-bold shadow-[0_6px_20px_rgba(15,23,42,0.18)] backdrop-blur-md transition-all duration-300 hover:scale-105 whitespace-nowrap cursor-pointer border ${
+                  isSelected
+                    ? 'bg-blue-600 text-white border-white/80 ring-2 ring-sky-300/80'
+                    : isNight
+                      ? 'bg-slate-900/90 hover:bg-sky-400 text-slate-100 hover:text-slate-950 border-slate-700/85'
+                      : isSunset
+                        ? 'bg-amber-50/92 hover:bg-amber-600 text-slate-900 hover:text-white border-amber-200/90'
+                        : 'bg-white/92 hover:bg-blue-600 text-slate-800 hover:text-white border-white/90'
+                }`}
+              >
+                {letter && (
+                  <span
+                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black leading-none transition-colors ${
+                      isSelected
+                        ? 'bg-white text-blue-600'
+                        : isNight
+                          ? 'bg-sky-400 text-slate-950 group-hover:bg-slate-950 group-hover:text-sky-400'
+                          : isSunset
+                            ? 'bg-amber-500 text-white group-hover:bg-white group-hover:text-amber-600'
+                            : 'bg-blue-600 text-white group-hover:bg-white group-hover:text-blue-600'
+                    }`}
+                  >
+                    {letter}
+                  </span>
+                )}
+                <span className="tracking-tight">{shortSubtitle}</span>
+              </button>
+            );
+          })()}
         </Html>
       )}
     </group>

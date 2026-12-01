@@ -1,0 +1,33 @@
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="12" y1="8" x2="108" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="38%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="left" x1="24" y1="54" x2="60" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.82"/>
+    </linearGradient>
+    <linearGradient id="right" x1="96" y1="54" x2="60" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BFDBFE" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#93C5FD" stop-opacity="0.54"/>
+    </linearGradient>
+    <linearGradient id="pin" x1="46" y1="18" x2="74" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+    <linearGradient id="dot" x1="54" y1="30" x2="66" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="url(#bg)"/>
+  <path d="M60 40 L27 57.5 L60 75 L93 57.5 Z" fill="#0F172A" fill-opacity="0.22"/>
+  <ellipse cx="60" cy="62" rx="16" ry="8.5" stroke="#BAE6FD" stroke-width="2" stroke-opacity="0.65" fill="none"/>
+  <path d="M27 57.5 L60 75 L60 100 L27 82.5 Z" fill="url(#left)"/>
+  <path d="M93 57.5 L60 75 L60 100 L93 82.5 Z" fill="url(#right)"/>
+  <path d="M27 57.5 L60 75 L93 57.5" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M60 61 C60 61 43.5 46.2 43.5 35.2 C43.5 26.1 50.9 18.7 60 18.7 C69.1 18.7 76.5 26.1 76.5 35.2 C76.5 46.2 60 61 60 61 Z" fill="url(#pin)"/>
+  <circle cx="60" cy="35.2" r="6.5" fill="url(#dot)"/>
+</svg>

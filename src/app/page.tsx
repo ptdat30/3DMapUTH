@@ -29,6 +29,7 @@ import { normalizeBuildingERoomCode } from '@/data/buildingE2dData';
 import { normalizeBuildingFRoomCode } from '@/data/buildingF2dData';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { useTwinStore } from '@/store/useTwinStore';
+import { useEnvironmentStore } from '@/store/useEnvironmentStore';
 import { MOCK_QR_NODES } from '@/data/mockNavigationData';
 import {
   buildCs1OutdoorRoute,
@@ -71,6 +72,9 @@ function NavigationAppContent() {
   );
 
   const isTwinMode = useTwinStore((state) => state.isTwinMode);
+  const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
+  const isNight = timeOfDay === 'night';
+  const isSunset = timeOfDay === 'sunset';
   const [show2dModal, setShow2dModal] = useState(false);
   const [active2dBuilding, setActive2dBuilding] = useState<
     'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f'
@@ -312,15 +316,29 @@ function NavigationAppContent() {
 
             {/* Layer 2: Quick Action Pills (Campus Switcher & WiFi NOC Digital Twin) */}
             <div className="w-full max-w-md sm:max-w-lg flex items-center justify-between sm:justify-center gap-2 pointer-events-auto py-0.5 px-0.5">
-              {/* Campus Switcher Pill */}
-              <div className="flex items-center p-1 rounded-2xl bg-white/95 backdrop-blur-md shadow-md border border-slate-200/80 text-xs font-semibold shrink-0">
+              {/* Campus Switcher Pill (Real-Time Adaptive Theme) */}
+              <div
+                className={`flex items-center p-1 rounded-2xl backdrop-blur-xl shadow-md border text-xs font-semibold shrink-0 transition-colors duration-200 ${
+                  isNight
+                    ? 'bg-slate-900/90 border-slate-700/80'
+                    : isSunset
+                      ? 'bg-amber-50/90 border-amber-200/80'
+                      : 'bg-white/95 border-slate-200/80'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => setCampus('cs1')}
                   className={`px-2.5 sm:px-3 py-1 rounded-xl transition-all cursor-pointer ${
                     currentCampusCode === 'cs1'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? isNight
+                        ? 'bg-sky-400 text-slate-950 shadow-sm'
+                        : isSunset
+                          ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow-sm'
+                          : 'bg-blue-600 text-white shadow-sm'
+                      : isNight
+                        ? 'text-slate-300 hover:text-white'
+                        : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   <span className="sm:hidden">CS 1</span>
@@ -331,8 +349,14 @@ function NavigationAppContent() {
                   onClick={() => setCampus('cs3')}
                   className={`px-2.5 sm:px-3 py-1 rounded-xl transition-all cursor-pointer ${
                     currentCampusCode === 'cs3'
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? isNight
+                        ? 'bg-sky-400 text-slate-950 shadow-sm'
+                        : isSunset
+                          ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow-sm'
+                          : 'bg-blue-600 text-white shadow-sm'
+                      : isNight
+                        ? 'text-slate-300 hover:text-white'
+                        : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   <span className="sm:hidden">CS 3</span>
@@ -404,19 +428,39 @@ function NavigationAppContent() {
               transition={{ type: 'spring', stiffness: 360, damping: 28 }}
               className="fixed bottom-4 inset-x-3 z-20 flex justify-center pointer-events-none"
             >
-              <div className="pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-2xl bg-white/92 backdrop-blur-xl shadow-[0_10px_32px_rgba(15,23,42,0.14)] border border-white/90">
+              <div
+                className={`pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-2xl backdrop-blur-xl border transition-colors duration-200 ${
+                  isNight
+                    ? 'bg-slate-900/90 border-slate-700/80 shadow-[0_12px_36px_rgba(2,6,23,0.55)]'
+                    : isSunset
+                      ? 'bg-amber-50/90 border-amber-200/80 shadow-[0_10px_32px_rgba(120,53,15,0.16)]'
+                      : 'bg-white/95 border-white/90 shadow-[0_10px_32px_rgba(15,23,42,0.14)]'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => resetNavigation()}
                   className={`relative px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
-                    !selectedBuildingCode ? 'text-white' : 'text-slate-600 hover:text-slate-900'
+                    !selectedBuildingCode
+                      ? isNight
+                        ? 'text-slate-950'
+                        : 'text-white'
+                      : isNight
+                        ? 'text-slate-300 hover:text-white'
+                        : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {!selectedBuildingCode && (
                     <motion.span
                       layoutId="activeBuildingDockPill"
                       transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                      className="absolute inset-0 rounded-xl bg-slate-900 shadow-xs"
+                      className={`absolute inset-0 rounded-xl shadow-xs ${
+                        isNight
+                          ? 'bg-sky-400'
+                          : isSunset
+                            ? 'bg-gradient-to-r from-amber-500 to-rose-500'
+                            : 'bg-slate-900'
+                      }`}
                     />
                   )}
                   <span className="relative z-10">Toàn cảnh</span>
@@ -439,7 +483,15 @@ function NavigationAppContent() {
                       whileTap={{ scale: 0.9 }}
                       onClick={() => setSelectedBuilding(item.code)}
                       className={`relative w-8 h-8 rounded-xl text-xs font-extrabold transition-colors cursor-pointer flex items-center justify-center ${
-                        active ? 'text-white' : 'text-slate-700 hover:text-blue-700'
+                        active
+                          ? isNight
+                            ? 'text-slate-950'
+                            : 'text-white'
+                          : isNight
+                            ? 'text-slate-300 hover:text-sky-300'
+                            : isSunset
+                              ? 'text-slate-700 hover:text-amber-700'
+                              : 'text-slate-700 hover:text-blue-700'
                       }`}
                       title={`Xem góc 3D Tòa ${item.label}`}
                     >
@@ -447,7 +499,13 @@ function NavigationAppContent() {
                         <motion.span
                           layoutId="activeBuildingDockPill"
                           transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                          className="absolute inset-0 rounded-xl bg-blue-600 shadow-sm shadow-blue-600/30"
+                          className={`absolute inset-0 rounded-xl shadow-sm ${
+                            isNight
+                              ? 'bg-sky-400 shadow-sky-400/30'
+                              : isSunset
+                                ? 'bg-gradient-to-r from-amber-500 to-rose-500 shadow-amber-500/30'
+                                : 'bg-blue-600 shadow-blue-600/30'
+                          }`}
                         />
                       )}
                       <span className="relative z-10">{item.label}</span>

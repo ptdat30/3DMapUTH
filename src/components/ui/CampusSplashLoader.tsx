@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useProgress } from '@react-three/drei';
+import { UthBrandLogo } from '@/components/brand/UthBrandLogo';
 
 // ============================================================================
 // Màn hình chờ tối giản chuẩn Apple cho 3DMapUTH
@@ -48,18 +49,14 @@ export function CampusSplashLoader() {
           className="fixed inset-0 z-[100] w-full h-[100dvh] bg-[#F4F7FB] text-slate-900 flex flex-col items-center justify-center px-6 select-none"
         >
           <div className="flex flex-col items-center text-center">
-            {/* Logo gọn gàng, nhịp thở nhẹ */}
+            {/* Logo thương hiệu 3DMapUTH chuyển động (Khối 3D + Ghim định vị radar) */}
             <motion.div
-              animate={{ y: [0, -4, 0] }}
-              transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-              className="w-20 h-20 rounded-full overflow-hidden shadow-md ring-2 ring-white bg-white mb-4"
+              initial={{ scale: 0.86, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.5, ease: IOS_EASE }}
+              className="mb-4 drop-shadow-[0_14px_28px_rgba(37,99,235,0.28)]"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/uth-ai-mascot-badge.jpg"
-                alt="3DMapUTH"
-                className="w-full h-full object-cover"
-              />
+              <UthBrandLogo size={86} variant="badge" animated />
             </motion.div>
 
             {/* Tên ứng dụng tối giản */}

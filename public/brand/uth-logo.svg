@@ -1,0 +1,77 @@
+<svg width="512" height="512" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    @keyframes uthPinFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5.5px); }
+    }
+    @keyframes uthShadowBreath {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(0.74); opacity: 0.45; }
+    }
+    @keyframes uthRadarPulse {
+      0% { transform: scale(0.45); opacity: 0.85; }
+      100% { transform: scale(2.3); opacity: 0; }
+    }
+    @keyframes uthCubeBreath {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(1.2px); }
+    }
+    .uth-pin { animation: uthPinFloat 2.4s ease-in-out infinite; }
+    .uth-shadow { transform-origin: 60px 63px; animation: uthShadowBreath 2.4s ease-in-out infinite; }
+    .uth-radar-1 { transform-origin: 60px 62px; animation: uthRadarPulse 2.4s ease-out infinite; }
+    .uth-radar-2 { transform-origin: 60px 62px; animation: uthRadarPulse 2.4s ease-out 1.2s infinite; }
+    .uth-cube { animation: uthCubeBreath 2.8s ease-in-out infinite; }
+  </style>
+  <defs>
+    <linearGradient id="bg" x1="12" y1="8" x2="108" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="38%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="left" x1="24" y1="54" x2="60" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#DBEAFE" stop-opacity="0.82"/>
+    </linearGradient>
+    <linearGradient id="right" x1="96" y1="54" x2="60" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BFDBFE" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#93C5FD" stop-opacity="0.54"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="60" y1="42" x2="60" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="pin" x1="46" y1="18" x2="74" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+    <linearGradient id="dot" x1="54" y1="30" x2="66" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="20" y1="6" x2="88" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="pinShadow" x="-30%" y="-20%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="28" fill="url(#bg)"/>
+  <rect x="5" y="5" width="110" height="110" rx="27" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>
+  <path d="M32 6 H88 C102 6 114 18 114 32 V42 C86 52 34 52 6 42 V32 C6 18 18 6 32 6 Z" fill="url(#sheen)"/>
+  <g class="uth-cube">
+    <path d="M60 40 L27 57.5 L60 75 L93 57.5 Z" fill="url(#floor)" stroke="rgba(255,255,255,0.24)" stroke-width="1"/>
+    <ellipse class="uth-radar-1" cx="60" cy="62" rx="10" ry="5.5" stroke="#BAE6FD" stroke-width="2" fill="none"/>
+    <ellipse class="uth-radar-2" cx="60" cy="62" rx="10" ry="5.5" stroke="#FFFFFF" stroke-width="1.6" fill="none"/>
+    <ellipse class="uth-shadow" cx="60" cy="63" rx="10.5" ry="5" fill="rgba(15, 23, 42, 0.34)"/>
+    <path d="M27 57.5 L60 75 L60 100 L27 82.5 Z" fill="url(#left)"/>
+    <path d="M93 57.5 L60 75 L60 100 L93 82.5 Z" fill="url(#right)"/>
+    <path d="M27 57.5 L60 75 L93 57.5" stroke="rgba(255,255,255,0.85)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="60" y1="75" x2="60" y2="100" stroke="rgba(255,255,255,0.45)" stroke-width="1.3"/>
+  </g>
+  <g class="uth-pin" filter="url(#pinShadow)">
+    <path d="M60 62 C60 62 43.5 47.2 43.5 36.2 C43.5 27.1 50.9 19.7 60 19.7 C69.1 19.7 76.5 27.1 76.5 36.2 C76.5 47.2 60 62 60 62 Z" fill="url(#pin)"/>
+    <circle cx="60" cy="36.2" r="6.3" fill="url(#dot)"/>
+    <circle cx="53.6" cy="29.4" r="2.2" fill="#FFFFFF" fill-opacity="0.9"/>
+  </g>
+</svg>

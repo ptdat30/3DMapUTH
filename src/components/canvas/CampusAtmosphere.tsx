@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { CampusTimeOfDay } from './CampusUrbanEnvironment';
 
 // ============================================================================
-// Bầu trời 3D Gradient & Mây trôi nhẹ cho 3DMapUTH
-// Tối ưu 60 FPS trên mobile: 100% Procedural GLSL + Low-Poly Clouds (0 texture)
+// Bầu trời 3D Gradient, Mây trôi & Sao đêm cho 3DMapUTH
+// Hỗ trợ 3 chế độ ánh sáng: Sáng nắng (Day) / Hoàng hôn (Sunset) / Đêm (Night)
+// 100% Procedural GLSL + Low-Poly Clouds (0 texture, mượt 60 FPS)
 // ============================================================================
 
 const SKY_VERTEX_SHADER = /* glsl */ `
@@ -25,19 +27,18 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uHorizonColor;
   uniform vec3 uSunDir;
   uniform vec3 uSunColor;
+  uniform float uSunStrength;
   varying vec3 vWorldPosition;
 
   void main() {
     vec3 dir = normalize(vWorldPosition);
     float h = clamp(dir.y, 0.0, 1.0);
 
-    // Chuyển màu bầu trời mượt từ chân trời sáng -> xanh da trời -> xanh sâu trên đỉnh
     vec3 sky = mix(uHorizonColor, uMidSkyColor, smoothstep(0.0, 0.28, h));
     sky = mix(sky, uZenithColor, smoothstep(0.22, 0.85, h));
 
-    // Quầng nắng dịu nhẹ phía Đông Nam
     float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-    float sunHalo = pow(sunDot, 12.0) * 0.35 + pow(sunDot, 96.0) * 0.55;
+    float sunHalo = (pow(sunDot, 10.0) * 0.38 + pow(sunDot, 84.0) * 0.65) * uSunStrength;
     sky += uSunColor * sunHalo;
 
     gl_FragColor = vec4(sky, 1.0);
@@ -54,50 +55,140 @@ interface CloudSpec {
 }
 
 const CLOUD_SPECS: CloudSpec[] = [
-  { x: -68, y: 40, z: -58, scale: 1.35, speed: 0.9, puffs: [[0, 0, 0, 5.2], [4.5, -0.8, 0.5, 4.1], [-4.2, -1.0, -0.4, 3.8], [1.5, 1.8, -0.5, 3.6]] },
-  { x: 18, y: 46, z: -78, scale: 1.5, speed: 0.7, puffs: [[0, 0, 0, 5.5], [5.0, -0.9, 0.6, 4.3], [-4.8, -0.7, 0.3, 4.0], [0.8, 2.0, 0.0, 3.8]] },
-  { x: 78, y: 38, z: -48, scale: 1.25, speed: 1.05, puffs: [[0, 0, 0, 4.8], [4.1, -0.8, -0.4, 3.7], [-3.9, -0.9, 0.5, 3.5]] },
-  { x: -85, y: 44, z: 10, scale: 1.3, speed: 0.8, puffs: [[0, 0, 0, 5.0], [4.4, -0.6, 0.8, 3.9], [-4.0, -1.0, -0.6, 3.6]] },
-  { x: 88, y: 42, z: 22, scale: 1.2, speed: 0.95, puffs: [[0, 0, 0, 4.6], [4.0, -0.7, 0.4, 3.6], [-3.7, -0.9, -0.5, 3.3]] },
-  { x: -45, y: 48, z: -98, scale: 1.6, speed: 0.6, puffs: [[0, 0, 0, 6.0], [5.5, -1.1, 0.4, 4.6], [-5.2, -1.0, -0.3, 4.4], [1.2, 2.1, 0.2, 4.1]] },
-  { x: 52, y: 50, z: -95, scale: 1.45, speed: 0.75, puffs: [[0, 0, 0, 5.4], [4.8, -0.8, 0.5, 4.2], [-4.5, -0.9, 0.2, 3.9]] },
-  { x: -62, y: 36, z: 68, scale: 1.15, speed: 1.0, puffs: [[0, 0, 0, 4.5], [3.8, -0.8, 0.4, 3.5], [-3.5, -0.7, -0.3, 3.2]] },
+  { x: -68, y: 42, z: -62, scale: 1.35, speed: 0.9, puffs: [[0, 0, 0, 5.2], [4.5, -0.8, 0.5, 4.1], [-4.2, -1.0, -0.4, 3.8], [1.5, 1.8, -0.5, 3.6]] },
+  { x: 18, y: 48, z: -82, scale: 1.5, speed: 0.7, puffs: [[0, 0, 0, 5.5], [5.0, -0.9, 0.6, 4.3], [-4.8, -0.7, 0.3, 4.0], [0.8, 2.0, 0.0, 3.8]] },
+  { x: 78, y: 40, z: -52, scale: 1.25, speed: 1.05, puffs: [[0, 0, 0, 4.8], [4.1, -0.8, -0.4, 3.7], [-3.9, -0.9, 0.5, 3.5]] },
+  { x: -88, y: 46, z: 8, scale: 1.3, speed: 0.8, puffs: [[0, 0, 0, 5.0], [4.4, -0.6, 0.8, 3.9], [-4.0, -1.0, -0.6, 3.6]] },
+  { x: 92, y: 44, z: 20, scale: 1.2, speed: 0.95, puffs: [[0, 0, 0, 4.6], [4.0, -0.7, 0.4, 3.6], [-3.7, -0.9, -0.5, 3.3]] },
+  { x: -45, y: 50, z: -102, scale: 1.6, speed: 0.6, puffs: [[0, 0, 0, 6.0], [5.5, -1.1, 0.4, 4.6], [-5.2, -1.0, -0.3, 4.4], [1.2, 2.1, 0.2, 4.1]] },
+  { x: 52, y: 52, z: -98, scale: 1.45, speed: 0.75, puffs: [[0, 0, 0, 5.4], [4.8, -0.8, 0.5, 4.2], [-4.5, -0.9, 0.2, 3.9]] },
+  { x: -64, y: 38, z: 72, scale: 1.15, speed: 1.0, puffs: [[0, 0, 0, 4.5], [3.8, -0.8, 0.4, 3.5], [-3.5, -0.7, -0.3, 3.2]] },
 ];
 
-export function CampusAtmosphere() {
+const SKY_PRESETS: Record<
+  CampusTimeOfDay,
+  {
+    zenith: string;
+    mid: string;
+    horizon: string;
+    sunDir: [number, number, number];
+    sunColor: string;
+    sunStrength: number;
+    cloudColor: string;
+    cloudEmissive: string;
+    cloudOpacity: number;
+  }
+> = {
+  day: {
+    zenith: '#2563eb',
+    mid: '#7dd3fc',
+    horizon: '#eef6ff',
+    sunDir: [55, 62, 42],
+    sunColor: '#fffbeb',
+    sunStrength: 1.0,
+    cloudColor: '#ffffff',
+    cloudEmissive: '#e0f2fe',
+    cloudOpacity: 0.9,
+  },
+  sunset: {
+    zenith: '#312e81',
+    mid: '#f472b6',
+    horizon: '#fed7aa',
+    sunDir: [-75, 22, -45],
+    sunColor: '#fb923c',
+    sunStrength: 1.35,
+    cloudColor: '#ffedd5',
+    cloudEmissive: '#fb923c',
+    cloudOpacity: 0.84,
+  },
+  night: {
+    zenith: '#020617',
+    mid: '#0f172a',
+    horizon: '#1e293b',
+    sunDir: [50, 68, -45],
+    sunColor: '#bae6fd',
+    sunStrength: 0.45,
+    cloudColor: '#1e293b',
+    cloudEmissive: '#334155',
+    cloudOpacity: 0.35,
+  },
+};
+
+interface CampusAtmosphereProps {
+  timeOfDay?: CampusTimeOfDay;
+}
+
+export function CampusAtmosphere({ timeOfDay = 'day' }: CampusAtmosphereProps) {
   const cloudsGroupRef = useRef<THREE.Group | null>(null);
 
   const skyMaterial = useMemo(() => {
+    const p = SKY_PRESETS[timeOfDay];
     return new THREE.ShaderMaterial({
       vertexShader: SKY_VERTEX_SHADER,
       fragmentShader: SKY_FRAGMENT_SHADER,
       uniforms: {
-        uZenithColor: { value: new THREE.Color('#3b82f6') },
-        uMidSkyColor: { value: new THREE.Color('#93c5fd') },
-        uHorizonColor: { value: new THREE.Color('#e0f2fe') },
-        uSunDir: { value: new THREE.Vector3(45, 58, 40) },
-        uSunColor: { value: new THREE.Color('#fff7ed') },
+        uZenithColor: { value: new THREE.Color(p.zenith) },
+        uMidSkyColor: { value: new THREE.Color(p.mid) },
+        uHorizonColor: { value: new THREE.Color(p.horizon) },
+        uSunDir: { value: new THREE.Vector3(...p.sunDir) },
+        uSunColor: { value: new THREE.Color(p.sunColor) },
+        uSunStrength: { value: p.sunStrength },
       },
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
     });
-  }, []);
+  }, [timeOfDay]);
 
   const cloudMaterial = useMemo(() => {
+    const p = SKY_PRESETS[timeOfDay];
     return new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      emissive: '#e0f2fe',
+      color: p.cloudColor,
+      emissive: p.cloudEmissive,
       emissiveIntensity: 0.35,
       roughness: 0.92,
       metalness: 0,
       transparent: true,
-      opacity: 0.92,
+      opacity: p.cloudOpacity,
       fog: false,
     });
+  }, [timeOfDay]);
+
+  // Procedural starfield for Night mode
+  const starGeometry = useMemo(() => {
+    const count = 240;
+    const positions = new Float32Array(count * 3);
+    let seed = 918273;
+    const nextRand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+    for (let i = 0; i < count; i++) {
+      const theta = nextRand() * Math.PI * 2;
+      const phi = nextRand() * Math.PI * 0.42;
+      const r = 225;
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = r * Math.cos(phi) + 12;
+      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    return geo;
   }, []);
 
-  // Mây trôi nhẹ nhàng qua bầu trời
+  useEffect(() => {
+    return () => {
+      skyMaterial.dispose();
+      cloudMaterial.dispose();
+    };
+  }, [skyMaterial, cloudMaterial]);
+
+  useEffect(() => {
+    return () => {
+      starGeometry.dispose();
+    };
+  }, [starGeometry]);
+
   useFrame((_, delta) => {
     const group = cloudsGroupRef.current;
     if (!group) return;
@@ -115,10 +206,17 @@ export function CampusAtmosphere() {
 
   return (
     <group>
-      {/* Vòm bầu trời xanh nắng Sài Gòn */}
+      {/* Vòm bầu trời chuyển sắc theo thời gian trong ngày */}
       <mesh material={skyMaterial} renderOrder={-10}>
         <sphereGeometry args={[260, 24, 16]} />
       </mesh>
+
+      {/* Bầu trời sao nhẹ khi bật chế độ Đêm */}
+      {timeOfDay === 'night' && (
+        <points geometry={starGeometry} renderOrder={-9}>
+          <pointsMaterial color="#e0f2fe" size={1.6} sizeAttenuation transparent opacity={0.85} fog={false} />
+        </points>
+      )}
 
       {/* Lớp mây trắng 3D bồng bềnh trôi chậm trên cao */}
       <group ref={cloudsGroupRef}>

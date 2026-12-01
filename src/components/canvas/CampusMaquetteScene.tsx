@@ -1,15 +1,17 @@
 'use client';
 
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useState, useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Html, useGLTF, AdaptiveDpr, AdaptiveEvents } from '@react-three/drei';
+import { OrbitControls, Html, useGLTF, AdaptiveDpr, AdaptiveEvents, Environment, Lightformer } from '@react-three/drei';
 import { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { useTwinStore } from '@/store/useTwinStore';
+import { useEnvironmentStore, ResolvedTimeOfDay } from '@/store/useEnvironmentStore';
 import { CameraRig } from './CameraRig';
 import { CADBuildingModel } from './CADBuildingModel';
 import { CampusAtmosphere } from './CampusAtmosphere';
+import { CampusUrbanEnvironment } from './CampusUrbanEnvironment';
 import { AlertPillars } from '@/components/scene3d/AlertPillars';
 import { BuildingHealthBadges } from '@/components/scene3d/BuildingHealthBadges';
 import { ApNodesLayer } from '@/components/scene3d/ApNodesLayer';
@@ -336,33 +338,42 @@ function BuildingE({
 // ============================================================================
 // 7. CÁC KHU VỰC BÃI ĐỖ XE (BÃI XE TRUNG TÂM, MẶT TIỀN & NHÀ XE)
 // ============================================================================
-function ParkingZones({ materials }: { materials: ReturnType<typeof useMaquetteMaterials> }) {
-  const central = CS1_PARKINGS_LAYOUT[0];
+function ParkingZones({
+  materials,
+  timeOfDay,
+  isTwinMode,
+}: {
+  materials: ReturnType<typeof useMaquetteMaterials>;
+  timeOfDay: ResolvedTimeOfDay;
+  isTwinMode: boolean;
+}) {
   const front = CS1_PARKINGS_LAYOUT[1];
   const southwest = CS1_PARKINGS_LAYOUT[2];
+  const lotColor = isTwinMode
+    ? '#131d30'
+    : timeOfDay === 'night'
+      ? '#1e293b'
+      : timeOfDay === 'sunset'
+        ? '#d6cdc6'
+        : '#cbd5e1';
 
   return (
     <group>
-      {/* 1. Bãi xe trung tâm lớn (Sân trường chính) */}
-      <group position={central.position}>
-        <mesh receiveShadow material={materials.parkingRed}>
-          <boxGeometry args={[central.size[0], 0.08, central.size[1]]} />
-        </mesh>
-      </group>
-
-      {/* 2. Bãi xe mặt tiền cổng chính */}
+      {/* 1. Bãi xe mặt tiền cổng chính */}
       <group position={front.position}>
-        <mesh receiveShadow material={materials.parkingRed}>
-          <boxGeometry args={[front.size[0], 0.08, front.size[1]]} />
+        <mesh receiveShadow>
+          <boxGeometry args={[front.size[0], 0.06, front.size[1]]} />
+          <meshStandardMaterial color={lotColor} roughness={0.88} />
         </mesh>
       </group>
 
-      {/* 3. Nhà xe cán bộ góc Tây Nam */}
+      {/* 2. Nhà xe cán bộ góc Tây Nam */}
       <group position={southwest.position}>
-        <mesh receiveShadow material={materials.parkingRed}>
-          <boxGeometry args={[southwest.size[0], 0.08, southwest.size[1]]} />
+        <mesh receiveShadow>
+          <boxGeometry args={[southwest.size[0], 0.06, southwest.size[1]]} />
+          <meshStandardMaterial color={lotColor} roughness={0.88} />
         </mesh>
-        <mesh position={[0, 1.8, 0]} material={materials.clayDarker}>
+        <mesh position={[0, 1.8, 0]} castShadow material={materials.clayDarker}>
           <boxGeometry args={[southwest.size[0] + 0.4, 0.15, southwest.size[1] + 0.4]} />
         </mesh>
       </group>
@@ -413,12 +424,13 @@ function PerimeterAndGate({ materials }: { materials: ReturnType<typeof useMaque
 // ============================================================================
 // 3D QR STATIONS (QR 1 & QR 2) + TARGET BUILDING 3D HIGHLIGHT HALO
 // ============================================================================
-function Cs1QrAndOutdoorRouteLayer() {
+function Cs1QrAndOutdoorRouteLayer({ timeOfDay }: { timeOfDay: ResolvedTimeOfDay }) {
   const currentQr = useNavigationStore((state) => state.currentQr);
   const setCurrentQr = useNavigationStore((state) => state.setCurrentQr);
   const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
   const targetRoom = useNavigationStore((state) => state.targetRoom);
   const isNavigating = useNavigationStore((state) => state.isNavigating);
+  const isNight = timeOfDay === 'night';
 
   const highlightedCode = selectedBuildingCode || (isNavigating ? targetRoom?.buildingCode ?? null : null);
   const highlightedBuilding = useMemo(
@@ -470,7 +482,9 @@ function Cs1QrAndOutdoorRouteLayer() {
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-lg border whitespace-nowrap cursor-pointer transition-transform hover:scale-105 ${
                   isHere
                     ? 'bg-blue-600 text-white border-blue-400'
-                    : 'bg-white/95 text-slate-800 border-slate-200'
+                    : isNight
+                      ? 'bg-slate-900/90 text-slate-100 border-slate-700/80'
+                      : 'bg-white/95 text-slate-800 border-slate-200'
                 }`}
               >
                 <span className={isHere ? 'text-amber-300 font-extrabold' : 'text-emerald-600 font-extrabold'}>
@@ -518,9 +532,92 @@ export function CampusMaquetteScene() {
   const isTwinMode = useTwinStore((state) => state.isTwinMode);
   const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
   const isNavigating = useNavigationStore((state) => state.isNavigating);
-  const [hasUserInteracted, setHasUserInteracted] = React.useState(false);
+  const [hasUserInteracted, setHasUserInteracted] = useState(false);
+  const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
+  const syncRealTime = useEnvironmentStore((state) => state.syncRealTime);
+
+  // Tự động đồng bộ chế độ ánh sáng & giao diện theo giờ thực tế mỗi 30 giây
+  useEffect(() => {
+    syncRealTime();
+    const timer = window.setInterval(syncRealTime, 30000);
+    return () => window.clearInterval(timer);
+  }, [syncRealTime]);
 
   const shouldAutoOrbit = !isTwinMode && !hasUserInteracted && !selectedBuildingCode && !isNavigating;
+
+  // Lighting presets for Day / Sunset / Night cinematic moods
+  const sceneMood = useMemo(() => {
+    if (isTwinMode) {
+      return {
+        bg: '#090D16',
+        fogColor: '#090D16',
+        fogRange: [45, 160] as [number, number],
+        ambientColor: '#94a3b8',
+        ambientIntensity: 0.6,
+        hemiArgs: ['#38bdf8', '#090D16', 0.5] as [string, string, number],
+        sunPos: [40, 55, 35] as [number, number, number],
+        sunColor: '#e0f2fe',
+        sunIntensity: 0.9,
+        urbanGround: '#080e1a',
+        campusGround: '#0b1120',
+        plazaGround: '#131e32',
+        envPreset: 'night' as const,
+        envIntensity: 0.25,
+      };
+    }
+    if (timeOfDay === 'sunset') {
+      return {
+        bg: '#fed7aa',
+        fogColor: '#fde4c8',
+        fogRange: [105, 250] as [number, number],
+        ambientColor: '#ffedd5',
+        ambientIntensity: 0.55,
+        hemiArgs: ['#fdba74', '#6366f1', 0.65] as [string, string, number],
+        sunPos: [-65, 28, -32] as [number, number, number],
+        sunColor: '#fb923c',
+        sunIntensity: 2.1,
+        urbanGround: '#d6ccc2',
+        campusGround: '#e7ddd3',
+        plazaGround: '#f5ece4',
+        envPreset: 'sunset' as const,
+        envIntensity: 0.5,
+      };
+    }
+    if (timeOfDay === 'night') {
+      return {
+        bg: '#0b1120',
+        fogColor: '#131c31',
+        fogRange: [95, 240] as [number, number],
+        ambientColor: '#93c5fd',
+        ambientIntensity: 0.42,
+        hemiArgs: ['#60a5fa', '#0f172a', 0.48] as [string, string, number],
+        sunPos: [45, 62, -35] as [number, number, number],
+        sunColor: '#93c5fd',
+        sunIntensity: 0.95,
+        urbanGround: '#0f172a',
+        campusGround: '#1e293b',
+        plazaGround: '#273449',
+        envPreset: 'night' as const,
+        envIntensity: 0.35,
+      };
+    }
+    return {
+      bg: '#dbeafe',
+      fogColor: '#e8f3ff',
+      fogRange: [115, 265] as [number, number],
+      ambientColor: '#f8fafc',
+      ambientIntensity: 0.55,
+      hemiArgs: ['#bae6fd', '#cbd5e1', 0.72] as [string, string, number],
+      sunPos: [52, 66, 44] as [number, number, number],
+      sunColor: '#fff7ed',
+      sunIntensity: 1.75,
+      urbanGround: '#d8e3ee',
+      campusGround: '#e2ebf3',
+      plazaGround: '#f4f7fb',
+      envPreset: 'city' as const,
+      envIntensity: 0.45,
+    };
+  }, [isTwinMode, timeOfDay]);
 
   // Ánh xạ 6 tòa nhà từ cs1Layout.ts
   const bldA = CS1_BUILDINGS_LAYOUT.find((b) => b.code === 'toa_a')!;
@@ -537,10 +634,10 @@ export function CampusMaquetteScene() {
         dpr={[1, 1.5]}
         performance={{ min: 0.6 }}
         camera={{
-          position: [36, 68, 108],
-          fov: 38,
+          position: [28, 52, 92],
+          fov: 36,
           near: 0.5,
-          far: 320,
+          far: 340,
         }}
         gl={{
           antialias: true,
@@ -548,6 +645,8 @@ export function CampusMaquetteScene() {
           powerPreference: 'high-performance',
           stencil: false,
           depth: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: timeOfDay === 'night' ? 1.05 : 1.0,
         }}
         className="w-full h-full"
       >
@@ -555,34 +654,68 @@ export function CampusMaquetteScene() {
         <AdaptiveDpr pixelated />
         <AdaptiveEvents />
 
-        {/* Bầu trời xanh gradient, mây trôi & sương mù chân trời tự nhiên */}
-        <color attach="background" args={[isTwinMode ? '#090D16' : '#dbeafe']} />
-        {isTwinMode ? (
-          <fog attach="fog" args={['#090D16', 40, 150]} />
-        ) : (
-          <>
-            <fog attach="fog" args={['#e0f2fe', 115, 275]} />
-            <CampusAtmosphere />
-          </>
-        )}
+        {/* Bầu trời chuyển sắc & sương mù chân trời theo thời gian trong ngày */}
+        <color attach="background" args={[sceneMood.bg]} />
+        <fog attach="fog" args={[sceneMood.fogColor, sceneMood.fogRange[0], sceneMood.fogRange[1]]} />
+        {!isTwinMode && <CampusAtmosphere timeOfDay={timeOfDay} />}
 
-        {/* Hệ thống chiếu sáng Maquette Chuẩn & Tactical Dark Mode */}
-        <ambientLight intensity={isTwinMode ? 0.6 : 0.9} color={isTwinMode ? '#94a3b8' : '#ffffff'} />
-        <hemisphereLight args={isTwinMode ? ['#38bdf8', '#090D16', 0.5] : ['#ffffff', '#cbd5e1', 0.65]} />
+        {/* Phản xạ môi trường PBR 100% nội bộ (0 network HDR, tạo khối kiến trúc có chiều sâu) */}
+        <Environment resolution={256} frames={1}>
+          <Lightformer
+            form="ring"
+            intensity={timeOfDay === 'night' ? 0.6 : 1.6}
+            color={timeOfDay === 'sunset' ? '#fdba74' : timeOfDay === 'night' ? '#38bdf8' : '#e0f2fe'}
+            position={[0, 45, 0]}
+            rotation={[Math.PI / 2, 0, 0]}
+            scale={60}
+          />
+          <Lightformer
+            form="rect"
+            intensity={timeOfDay === 'sunset' ? 2.4 : timeOfDay === 'night' ? 0.5 : 1.4}
+            color={timeOfDay === 'sunset' ? '#fb923c' : '#fff7ed'}
+            position={sceneMood.sunPos}
+            scale={[24, 24, 1]}
+            target={[0, 0, 0]}
+          />
+          <Lightformer
+            form="rect"
+            intensity={0.7}
+            color={timeOfDay === 'night' ? '#1e3a8a' : '#bae6fd'}
+            position={[-40, 20, 40]}
+            scale={[40, 18, 1]}
+            target={[0, 0, 0]}
+          />
+        </Environment>
+
+        {/* Hệ thống chiếu sáng Kiến trúc (Key Sunlight + Sky Hemisphere + Subtle Warm/Cool Fill) */}
+        <ambientLight intensity={sceneMood.ambientIntensity} color={sceneMood.ambientColor} />
+        <hemisphereLight args={sceneMood.hemiArgs} />
         <directionalLight
-          position={[40, 55, 35]}
-          intensity={isTwinMode ? 0.9 : 1.2}
+          position={sceneMood.sunPos}
+          intensity={sceneMood.sunIntensity}
+          color={sceneMood.sunColor}
           castShadow
-          shadow-mapSize-width={1024}
-          shadow-mapSize-height={1024}
-          shadow-camera-far={130}
-          shadow-camera-left={-34}
-          shadow-camera-right={34}
-          shadow-camera-top={34}
-          shadow-camera-bottom={-34}
-          shadow-bias={-0.0004}
-          shadow-normalBias={0.02}
+          shadow-mapSize-width={2048}
+          shadow-mapSize-height={2048}
+          shadow-camera-far={185}
+          shadow-camera-left={-62}
+          shadow-camera-right={62}
+          shadow-camera-top={62}
+          shadow-camera-bottom={-62}
+          shadow-bias={-0.0003}
+          shadow-normalBias={0.03}
         />
+
+        {/* Ánh sáng ấm ngược nhẹ cho mặt tiền tòa nhà khi Hoàng hôn / Đêm */}
+        {(timeOfDay === 'night' || timeOfDay === 'sunset') && !isTwinMode && (
+          <pointLight
+            position={[0, 12, 16]}
+            intensity={timeOfDay === 'night' ? 28 : 12}
+            distance={60}
+            decay={1.8}
+            color="#fbbf24"
+          />
+        )}
 
         {/* Camera Rig (Standard Nav & Digital Twin NOC Fly-to) */}
         {!isTwinMode && <CameraRig controlsRef={controlsRef} />}
@@ -594,31 +727,36 @@ export function CampusMaquetteScene() {
           enableDamping
           dampingFactor={0.08}
           autoRotate={shouldAutoOrbit}
-          autoRotateSpeed={0.45}
+          autoRotateSpeed={0.38}
           onStart={() => setHasUserInteracted(true)}
           maxPolarAngle={Math.PI / 2 - 0.08}
-          minDistance={10}
-          maxDistance={130}
-          target={[0, 3, 2]}
+          minDistance={12}
+          maxDistance={135}
+          target={[0, 3, 4]}
         />
 
         {/* Nền đô thị mở rộng (hòa mượt vào đường chân trời nhờ fog) */}
         <mesh position={[0, -0.06, 0]} receiveShadow>
           <boxGeometry args={[380, 0.04, 380]} />
-          <meshStandardMaterial color={isTwinMode ? '#080e1a' : '#dbe4ee'} roughness={0.95} />
+          <meshStandardMaterial color={sceneMood.urbanGround} roughness={0.95} />
         </mesh>
 
         {/* Nền khuôn viên tổng thể (Khối đế vững chắc 140m x 140m) */}
         <mesh position={[0, -0.02, 0]} receiveShadow>
           <boxGeometry args={[140, 0.04, 140]} />
-          <meshStandardMaterial color={isTwinMode ? '#0b1120' : '#e2e8f0'} roughness={0.9} />
+          <meshStandardMaterial color={sceneMood.campusGround} roughness={0.9} />
         </mesh>
 
         {/* Sân nền chính của cơ sở 1 (Khối đế sân trường 68m x 64m, cao độ +0.02m) */}
         <mesh position={[0, 0.01, 3.0]} receiveShadow>
           <boxGeometry args={[68, 0.02, 64]} />
-          <meshStandardMaterial color={isTwinMode ? '#131e32' : '#f1f5f9'} roughness={0.8} />
+          <meshStandardMaterial color={sceneMood.plazaGround} roughness={0.82} />
         </mesh>
+
+        {/* ================================================================ */}
+        {/* CẢNH QUAN SÂN TRƯỜNG, CÂY XANH, ĐƯỜNG VÕ OANH & ĐÔ THỊ XUNG QUANH */}
+        {/* ================================================================ */}
+        <CampusUrbanEnvironment timeOfDay={timeOfDay} isTwinMode={isTwinMode} />
 
         {/* ================================================================ */}
         {/* 6 TÒA NHÀ KIẾN TRÚC CS1 (100% CẢ 6 TÒA LÀ MODEL 3D .GLB THỰC TẾ) */}
@@ -630,8 +768,8 @@ export function CampusMaquetteScene() {
         <BuildingF config={bldF} materials={materials} />
         <BuildingE config={bldE} materials={materials} />
 
-        {/* 3 KHU VỰC BÃI XE & NHÀ XE */}
-        <ParkingZones materials={materials} />
+        {/* 2 KHU VỰC BÃI XE PHỤ & NHÀ XE */}
+        <ParkingZones materials={materials} timeOfDay={timeOfDay} isTwinMode={isTwinMode} />
 
         {/* CỔNG CHÍNH VÕ OANH, TƯỜNG RÀO & ĐƯỜNG NỘI BỘ */}
         <PerimeterAndGate materials={materials} />
@@ -649,7 +787,7 @@ export function CampusMaquetteScene() {
         )}
 
         {/* 2 Điểm QR Vật Lý (QR 1 & QR 2) + Tuyến Đường 3D Ngoài Trời */}
-        {!isTwinMode && <Cs1QrAndOutdoorRouteLayer />}
+        {!isTwinMode && <Cs1QrAndOutdoorRouteLayer timeOfDay={timeOfDay} />}
       </Canvas>
     </div>
   );
