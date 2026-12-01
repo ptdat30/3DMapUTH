@@ -15,7 +15,9 @@ import {
   OpenNavigationFlowToolInputSchema,
 } from '@/lib/ai/schemas';
 import { buildCampusKnowledgeContext, matchRoomFromCatalog } from '@/lib/ai/roomMatcher';
-import { buildUthProceduresContext, matchLocalProcedureFallback } from '@/data/uthProcedures';
+import { matchLocalProcedureFallback } from '@/data/uthProcedures';
+import { buildDynamicProceduresContext, getMergedUthProcedures } from '@/lib/admin/knowledge';
+import { recordTelemetryEvent } from '@/lib/admin/storage';
 
 /**
  * Bộ điều hướng AI cục bộ (Offline Fallback) khi thành viên nhóm chưa cài GEMINI_API_KEY.
@@ -188,9 +190,18 @@ export async function POST(request: Request) {
   try {
     const rawBody: unknown = await request.json();
     const parsed = CopilotRequestSchema.parse(rawBody);
+    const mergedProcedures = await getMergedUthProcedures();
 
     // Nếu chưa cấu hình GEMINI_API_KEY (thành viên kéo repo về chạy local), dùng bộ điều hướng AI cục bộ
     if (!isGeminiConfigured(request)) {
+      void recordTelemetryEvent({
+        eventType: 'ai_chat',
+        campus: parsed.currentCampus,
+        sessionId: 'server-ai',
+        device: 'desktop',
+        query: parsed.message.slice(0, 140),
+        aiStatus: 'fallback',
+      });
       return NextResponse.json(
         runLocalSpatialFallback(parsed.message, parsed.currentCampus, parsed.liveContext?.weatherText)
       );
@@ -232,7 +243,8 @@ Người dùng hiện đang ở cơ sở: ${parsed.currentCampus.toUpperCase()}$
 
 ${buildCampusKnowledgeContext()}
 
-${buildUthProceduresContext()}
+CẨM NANG THỦ TỤC SINH VIÊN & TRI THỨC QUẢN TRỊ UTH:
+${buildDynamicProceduresContext(mergedProcedures)}
 ${liveContextBlock}
 PHẠM VI HOẠT ĐỘNG BẮT BUỘC (STRICT GUARDRAIL):
 - Bạn CHỈ ĐƯỢC PHÉP trả lời và hỗ trợ các câu hỏi liên quan trực tiếp đến: tìm đường, tìm phòng học, vị trí tòa nhà, cổng vào, cầu thang, thang máy, tiện ích trong trường (căn tin, thư viện, phòng Gym, tư vấn tuyển sinh, WC, bãi xe...), thủ tục hành chính sinh viên UTH (xác nhận SV, học phí, bảng điểm, phúc khảo, bảo lưu, làm lại thẻ SV, BHYT, thẻ thư viện...), thời tiết/độ đông trong khuôn viên, mở bản đồ 2D/3D, quét thời khóa biểu tại khuôn viên UTH và lời chào hỏi xã giao ngắn gọn.
@@ -358,6 +370,15 @@ QUY TẮC TRẢ LỜI & GỌI CÔNG CỤ:
       reply: replyText,
       actions: collectedActions,
     };
+
+    void recordTelemetryEvent({
+      eventType: 'ai_chat',
+      campus: parsed.currentCampus,
+      sessionId: 'server-ai',
+      device: 'desktop',
+      query: parsed.message.slice(0, 140),
+      aiStatus: 'ok',
+    });
 
     return NextResponse.json(responseBody);
   } catch (error: unknown) {

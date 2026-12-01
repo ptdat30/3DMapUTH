@@ -10,8 +10,11 @@ import { StepBottomSheet } from '@/components/ui/StepBottomSheet';
 import { DailyScheduleTimeline } from '@/components/ui/DailyScheduleTimeline';
 import { ActionLauncher } from '@/components/ui/ActionLauncher';
 import { BuildingProfileSheet } from '@/components/ui/BuildingProfileSheet';
+import { CampusAnnouncementBanner } from '@/components/ui/CampusAnnouncementBanner';
 import { PwaInstallPrompt } from '@/components/ui/PwaInstallPrompt';
 import { CampusSplashLoader } from '@/components/ui/CampusSplashLoader';
+import { useCampusOpsStore } from '@/store/useCampusOpsStore';
+import { trackTelemetry } from '@/lib/telemetry/client';
 import { normalizeBuildingARoomCode } from '@/data/buildingA2dData';
 import { BuildingBGateId } from '@/data/buildingB2dData';
 import { normalizeBuildingCRoomCode } from '@/data/buildingC2dData';
@@ -60,6 +63,10 @@ const AiGuidedTourBar = dynamic(
 );
 const WebArCompassModal = dynamic(
   () => import('@/components/ui/WebArCompassModal').then((m) => m.WebArCompassModal),
+  { ssr: false }
+);
+const StudentFeedbackModal = dynamic(
+  () => import('@/components/ui/StudentFeedbackModal').then((m) => m.StudentFeedbackModal),
   { ssr: false }
 );
 
@@ -169,11 +176,22 @@ function NavigationAppContent() {
   const [showNoticeParser, setShowNoticeParser] = useState(false);
   const [isAiTourActive, setIsAiTourActive] = useState(false);
   const [isLauncherOpen, setIsLauncherOpen] = useState(false);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showArCompass, setShowArCompass] = useState(false);
+  const fetchPublicState = useCampusOpsStore((state) => state.fetchPublicState);
   const [selectedBuildingBGate, setSelectedBuildingBGate] = useState<BuildingBGateId | undefined>(
     undefined
   );
   const [no2dNoticeRoom, setNo2dNoticeRoom] = useState<string | null>(null);
+
+  // Fetch Admin live announcements & room overrides + fire initial page_view telemetry
+  useEffect(() => {
+    void fetchPublicState();
+    trackTelemetry({
+      eventType: 'page_view',
+      campus: campusParam === 'cs3' ? 'cs3' : 'cs1',
+    });
+  }, [fetchPublicState, campusParam]);
 
   // Sync URL query params (?campus=cs1&qr=cs1_qr_1) with Zustand store & prompt room search
   useEffect(() => {
@@ -186,6 +204,11 @@ function NavigationAppContent() {
       if (matchedQr) {
         setCurrentQr(matchedQr);
         resetNavigation();
+        trackTelemetry({
+          eventType: 'qr_scan',
+          campus: campusParam === 'cs3' ? 'cs3' : 'cs1',
+          qrCode: matchedQr.code,
+        });
         queueMicrotask(() => setAutoOpenSearch(true));
       }
     }
@@ -404,6 +427,9 @@ function NavigationAppContent() {
 
           </header>
 
+          {/* Live Admin Announcement / Campus Event Pill */}
+          <CampusAnnouncementBanner />
+
           {/* Apple Maps Live Building Sheet (ẩn tự động khi mở Menu tiện ích hoặc bất kỳ modal nào) */}
           {currentCampusCode === 'cs1' &&
             activeSteps.length === 0 &&
@@ -412,11 +438,17 @@ function NavigationAppContent() {
             !showAiCopilot &&
             !showWhereAmI &&
             !showNoticeParser &&
-            !showScheduleScanner && (
+            !showScheduleScanner &&
+            !showFeedbackModal && (
             <BuildingProfileSheet
               buildingCode={selectedBuildingCode}
               onClose={() => resetNavigation()}
               onOpen2DMap={(bldCode) => {
+                trackTelemetry({
+                  eventType: 'open_2d_map',
+                  campus: 'cs1',
+                  buildingCode: bldCode,
+                });
                 setActive2dBuilding(bldCode);
                 setShow2dModal(true);
               }}
@@ -497,6 +529,13 @@ function NavigationAppContent() {
             />
           )}
 
+          {showFeedbackModal && (
+            <StudentFeedbackModal
+              isOpen={showFeedbackModal}
+              onClose={() => setShowFeedbackModal(false)}
+            />
+          )}
+
           {/* Dock gọn duy nhất: chọn tòa nhà (CS1) + 1 nút menu tiện ích */}
           {activeSteps.length === 0 && !isAiTourActive && (
             <motion.div
@@ -554,7 +593,14 @@ function NavigationAppContent() {
                           key={item.code}
                           type="button"
                           whileTap={{ scale: 0.88 }}
-                          onClick={() => setSelectedBuilding(item.code)}
+                          onClick={() => {
+                            trackTelemetry({
+                              eventType: 'building_click',
+                              campus: 'cs1',
+                              buildingCode: item.code,
+                            });
+                            setSelectedBuilding(item.code);
+                          }}
                           className={`relative w-8 h-8 rounded-full text-xs font-extrabold transition-colors cursor-pointer flex items-center justify-center ${
                             active
                               ? isNight
@@ -591,14 +637,28 @@ function NavigationAppContent() {
                   isOpen={isLauncherOpen}
                   onOpenChange={setIsLauncherOpen}
                   onAskAiPrompt={handleOpenAiWithPrompt}
-                  onOpenScheduleScanner={() => setShowScheduleScanner(true)}
-                  onOpenWhereAmI={() => setShowWhereAmI(true)}
-                  onOpenNoticeParser={() => setShowNoticeParser(true)}
+                  onOpenScheduleScanner={() => {
+                    trackTelemetry({ eventType: 'ai_schedule_scan', campus: currentCampusCode === 'cs3' ? 'cs3' : 'cs1' });
+                    setShowScheduleScanner(true);
+                  }}
+                  onOpenWhereAmI={() => {
+                    trackTelemetry({ eventType: 'ai_where_am_i', campus: currentCampusCode === 'cs3' ? 'cs3' : 'cs1' });
+                    setShowWhereAmI(true);
+                  }}
+                  onOpenNoticeParser={() => {
+                    trackTelemetry({ eventType: 'ai_notice_parse', campus: currentCampusCode === 'cs3' ? 'cs3' : 'cs1' });
+                    setShowNoticeParser(true);
+                  }}
                   onStartAiTour={() => {
+                    trackTelemetry({ eventType: 'ai_tour', campus: 'cs1' });
                     resetNavigation();
                     setIsAiTourActive(true);
                   }}
-                  onOpen2DTowerK={() => setShow2dModal(true)}
+                  onOpen2DTowerK={() => {
+                    trackTelemetry({ eventType: 'open_2d_map', campus: 'cs3', buildingCode: 'toa_k' });
+                    setShow2dModal(true);
+                  }}
+                  onOpenFeedback={() => setShowFeedbackModal(true)}
                 />
               </div>
             </motion.div>

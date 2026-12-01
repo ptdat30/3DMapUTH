@@ -19,6 +19,8 @@ import { AnimatedUthMascot, MascotMood } from '@/components/ui/AnimatedUthMascot
 import { UthBrandLogo } from '@/components/brand/UthBrandLogo';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { getIosGlassClass, useEnvironmentStore } from '@/store/useEnvironmentStore';
+import { useCampusOpsStore } from '@/store/useCampusOpsStore';
+import { trackTelemetry } from '@/lib/telemetry/client';
 import { MOCK_ROOMS } from '@/data/mockNavigationData';
 import { buildCs1OutdoorRoute } from '@/data/cs1OutdoorRouting';
 import { RoomData } from '@/types/navigation';
@@ -89,6 +91,7 @@ export function TopSearchBar({
   const resetNavigation = useNavigationStore((state) => state.resetNavigation);
 
   const currentCampusCode = useNavigationStore((state) => state.currentCampusCode);
+  const roomOverrides = useCampusOpsStore((state) => state.roomOverrides);
   const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
   const isNight = timeOfDay === 'night';
   const isSunset = timeOfDay === 'sunset';
@@ -128,10 +131,17 @@ export function TopSearchBar({
       }
     }
 
+    const overrideMap = new Map(
+      roomOverrides
+        .filter((o) => o.campus === currentCampusCode)
+        .map((o) => [o.roomCode.toLowerCase().replace(/\./g, ''), o])
+    );
+
     const scoreRoom = (room: RoomData): number => {
       const codeNorm = room.code.toLowerCase().replace(/\./g, '');
       const nameLow = room.name.toLowerCase();
-      const kwLow = room.searchKeywords.toLowerCase();
+      const extraKw = overrideMap.get(codeNorm)?.extraKeywords?.toLowerCase() ?? '';
+      const kwLow = `${room.searchKeywords.toLowerCase()} ${extraKw}`;
 
       if (codeNorm === compactQuery) return 100;
       if (codeNorm.startsWith(compactQuery)) return 80;
@@ -146,7 +156,21 @@ export function TopSearchBar({
       .filter((entry) => entry.score > 0)
       .sort((a, b) => b.score - a.score)
       .map((entry) => entry.room);
-  }, [searchQuery, currentCampusCode, selectedBuildingFilter]);
+  }, [searchQuery, currentCampusCode, selectedBuildingFilter, roomOverrides]);
+
+  // Track debounced search & zero-result queries for Admin analytics
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!isSearchOpen || trimmed.length < 2) return;
+    const timer = window.setTimeout(() => {
+      trackTelemetry({
+        eventType: filteredRooms.length === 0 ? 'search_zero_result' : 'search',
+        campus: currentCampusCode === 'cs3' ? 'cs3' : 'cs1',
+        query: trimmed,
+      });
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, isSearchOpen, filteredRooms.length, currentCampusCode]);
 
   const buildingFilterChips = useMemo(() => {
     if (currentCampusCode === 'cs3') {
@@ -204,6 +228,12 @@ export function TopSearchBar({
   };
 
   const handleSelectRoom = (room: RoomData) => {
+    trackTelemetry({
+      eventType: 'room_select',
+      campus: (room.campus ?? (currentCampusCode === 'cs3' ? 'cs3' : 'cs1')) as 'cs1' | 'cs3',
+      buildingCode: room.buildingCode,
+      roomCode: room.code,
+    });
     setTargetRoom(room);
     setIsSearchOpen(false);
     setSearchQuery('');
@@ -549,7 +579,13 @@ export function TopSearchBar({
                 </div>
 
                 <div className="max-h-72 overflow-y-auto space-y-1 pr-0.5">
-                  {filteredRooms.map((room) => (
+                  {filteredRooms.map((room) => {
+                    const roomOverride = roomOverrides.find(
+                      (o) =>
+                        o.campus === (room.campus ?? (currentCampusCode === 'cs3' ? 'cs3' : 'cs1')) &&
+                        o.roomCode.toUpperCase() === room.code.toUpperCase()
+                    );
+                    return (
                     <button
                       key={room.id}
                       type="button"
@@ -580,10 +616,21 @@ export function TopSearchBar({
                               {room.name}
                             </span>
                             {getRoomTypeBadge(room.roomType)}
+                            {roomOverride?.status === 'maintenance' && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                Bảo trì
+                              </span>
+                            )}
+                            {roomOverride?.status === 'closed' && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-300">
+                                Tạm đóng
+                              </span>
+                            )}
                           </div>
                           <div className={`text-[11px] mt-0.5 ${isNight ? 'text-slate-400' : 'text-slate-500'}`}>
                             {room.buildingName ?? 'Tòa nhà'} •{' '}
                             {room.floorLevel === 0 ? 'Tầng Trệt' : `Tầng ${room.floorLevel}`}
+                            {roomOverride?.note ? ` • ${roomOverride.note}` : ''}
                           </div>
                         </div>
                       </div>
@@ -596,7 +643,8 @@ export function TopSearchBar({
                         strokeWidth={1.8}
                       />
                     </button>
-                  ))}
+                    );
+                  })}
 
                   {filteredRooms.length === 0 && (
                     <div className="py-8 text-center space-y-2.5">

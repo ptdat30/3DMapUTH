@@ -91,3 +91,6 @@ VietBaoCaoHangTuan/
 # local promo video studio workspace & raw reference videos
 /*.mp4
 /video/
+
+# local admin ops runtime fallback store
+/.data/

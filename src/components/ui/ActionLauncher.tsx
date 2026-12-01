@@ -12,9 +12,11 @@ import {
   CloudRain,
   Compass,
   FileCheck2,
+  Flag,
   LayoutGrid,
   Map as MapIcon,
   MessageSquareText,
+  Moon,
   ScanLine,
   Sun,
   Utensils,
@@ -33,6 +35,7 @@ export interface ActionLauncherProps {
   onOpenNoticeParser: () => void;
   onStartAiTour: () => void;
   onOpen2DTowerK: () => void;
+  onOpenFeedback: () => void;
 }
 
 interface LauncherItem {
@@ -55,6 +58,7 @@ export function ActionLauncher({
   onOpenNoticeParser,
   onStartAiTour,
   onOpen2DTowerK,
+  onOpenFeedback,
 }: ActionLauncherProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = isOpen !== undefined ? isOpen : internalOpen;
@@ -68,6 +72,7 @@ export function ActionLauncher({
   const requestAiNavigationFlow = useNavigationStore((s) => s.requestAiNavigationFlow);
   const toggleTwinMode = useTwinStore((s) => s.toggleTwinMode);
   const timeOfDay = useEnvironmentStore((s) => s.resolvedTimeOfDay);
+  const toggleLightDark = useEnvironmentStore((s) => s.toggleLightDark);
   const weather = useEnvironmentStore((s) => s.weather);
 
   const isNight = timeOfDay === 'night';
@@ -249,7 +254,26 @@ export function ActionLauncher({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.88 }}
+                    onClick={toggleLightDark}
+                    aria-label={isNight ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
+                    title={isNight ? 'Đổi sang giao diện Sáng' : 'Đổi sang giao diện Tối'}
+                    className={`p-1.5 rounded-full transition cursor-pointer ${
+                      isNight
+                        ? 'bg-slate-800 text-amber-300 hover:bg-slate-700'
+                        : 'bg-slate-200/80 text-slate-700 hover:bg-slate-300/80'
+                    }`}
+                  >
+                    {isNight ? (
+                      <Sun className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    ) : (
+                      <Moon className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    )}
+                  </motion.button>
+
                   <div className={`relative flex p-0.5 rounded-full ${isNight ? 'bg-slate-800/90' : 'bg-slate-200/70'}`}>
                     {(['cs1', 'cs3'] as const).map((c) => {
                       const active = campus === c;
@@ -320,6 +344,26 @@ export function ActionLauncher({
                     </span>
                   </motion.button>
                 ))}
+              </div>
+
+              {/* Subtle Footer Strip: Student Issue Report */}
+              <div
+                className={`mt-4 pt-3 border-t ${
+                  isNight ? 'border-slate-700/70' : 'border-slate-200/80'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={go(onOpenFeedback)}
+                  className={`w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-2xl text-[11px] font-bold transition cursor-pointer ${
+                    isNight
+                      ? 'bg-slate-800/80 text-rose-300 hover:bg-slate-800'
+                      : 'bg-rose-50 text-rose-600 hover:bg-rose-100/80'
+                  }`}
+                >
+                  <Flag className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  <span>Báo lỗi bản đồ</span>
+                </button>
               </div>
             </motion.div>
           </motion.div>

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 export type ResolvedTimeOfDay = 'day' | 'sunset' | 'night';
+export type ThemeOverrideMode = 'auto' | 'day' | 'night';
 export type WeatherCondition = 'clear' | 'cloudy' | 'rain' | 'storm';
 
 export interface LiveWeatherState {
@@ -62,10 +63,14 @@ export function getIosGlassClass(
 }
 
 interface EnvironmentStoreState {
-  /** Active real-time lighting & UI theme */
+  /** 'auto' follows real-time clock; 'day' | 'night' respects manual user toggle */
+  themeOverride: ThemeOverrideMode;
+  /** Active lighting & UI theme */
   resolvedTimeOfDay: ResolvedTimeOfDay;
   /** Live Open-Meteo weather for UTH Bình Thạnh / Thủ Đức */
   weather: LiveWeatherState | null;
+  setThemeOverride: (mode: ThemeOverrideMode) => void;
+  toggleLightDark: () => void;
   syncRealTime: () => void;
   fetchLiveWeather: (campus?: 'cs1' | 'cs3') => Promise<void>;
 }
@@ -73,10 +78,27 @@ interface EnvironmentStoreState {
 const WEATHER_TTL_MS = 10 * 60 * 1000;
 
 export const useEnvironmentStore = create<EnvironmentStoreState>((set, get) => ({
+  themeOverride: 'auto',
   resolvedTimeOfDay: 'day',
   weather: null,
 
+  setThemeOverride: (mode) => {
+    set({
+      themeOverride: mode,
+      resolvedTimeOfDay: mode === 'auto' ? resolveTimeOfDayFromDate(new Date()) : mode,
+    });
+  },
+
+  toggleLightDark: () => {
+    const next: 'day' | 'night' = get().resolvedTimeOfDay === 'night' ? 'day' : 'night';
+    set({
+      themeOverride: next,
+      resolvedTimeOfDay: next,
+    });
+  },
+
   syncRealTime: () => {
+    if (get().themeOverride !== 'auto') return;
     set({
       resolvedTimeOfDay: resolveTimeOfDayFromDate(new Date()),
     });
