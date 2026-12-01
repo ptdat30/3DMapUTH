@@ -51,8 +51,8 @@ class ModelErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
   }
 }
 
-// Cache tuned scenes to prevent garbage collection spikes on component re-renders
-const tunedSceneCache = new WeakMap<THREE.Group, THREE.Group>();
+// Track tuned scenes without duplicating mesh hierarchies in memory
+const tunedSceneSet = new WeakSet<THREE.Group>();
 
 // ============================================================================
 // MINECRAFT SPECTRAL ARROW GLOWING OUTLINE SHADER (Screen-Space Inverted Hull)
@@ -190,14 +190,11 @@ function LoadedGLTFMesh({
   const highlightedCode = selectedBuildingCode ?? activeBuildingCode;
   const isSelected = Boolean(buildingCode && highlightedCode === buildingCode);
 
-  // Retrieve cached tuned scene or clone once
-  const clonedScene = useMemo(() => {
-    const cached = tunedSceneCache.get(scene);
-    if (cached) return cached;
+  // Tune GLTF scene in-place once (avoids duplicating Object3D/Mesh graph in RAM)
+  const tunedScene = useMemo(() => {
+    if (tunedSceneSet.has(scene)) return scene;
 
-    const clone = scene.clone(true);
-
-    clone.traverse((child) => {
+    scene.traverse((child) => {
       child.frustumCulled = true;
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
@@ -206,7 +203,7 @@ function LoadedGLTFMesh({
         mesh.receiveShadow = false;
 
         // CRITICAL PERFORMANCE: Bypass per-triangle raycasting on heavy CAD meshes
-        // Test only the bounding box instead of 600,000+ triangles per frame on mouse move
+        // Test only the bounding box instead of tens of thousands of triangles on mouse move
         mesh.raycast = function (raycaster, intersects) {
           if (!this.geometry.boundingBox) this.geometry.computeBoundingBox();
           const box = this.geometry.boundingBox;
@@ -238,13 +235,17 @@ function LoadedGLTFMesh({
             if (origMat.color.r === 1 && origMat.color.g === 1 && origMat.color.b === 1) {
               origMat.color.set('#f8fafc');
             }
+            // Limit anisotropic filtering on textures to save GPU bandwidth
+            if (origMat.map) {
+              origMat.map.anisotropy = 2;
+            }
           }
         }
       }
     });
 
-    tunedSceneCache.set(scene, clone);
-    return clone;
+    tunedSceneSet.add(scene);
+    return scene;
   }, [scene]);
 
   const handleClick = (e: { stopPropagation: () => void }) => {
@@ -278,10 +279,10 @@ function LoadedGLTFMesh({
       onPointerOut={handlePointerOut}
     >
       {/* 3D CAD Mesh */}
-      <primitive object={clonedScene} frustumCulled={true} />
+      <primitive object={tunedScene} frustumCulled={true} />
 
       {/* Minecraft Spectral Arrow Glowing Outline (chỉ render khi tòa nhà đang được chọn/đích đến) */}
-      {isSelected && <SpectralBuildingOutline sourceScene={clonedScene} />}
+      {isSelected && <SpectralBuildingOutline sourceScene={tunedScene} />}
 
       {/* Building Name Tag in Overall View — Sleek Apple Maps Frosted Glass Badge */}
       {buildingName && (
@@ -304,7 +305,7 @@ function LoadedGLTFMesh({
               <button
                 type="button"
                 onClick={handleClick}
-                className={`group flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-[11px] font-bold shadow-[0_6px_20px_rgba(15,23,42,0.18)] backdrop-blur-md transition-all duration-300 hover:scale-105 whitespace-nowrap cursor-pointer border ${
+                className={`group flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-[11px] font-bold shadow-[0_6px_20px_rgba(15,23,42,0.18)] sm:backdrop-blur-md transition-all duration-300 hover:scale-105 whitespace-nowrap cursor-pointer border ${
                   isSelected
                     ? 'bg-blue-600 text-white border-white/80 ring-2 ring-sky-300/80'
                     : isNight
