@@ -552,16 +552,17 @@ function Cs1QrAndOutdoorRouteLayer({ timeOfDay }: { timeOfDay: ResolvedTimeOfDay
 // ============================================================================
 // MAIN CAMPUS MAQUETTE SCENE (CƠ SỞ 1)
 // ============================================================================
-export function CampusMaquetteScene() {
+export function CampusMaquetteScene({ paused = false }: { paused?: boolean } = {}) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const materials = useMaquetteMaterials();
   const isTwinMode = useTwinStore((state) => state.isTwinMode);
   const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
   const isNavigating = useNavigationStore((state) => state.isNavigating);
   const [hasUserInteracted, setHasUserInteracted] = useState(false);
-  const [shadowMapSize] = useState<number>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 1024 : 1536
+  const [isMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768
   );
+  const shadowMapSize = isMobileViewport ? 1024 : 1536;
   const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
   const weather = useEnvironmentStore((state) => state.weather);
   const syncRealTime = useEnvironmentStore((state) => state.syncRealTime);
@@ -666,8 +667,9 @@ export function CampusMaquetteScene() {
   return (
     <div className="w-full h-full relative select-none">
       <Canvas
+        frameloop={paused ? 'demand' : 'always'}
         shadows={{ enabled: true, type: THREE.PCFSoftShadowMap }}
-        dpr={[1, 1.5]}
+        dpr={isMobileViewport ? [1, 1.2] : [1, 1.5]}
         performance={{ min: 0.6 }}
         camera={{
           position: [28, 52, 92],

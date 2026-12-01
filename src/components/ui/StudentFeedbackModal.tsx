@@ -88,7 +88,7 @@ export function StudentFeedbackModal({ isOpen, onClose }: StudentFeedbackModalPr
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={handleClose}
-          className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-[4px] flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-auto"
+          className="fixed inset-0 z-50 bg-slate-950/50 sm:backdrop-blur-[4px] flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-auto"
         >
           <motion.div
             initial={{ y: 40, opacity: 0, scale: 0.96 }}

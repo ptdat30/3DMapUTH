@@ -110,7 +110,7 @@ export function AiWhereAmIModal({ isOpen, onClose }: AiWhereAmIModalProps) {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-auto"
+          className="fixed inset-0 z-50 bg-slate-950/50 sm:backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-auto"
         >
           <motion.div
             key="where-am-i-sheet"

@@ -47,7 +47,7 @@ interface LauncherItem {
   run: () => void;
 }
 
-const SPRING = { type: 'spring', stiffness: 420, damping: 34, mass: 0.9 } as const;
+const SHEET_TRANSITION = { duration: 0.22, ease: [0.22, 1, 0.36, 1] } as const;
 
 export function ActionLauncher({
   isOpen,
@@ -210,24 +210,19 @@ export function ActionLauncher({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
                 onClick={() => setOpen(false)}
-                className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-[4px] flex items-end justify-center pointer-events-auto"
+                className="fixed inset-0 z-50 bg-slate-950/45 sm:backdrop-blur-[4px] flex items-end justify-center pointer-events-auto"
               >
             <motion.div
               key="launcher-sheet"
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
-              transition={SPRING}
-              drag="y"
-              dragConstraints={{ top: 0, bottom: 0 }}
-              dragElastic={{ top: 0, bottom: 0.5 }}
-              onDragEnd={(_, info) => {
-                if (info.offset.y > 90 || info.velocity.y > 500) setOpen(false);
-              }}
+              transition={SHEET_TRANSITION}
               onClick={(e) => e.stopPropagation()}
-              className={`${glassSheet} w-full max-w-md rounded-t-[32px] px-5 pt-2.5 pb-7 mb-0`}
+              style={{ willChange: 'transform' }}
+              className={`${glassSheet} w-full max-w-md rounded-t-[30px] px-5 pt-2.5 pb-7 mb-0`}
             >
               <div className="flex justify-center mb-3">
                 <div className={`w-10 h-1 rounded-full ${isNight ? 'bg-slate-600' : 'bg-slate-300'}`} />
@@ -255,13 +250,12 @@ export function ActionLauncher({
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <motion.button
+                  <button
                     type="button"
-                    whileTap={{ scale: 0.88 }}
                     onClick={toggleLightDark}
                     aria-label={isNight ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
                     title={isNight ? 'Đổi sang giao diện Sáng' : 'Đổi sang giao diện Tối'}
-                    className={`p-1.5 rounded-full transition cursor-pointer ${
+                    className={`p-1.5 rounded-full transition active:scale-90 cursor-pointer ${
                       isNight
                         ? 'bg-slate-800 text-amber-300 hover:bg-slate-700'
                         : 'bg-slate-200/80 text-slate-700 hover:bg-slate-300/80'
@@ -272,9 +266,9 @@ export function ActionLauncher({
                     ) : (
                       <Moon className="w-3.5 h-3.5" strokeWidth={1.75} />
                     )}
-                  </motion.button>
+                  </button>
 
-                  <div className={`relative flex p-0.5 rounded-full ${isNight ? 'bg-slate-800/90' : 'bg-slate-200/70'}`}>
+                  <div className={`flex p-0.5 rounded-full ${isNight ? 'bg-slate-800/90' : 'bg-slate-200/70'}`}>
                     {(['cs1', 'cs3'] as const).map((c) => {
                       const active = campus === c;
                       return (
@@ -282,18 +276,15 @@ export function ActionLauncher({
                           key={c}
                           type="button"
                           onClick={() => setCampus(c)}
-                          className={`relative px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
-                            active ? (isNight ? 'text-slate-950' : 'text-slate-900') : textSub
+                          className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                            active
+                              ? isNight
+                                ? 'bg-sky-400 text-slate-950 shadow-xs'
+                                : 'bg-white text-slate-900 shadow-xs'
+                              : textSub
                           }`}
                         >
-                          {active && (
-                            <motion.span
-                              layoutId="launcherCampusPill"
-                              transition={SPRING}
-                              className={`absolute inset-0 rounded-full shadow-sm ${isNight ? 'bg-sky-400' : 'bg-white'}`}
-                            />
-                          )}
-                          <span className="relative z-10">{c === 'cs1' ? 'CS 1' : 'CS 3'}</span>
+                          {c === 'cs1' ? 'CS 1' : 'CS 3'}
                         </button>
                       );
                     })}
@@ -303,7 +294,7 @@ export function ActionLauncher({
                     type="button"
                     onClick={() => setOpen(false)}
                     aria-label="Đóng"
-                    className={`p-1.5 rounded-full cursor-pointer ${
+                    className={`p-1.5 rounded-full active:scale-90 transition cursor-pointer ${
                       isNight ? 'bg-slate-800 text-slate-300' : 'bg-slate-200/70 text-slate-500'
                     }`}
                   >
@@ -312,21 +303,17 @@ export function ActionLauncher({
                 </div>
               </div>
 
-              {/* Clean 2x4 iOS Liquid Glass App Grid */}
+              {/* Clean 2x4 iOS App Grid (pure GPU CSS interactions, zero JS stagger lag) */}
               <div className="grid grid-cols-4 gap-x-2 gap-y-4">
-                {items.map((it, i) => (
-                  <motion.button
+                {items.map((it) => (
+                  <button
                     key={it.id}
                     type="button"
                     onClick={it.run}
-                    initial={{ opacity: 0, y: 14, scale: 0.9 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    transition={{ ...SPRING, delay: 0.03 + i * 0.025 }}
-                    whileTap={{ scale: 0.88 }}
-                    className="flex flex-col items-center gap-1.5 cursor-pointer"
+                    className="flex flex-col items-center gap-1.5 cursor-pointer transition-transform active:scale-90"
                   >
                     <span
-                      className={`relative w-[54px] h-[54px] rounded-[18px] bg-gradient-to-br ${it.tint} text-white flex items-center justify-center shadow-[0_6px_16px_rgba(15,23,42,0.22)]`}
+                      className={`relative w-[54px] h-[54px] rounded-[18px] bg-gradient-to-br ${it.tint} text-white flex items-center justify-center shadow-md`}
                     >
                       <it.Icon className="w-6 h-6" strokeWidth={1.6} />
                       {it.badge && (
@@ -342,7 +329,7 @@ export function ActionLauncher({
                     >
                       {it.label}
                     </span>
-                  </motion.button>
+                  </button>
                 ))}
               </div>
 

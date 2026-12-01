@@ -419,7 +419,7 @@ export function TopSearchBar({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
             onClick={() => setIsSearchOpen(false)}
-            className="fixed inset-0 z-50 pointer-events-auto bg-slate-950/45 backdrop-blur-md flex items-start justify-center p-3 sm:p-4 pt-12 sm:pt-16"
+            className="fixed inset-0 z-50 pointer-events-auto bg-slate-950/50 sm:backdrop-blur-md flex items-start justify-center p-3 sm:p-4 pt-12 sm:pt-16"
           >
             <motion.div
               key="search-card"

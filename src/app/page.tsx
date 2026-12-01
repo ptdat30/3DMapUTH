@@ -691,10 +691,23 @@ function NavigationAppContent() {
         </>
       )}
 
-      {/* Layer 2: Center 3D Viewport (Mount only active canvas to prevent dual WebGL frame drop) */}
+      {/* Layer 2: Center 3D Viewport (Mount only active canvas & pause WebGL loop while overlay is open for 60 FPS mobile UI) */}
       <div className="absolute inset-0 z-0 touch-none">
         {isTwinMode || currentCampusCode === 'cs1' ? (
-          <CampusMaquetteScene key="cs1-scene" />
+          <CampusMaquetteScene
+            key="cs1-scene"
+            paused={
+              isLauncherOpen ||
+              show2dModal ||
+              showAiCopilot ||
+              showWhereAmI ||
+              showNoticeParser ||
+              showScheduleScanner ||
+              showFeedbackModal ||
+              showFloorConfirmModal ||
+              showArCompass
+            }
+          />
         ) : (
           <CampusCS3Scene key="cs3-scene" />
         )}
@@ -708,8 +721,8 @@ function NavigationAppContent() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
-            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-0 sm:p-4"
+            transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+            className="fixed inset-0 z-50 bg-slate-900/65 sm:backdrop-blur-md flex items-center justify-center p-0 sm:p-4"
           >
             <motion.div
               key="modal-2d-sheet"

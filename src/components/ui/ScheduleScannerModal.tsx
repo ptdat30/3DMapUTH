@@ -106,7 +106,7 @@ export function ScheduleScannerModal({ isOpen, onClose }: ScheduleScannerModalPr
           exit={{ opacity: 0 }}
           transition={{ duration: 0.24, ease: IOS_EASE }}
           onClick={onClose}
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-auto"
+          className="fixed inset-0 z-50 bg-slate-900/55 sm:backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-auto"
         >
           <motion.div
             key="schedule-scanner-card"

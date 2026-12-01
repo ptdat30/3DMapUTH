@@ -337,7 +337,7 @@ export function AiCopilotDrawer({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22, ease: IOS_EASE }}
           onClick={onClose}
-          className="fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-auto"
+          className="fixed inset-0 z-50 bg-slate-900/45 sm:backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 pointer-events-auto"
         >
           <motion.div
             key="ai-copilot-sheet"
