@@ -140,6 +140,8 @@ function CentralOpenParkingYard({
   timeOfDay: CampusTimeOfDay;
   isTwinMode: boolean;
 }) {
+  const stripesRef = useRef<THREE.InstancedMesh>(null);
+
   const yardSurface = isTwinMode
     ? '#131d30'
     : timeOfDay === 'night'
@@ -164,8 +166,27 @@ function CentralOpenParkingYard({
 
   const lineOpacity = isTwinMode ? 0.25 : timeOfDay === 'night' ? 0.35 : 0.65;
 
-  // Vạch chia ô bãi xe gọn gàng theo 2 dãy Bắc - Nam, chừa trục đi bộ thoáng ở giữa
-  const bayXs = [-16.5, -13.0, -9.5, -6.0, -2.5, 1.0, 4.5, 8.0];
+  // Batch all 16 parking bay dividers into 1 single InstancedMesh draw call
+  useEffect(() => {
+    const mesh = stripesRef.current;
+    if (!mesh) return;
+    const bayXs = [-16.5, -13.0, -9.5, -6.0, -2.5, 1.0, 4.5, 8.0];
+    let idx = 0;
+    bayXs.forEach((bx) => {
+      DUMMY_OBJ.position.set(bx, 0.09, -5.2);
+      DUMMY_OBJ.rotation.set(-Math.PI / 2, 0, 0);
+      DUMMY_OBJ.scale.set(0.12, 4.2, 1);
+      DUMMY_OBJ.updateMatrix();
+      mesh.setMatrixAt(idx++, DUMMY_OBJ.matrix);
+
+      DUMMY_OBJ.position.set(bx, 0.09, 5.2);
+      DUMMY_OBJ.rotation.set(-Math.PI / 2, 0, 0);
+      DUMMY_OBJ.scale.set(0.12, 4.2, 1);
+      DUMMY_OBJ.updateMatrix();
+      mesh.setMatrixAt(idx++, DUMMY_OBJ.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }, []);
 
   return (
     <group position={[-4.1, 0, 2.7]}>
@@ -187,19 +208,11 @@ function CentralOpenParkingYard({
         <meshBasicMaterial color={lineColor} transparent opacity={lineOpacity * 0.7} />
       </mesh>
 
-      {/* Vạch kẻ bãi xe tối giản dãy phía Bắc & phía Nam */}
-      {bayXs.map((bx, idx) => (
-        <React.Fragment key={`bay-${idx}`}>
-          <mesh position={[bx, 0.09, -5.2]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.12, 4.2]} />
-            <meshBasicMaterial color={lineColor} transparent opacity={lineOpacity} />
-          </mesh>
-          <mesh position={[bx, 0.09, 5.2]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[0.12, 4.2]} />
-            <meshBasicMaterial color={lineColor} transparent opacity={lineOpacity} />
-          </mesh>
-        </React.Fragment>
-      ))}
+      {/* 16 vạch chia ô bãi xe gộp thành 1 draw call duy nhất */}
+      <instancedMesh ref={stripesRef} args={[undefined, undefined, 16]}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial color={lineColor} transparent opacity={lineOpacity} />
+      </instancedMesh>
     </group>
   );
 }
@@ -233,7 +246,30 @@ function VoOanhBoulevardAndGate({
   isTwinMode: boolean;
 }) {
   const vehicleRefs = useRef<Array<THREE.Group | null>>([]);
+  const roadMarkingsRef = useRef<THREE.InstancedMesh>(null);
   const warmGlow = timeOfDay === 'night' || timeOfDay === 'sunset';
+
+  // Batch 24 lane dashes + 5 zebra stripes = 29 markings into 1 InstancedMesh draw call
+  useEffect(() => {
+    const mesh = roadMarkingsRef.current;
+    if (!mesh) return;
+    let idx = 0;
+    for (let i = 0; i < 24; i++) {
+      DUMMY_OBJ.position.set(-110 + i * 9.5, 0.042, 38.3);
+      DUMMY_OBJ.rotation.set(-Math.PI / 2, 0, 0);
+      DUMMY_OBJ.scale.set(4.2, 0.22, 1);
+      DUMMY_OBJ.updateMatrix();
+      mesh.setMatrixAt(idx++, DUMMY_OBJ.matrix);
+    }
+    [-2.2, -1.1, 0, 1.1, 2.2].forEach((dz) => {
+      DUMMY_OBJ.position.set(3.2, 0.045, 38.3 + dz);
+      DUMMY_OBJ.rotation.set(-Math.PI / 2, 0, 0);
+      DUMMY_OBJ.scale.set(5.2, 0.55, 1);
+      DUMMY_OBJ.updateMatrix();
+      mesh.setMatrixAt(idx++, DUMMY_OBJ.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }, []);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -303,21 +339,11 @@ function VoOanhBoulevardAndGate({
         <meshStandardMaterial color={roadColor} roughness={0.9} />
       </mesh>
 
-      {/* Vạch kẻ đứt phân làn giữa đường Võ Oanh */}
-      {Array.from({ length: 24 }).map((_, idx) => (
-        <mesh key={`dash-${idx}`} position={[-110 + idx * 9.5, 0.042, 38.3]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[4.2, 0.22]} />
-          <meshBasicMaterial color={isTwinMode ? '#38bdf8' : '#f8fafc'} transparent opacity={0.78} />
-        </mesh>
-      ))}
-
-      {/* Vạch qua đường Zebra ngay trước Cổng chính UTH */}
-      {[-2.2, -1.1, 0, 1.1, 2.2].map((dz, idx) => (
-        <mesh key={`zebra-${idx}`} position={[3.2, 0.045, 38.3 + dz]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[5.2, 0.55]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.88} />
-        </mesh>
-      ))}
+      {/* 24 vạch phân làn + 5 vạch Zebra gộp thành 1 draw call duy nhất */}
+      <instancedMesh ref={roadMarkingsRef} args={[undefined, undefined, 29]}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial color={isTwinMode ? '#38bdf8' : '#f8fafc'} transparent opacity={0.82} />
+      </instancedMesh>
 
       {/* Dòng xe tối giản lướt êm trên đường Võ Oanh */}
       {!isTwinMode &&
@@ -365,7 +391,10 @@ function VoOanhBoulevardAndGate({
 // ============================================================================
 // MAIN URBAN ENVIRONMENT COMPOSER
 // ============================================================================
-export function CampusUrbanEnvironment({ timeOfDay, isTwinMode }: CampusUrbanEnvironmentProps) {
+export const CampusUrbanEnvironment = React.memo(function CampusUrbanEnvironment({
+  timeOfDay,
+  isTwinMode,
+}: CampusUrbanEnvironmentProps) {
   return (
     <group>
       <CentralOpenParkingYard timeOfDay={timeOfDay} isTwinMode={isTwinMode} />
@@ -373,4 +402,4 @@ export function CampusUrbanEnvironment({ timeOfDay, isTwinMode }: CampusUrbanEnv
       <UrbanContextCity timeOfDay={timeOfDay} isTwinMode={isTwinMode} />
     </group>
   );
-}
+});

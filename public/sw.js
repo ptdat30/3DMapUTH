@@ -32,6 +32,7 @@ self.addEventListener('fetch', (event) => {
 
   const isStaticAsset =
     url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/models/') ||
     url.pathname.startsWith('/brand/') ||
     url.pathname.startsWith('/images/') ||
     /^\/toa[a-f]\//.test(url.pathname);

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useMemo, useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Html, useGLTF, AdaptiveDpr, AdaptiveEvents, Environment, Lightformer } from '@react-three/drei';
 import { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -12,11 +13,28 @@ import { CameraRig } from './CameraRig';
 import { CADBuildingModel } from './CADBuildingModel';
 import { CampusAtmosphere } from './CampusAtmosphere';
 import { CampusUrbanEnvironment } from './CampusUrbanEnvironment';
-import { AlertPillars } from '@/components/scene3d/AlertPillars';
-import { BuildingHealthBadges } from '@/components/scene3d/BuildingHealthBadges';
-import { ApNodesLayer } from '@/components/scene3d/ApNodesLayer';
-import { FloorXRaySlice } from '@/components/scene3d/FloorXRaySlice';
-import { TwinCameraRig } from '@/components/scene3d/TwinCameraRig';
+
+// Lazy-load Digital Twin 3D layers so standard users never parse NOC Three.js code
+const AlertPillars = dynamic(
+  () => import('@/components/scene3d/AlertPillars').then((m) => m.AlertPillars),
+  { ssr: false }
+);
+const BuildingHealthBadges = dynamic(
+  () => import('@/components/scene3d/BuildingHealthBadges').then((m) => m.BuildingHealthBadges),
+  { ssr: false }
+);
+const ApNodesLayer = dynamic(
+  () => import('@/components/scene3d/ApNodesLayer').then((m) => m.ApNodesLayer),
+  { ssr: false }
+);
+const FloorXRaySlice = dynamic(
+  () => import('@/components/scene3d/FloorXRaySlice').then((m) => m.FloorXRaySlice),
+  { ssr: false }
+);
+const TwinCameraRig = dynamic(
+  () => import('@/components/scene3d/TwinCameraRig').then((m) => m.TwinCameraRig),
+  { ssr: false }
+);
 import {
   CS1_BUILDINGS_LAYOUT,
   CS1_PARKINGS_LAYOUT,
@@ -36,7 +54,7 @@ useGLTF.preload('/models/cs1/toa_f.glb');
 // SHARED MATERIALS (Clay Maquette Style - Pure Performance & Elegance)
 // ============================================================================
 function useMaquetteMaterials() {
-  return useMemo(() => {
+  const materials = useMemo(() => {
     return {
       clayWhite: new THREE.MeshStandardMaterial({
         color: '#f8fafc',
@@ -78,6 +96,14 @@ function useMaquetteMaterials() {
       }),
     };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      Object.values(materials).forEach((mat) => mat.dispose());
+    };
+  }, [materials]);
+
+  return materials;
 }
 
 // ============================================================================
@@ -533,6 +559,9 @@ export function CampusMaquetteScene() {
   const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
   const isNavigating = useNavigationStore((state) => state.isNavigating);
   const [hasUserInteracted, setHasUserInteracted] = useState(false);
+  const [shadowMapSize] = useState<number>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 1024 : 1536
+  );
   const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
   const weather = useEnvironmentStore((state) => state.weather);
   const syncRealTime = useEnvironmentStore((state) => state.syncRealTime);
@@ -666,8 +695,8 @@ export function CampusMaquetteScene() {
         <fog attach="fog" args={[sceneMood.fogColor, sceneMood.fogRange[0], sceneMood.fogRange[1]]} />
         {!isTwinMode && <CampusAtmosphere timeOfDay={timeOfDay} isRaining={Boolean(weather?.isRaining)} />}
 
-        {/* Phản xạ môi trường PBR 100% nội bộ (0 network HDR, tạo khối kiến trúc có chiều sâu) */}
-        <Environment resolution={256} frames={1}>
+        {/* Phản xạ môi trường PBR 100% nội bộ (0 network HDR, 128px nhẹ VRAM cho mobile) */}
+        <Environment resolution={128} frames={1}>
           <Lightformer
             form="ring"
             intensity={timeOfDay === 'night' ? 0.6 : 1.6}
@@ -702,8 +731,8 @@ export function CampusMaquetteScene() {
           intensity={sceneMood.sunIntensity}
           color={sceneMood.sunColor}
           castShadow
-          shadow-mapSize-width={2048}
-          shadow-mapSize-height={2048}
+          shadow-mapSize-width={shadowMapSize}
+          shadow-mapSize-height={shadowMapSize}
           shadow-camera-far={185}
           shadow-camera-left={-62}
           shadow-camera-right={62}

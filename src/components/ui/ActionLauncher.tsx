@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Activity,
@@ -24,6 +25,8 @@ import { useTwinStore } from '@/store/useTwinStore';
 import { getIosGlassClass, useEnvironmentStore } from '@/store/useEnvironmentStore';
 
 export interface ActionLauncherProps {
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onAskAiPrompt: (prompt: string) => void;
   onOpenScheduleScanner: () => void;
   onOpenWhereAmI: () => void;
@@ -44,6 +47,8 @@ interface LauncherItem {
 const SPRING = { type: 'spring', stiffness: 420, damping: 34, mass: 0.9 } as const;
 
 export function ActionLauncher({
+  isOpen,
+  onOpenChange,
   onAskAiPrompt,
   onOpenScheduleScanner,
   onOpenWhereAmI,
@@ -51,7 +56,12 @@ export function ActionLauncher({
   onStartAiTour,
   onOpen2DTowerK,
 }: ActionLauncherProps) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = isOpen !== undefined ? isOpen : internalOpen;
+  const setOpen = (next: boolean) => {
+    setInternalOpen(next);
+    onOpenChange?.(next);
+  };
 
   const campus = useNavigationStore((s) => s.currentCampusCode);
   const setCampus = useNavigationStore((s) => s.setCampus);
@@ -186,17 +196,19 @@ export function ActionLauncher({
         <LayoutGrid className="w-[18px] h-[18px]" strokeWidth={1.75} />
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            key="launcher-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-40 bg-slate-950/35 backdrop-blur-[4px] flex items-end justify-center pointer-events-auto"
-          >
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {open && (
+              <motion.div
+                key="launcher-backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={() => setOpen(false)}
+                className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-[4px] flex items-end justify-center pointer-events-auto"
+              >
             <motion.div
               key="launcher-sheet"
               initial={{ y: '100%' }}
@@ -311,8 +323,10 @@ export function ActionLauncher({
               </div>
             </motion.div>
           </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </>
   );
 }

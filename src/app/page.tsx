@@ -1,31 +1,17 @@
 'use client';
 
 import React, { useEffect, useState, Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CampusMaquetteScene } from '@/components/canvas/CampusMaquetteScene';
-import { CampusCS3Scene } from '@/components/canvas/CampusCS3Scene';
 import { TopSearchBar } from '@/components/ui/TopSearchBar';
 import { StepBottomSheet } from '@/components/ui/StepBottomSheet';
-import { FloorClimbTransitionModal } from '@/components/ui/FloorClimbTransitionModal';
-import { AiCopilotDrawer } from '@/components/ui/AiCopilotDrawer';
-import { ScheduleScannerModal } from '@/components/ui/ScheduleScannerModal';
 import { DailyScheduleTimeline } from '@/components/ui/DailyScheduleTimeline';
 import { ActionLauncher } from '@/components/ui/ActionLauncher';
 import { BuildingProfileSheet } from '@/components/ui/BuildingProfileSheet';
 import { PwaInstallPrompt } from '@/components/ui/PwaInstallPrompt';
-import { AiWhereAmIModal } from '@/components/ui/AiWhereAmIModal';
-import { AiNoticeParserModal } from '@/components/ui/AiNoticeParserModal';
-import { AiGuidedTourBar } from '@/components/ui/AiGuidedTourBar';
-import { WebArCompassModal } from '@/components/ui/WebArCompassModal';
 import { CampusSplashLoader } from '@/components/ui/CampusSplashLoader';
-import { Building2DNavigator } from '@/components/navigation2d/Building2DNavigator';
-import { BuildingA2DNavigator } from '@/components/navigation2d/BuildingA2DNavigator';
-import { BuildingB2DNavigator } from '@/components/navigation2d/BuildingB2DNavigator';
-import { BuildingC2DNavigator } from '@/components/navigation2d/BuildingC2DNavigator';
-import { BuildingD2DNavigator } from '@/components/navigation2d/BuildingD2DNavigator';
-import { BuildingE2DNavigator } from '@/components/navigation2d/BuildingE2DNavigator';
-import { BuildingF2DNavigator } from '@/components/navigation2d/BuildingF2DNavigator';
 import { normalizeBuildingARoomCode } from '@/data/buildingA2dData';
 import { BuildingBGateId } from '@/data/buildingB2dData';
 import { normalizeBuildingCRoomCode } from '@/data/buildingC2dData';
@@ -43,14 +29,99 @@ import {
 } from '@/data/cs1OutdoorRouting';
 import { matchRoomFromCatalog } from '@/lib/ai/roomMatcher';
 
-// Digital Twin NOC Overlays
-import { TopCommandBar } from '@/components/hud/TopCommandBar';
-import { LayerFloatingPills } from '@/components/hud/LayerFloatingPills';
-import { LeftAnalyticsDock } from '@/components/hud/LeftAnalyticsDock';
-import { RightInspectorDock } from '@/components/hud/RightInspectorDock';
-import { BottomTimelineBar } from '@/components/hud/BottomTimelineBar';
-import { CompareModalDrawer } from '@/components/hud/CompareModalDrawer';
-import { AiNocAdvisorPanel } from '@/components/hud/AiNocAdvisorPanel';
+// Lazy-loaded heavy on-demand 3D/2D/AI/AR & Digital Twin NOC chunks (keeps initial bundle fast)
+const CampusCS3Scene = dynamic(
+  () => import('@/components/canvas/CampusCS3Scene').then((m) => m.CampusCS3Scene),
+  { ssr: false }
+);
+const FloorClimbTransitionModal = dynamic(
+  () => import('@/components/ui/FloorClimbTransitionModal').then((m) => m.FloorClimbTransitionModal),
+  { ssr: false }
+);
+const AiCopilotDrawer = dynamic(
+  () => import('@/components/ui/AiCopilotDrawer').then((m) => m.AiCopilotDrawer),
+  { ssr: false }
+);
+const ScheduleScannerModal = dynamic(
+  () => import('@/components/ui/ScheduleScannerModal').then((m) => m.ScheduleScannerModal),
+  { ssr: false }
+);
+const AiWhereAmIModal = dynamic(
+  () => import('@/components/ui/AiWhereAmIModal').then((m) => m.AiWhereAmIModal),
+  { ssr: false }
+);
+const AiNoticeParserModal = dynamic(
+  () => import('@/components/ui/AiNoticeParserModal').then((m) => m.AiNoticeParserModal),
+  { ssr: false }
+);
+const AiGuidedTourBar = dynamic(
+  () => import('@/components/ui/AiGuidedTourBar').then((m) => m.AiGuidedTourBar),
+  { ssr: false }
+);
+const WebArCompassModal = dynamic(
+  () => import('@/components/ui/WebArCompassModal').then((m) => m.WebArCompassModal),
+  { ssr: false }
+);
+
+// 2D Indoor Building Navigators (downloaded only when user opens that building's 2D map)
+const Building2DNavigator = dynamic(
+  () => import('@/components/navigation2d/Building2DNavigator').then((m) => m.Building2DNavigator),
+  { ssr: false }
+);
+const BuildingA2DNavigator = dynamic(
+  () => import('@/components/navigation2d/BuildingA2DNavigator').then((m) => m.BuildingA2DNavigator),
+  { ssr: false }
+);
+const BuildingB2DNavigator = dynamic(
+  () => import('@/components/navigation2d/BuildingB2DNavigator').then((m) => m.BuildingB2DNavigator),
+  { ssr: false }
+);
+const BuildingC2DNavigator = dynamic(
+  () => import('@/components/navigation2d/BuildingC2DNavigator').then((m) => m.BuildingC2DNavigator),
+  { ssr: false }
+);
+const BuildingD2DNavigator = dynamic(
+  () => import('@/components/navigation2d/BuildingD2DNavigator').then((m) => m.BuildingD2DNavigator),
+  { ssr: false }
+);
+const BuildingE2DNavigator = dynamic(
+  () => import('@/components/navigation2d/BuildingE2DNavigator').then((m) => m.BuildingE2DNavigator),
+  { ssr: false }
+);
+const BuildingF2DNavigator = dynamic(
+  () => import('@/components/navigation2d/BuildingF2DNavigator').then((m) => m.BuildingF2DNavigator),
+  { ssr: false }
+);
+
+// Digital Twin NOC Overlays (downloaded only when user activates WiFi Twin)
+const TopCommandBar = dynamic(
+  () => import('@/components/hud/TopCommandBar').then((m) => m.TopCommandBar),
+  { ssr: false }
+);
+const LayerFloatingPills = dynamic(
+  () => import('@/components/hud/LayerFloatingPills').then((m) => m.LayerFloatingPills),
+  { ssr: false }
+);
+const LeftAnalyticsDock = dynamic(
+  () => import('@/components/hud/LeftAnalyticsDock').then((m) => m.LeftAnalyticsDock),
+  { ssr: false }
+);
+const RightInspectorDock = dynamic(
+  () => import('@/components/hud/RightInspectorDock').then((m) => m.RightInspectorDock),
+  { ssr: false }
+);
+const BottomTimelineBar = dynamic(
+  () => import('@/components/hud/BottomTimelineBar').then((m) => m.BottomTimelineBar),
+  { ssr: false }
+);
+const CompareModalDrawer = dynamic(
+  () => import('@/components/hud/CompareModalDrawer').then((m) => m.CompareModalDrawer),
+  { ssr: false }
+);
+const AiNocAdvisorPanel = dynamic(
+  () => import('@/components/hud/AiNocAdvisorPanel').then((m) => m.AiNocAdvisorPanel),
+  { ssr: false }
+);
 
 function NavigationAppContent() {
   const searchParams = useSearchParams();
@@ -97,6 +168,7 @@ function NavigationAppContent() {
   const [showWhereAmI, setShowWhereAmI] = useState(false);
   const [showNoticeParser, setShowNoticeParser] = useState(false);
   const [isAiTourActive, setIsAiTourActive] = useState(false);
+  const [isLauncherOpen, setIsLauncherOpen] = useState(false);
   const [showArCompass, setShowArCompass] = useState(false);
   const [selectedBuildingBGate, setSelectedBuildingBGate] = useState<BuildingBGateId | undefined>(
     undefined
@@ -332,8 +404,15 @@ function NavigationAppContent() {
 
           </header>
 
-          {/* Apple Maps Live Building Sheet (when a CS1 building is tapped without an active route or tour) */}
-          {currentCampusCode === 'cs1' && activeSteps.length === 0 && !isAiTourActive && (
+          {/* Apple Maps Live Building Sheet (ẩn tự động khi mở Menu tiện ích hoặc bất kỳ modal nào) */}
+          {currentCampusCode === 'cs1' &&
+            activeSteps.length === 0 &&
+            !isAiTourActive &&
+            !isLauncherOpen &&
+            !showAiCopilot &&
+            !showWhereAmI &&
+            !showNoticeParser &&
+            !showScheduleScanner && (
             <BuildingProfileSheet
               buildingCode={selectedBuildingCode}
               onClose={() => resetNavigation()}
@@ -345,15 +424,17 @@ function NavigationAppContent() {
             />
           )}
 
-          {/* AI Guided 3D Campus Tour Player with Vietnamese Voiceover */}
-          <AiGuidedTourBar
-            isActive={isAiTourActive}
-            onClose={() => setIsAiTourActive(false)}
-            onOpen2DMap={(bldCode) => {
-              setActive2dBuilding(bldCode);
-              setShow2dModal(true);
-            }}
-          />
+          {/* AI Guided 3D Campus Tour Player (lazy chunk loaded only when started) */}
+          {isAiTourActive && (
+            <AiGuidedTourBar
+              isActive={isAiTourActive}
+              onClose={() => setIsAiTourActive(false)}
+              onOpen2DMap={(bldCode) => {
+                setActive2dBuilding(bldCode);
+                setShow2dModal(true);
+              }}
+            />
+          )}
 
           {/* PWA Install & Offline Status Pill */}
           <PwaInstallPrompt />
@@ -364,50 +445,57 @@ function NavigationAppContent() {
             onOpenArCompass={() => setShowArCompass(true)}
           />
 
-          {/* WebAR Compass Arrow Fullscreen Overlay (CS1 Outdoor) */}
-          <WebArCompassModal
-            isOpen={showArCompass}
-            originQr={currentQr}
-            targetRoom={targetRoom}
-            onClose={() => setShowArCompass(false)}
-            onConfirmArrivedBuilding={handleConfirmArrivedBuilding}
-          />
+          {/* On-demand Modals (0 KB on initial load until opened) */}
+          {showArCompass && (
+            <WebArCompassModal
+              isOpen={showArCompass}
+              originQr={currentQr}
+              targetRoom={targetRoom}
+              onClose={() => setShowArCompass(false)}
+              onConfirmArrivedBuilding={handleConfirmArrivedBuilding}
+            />
+          )}
 
-          {/* Floor Escalation Confirmation Modal with Climbing Stairs Animation & iOS Spring */}
-          <FloorClimbTransitionModal
-            isOpen={showFloorConfirmModal}
-            targetRoom={targetRoom}
-            onConfirmArrivedFloor={handleConfirmArrivedFloor}
-            onCancel={() => setShowFloorConfirmModal(false)}
-          />
+          {showFloorConfirmModal && (
+            <FloorClimbTransitionModal
+              isOpen={showFloorConfirmModal}
+              targetRoom={targetRoom}
+              onConfirmArrivedFloor={handleConfirmArrivedFloor}
+              onCancel={() => setShowFloorConfirmModal(false)}
+            />
+          )}
 
-          {/* AI Spatial Co-Pilot Drawer (Gemini 2.5 Flash Tool Calling + UTH Procedures RAG + Voice TTS) */}
-          <AiCopilotDrawer
-            isOpen={showAiCopilot}
-            onClose={() => setShowAiCopilot(false)}
-            onOpenScheduleScanner={() => setShowScheduleScanner(true)}
-            onOpenWhereAmI={() => setShowWhereAmI(true)}
-            initialPrompt={pendingAiPrompt}
-            onInitialPromptConsumed={() => setPendingAiPrompt(null)}
-          />
+          {showAiCopilot && (
+            <AiCopilotDrawer
+              isOpen={showAiCopilot}
+              onClose={() => setShowAiCopilot(false)}
+              onOpenScheduleScanner={() => setShowScheduleScanner(true)}
+              onOpenWhereAmI={() => setShowWhereAmI(true)}
+              initialPrompt={pendingAiPrompt}
+              onInitialPromptConsumed={() => setPendingAiPrompt(null)}
+            />
+          )}
 
-          {/* AI Vision "Where Am I?" Camera Localization Modal */}
-          <AiWhereAmIModal
-            isOpen={showWhereAmI}
-            onClose={() => setShowWhereAmI(false)}
-          />
+          {showWhereAmI && (
+            <AiWhereAmIModal
+              isOpen={showWhereAmI}
+              onClose={() => setShowWhereAmI(false)}
+            />
+          )}
 
-          {/* AI Smart Notice-to-Map (Zalo / Email Room Change & Exam Parser) */}
-          <AiNoticeParserModal
-            isOpen={showNoticeParser}
-            onClose={() => setShowNoticeParser(false)}
-          />
+          {showNoticeParser && (
+            <AiNoticeParserModal
+              isOpen={showNoticeParser}
+              onClose={() => setShowNoticeParser(false)}
+            />
+          )}
 
-          {/* Vision AI UTH Timetable Scanner Modal */}
-          <ScheduleScannerModal
-            isOpen={showScheduleScanner}
-            onClose={() => setShowScheduleScanner(false)}
-          />
+          {showScheduleScanner && (
+            <ScheduleScannerModal
+              isOpen={showScheduleScanner}
+              onClose={() => setShowScheduleScanner(false)}
+            />
+          )}
 
           {/* Dock gọn duy nhất: chọn tòa nhà (CS1) + 1 nút menu tiện ích */}
           {activeSteps.length === 0 && !isAiTourActive && (
@@ -500,6 +588,8 @@ function NavigationAppContent() {
                 )}
 
                 <ActionLauncher
+                  isOpen={isLauncherOpen}
+                  onOpenChange={setIsLauncherOpen}
                   onAskAiPrompt={handleOpenAiWithPrompt}
                   onOpenScheduleScanner={() => setShowScheduleScanner(true)}
                   onOpenWhereAmI={() => setShowWhereAmI(true)}
