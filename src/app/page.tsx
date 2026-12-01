@@ -3,7 +3,6 @@
 import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Map } from 'lucide-react';
 import { CampusMaquetteScene } from '@/components/canvas/CampusMaquetteScene';
 import { CampusCS3Scene } from '@/components/canvas/CampusCS3Scene';
 import { TopSearchBar } from '@/components/ui/TopSearchBar';
@@ -12,6 +11,12 @@ import { FloorClimbTransitionModal } from '@/components/ui/FloorClimbTransitionM
 import { AiCopilotDrawer } from '@/components/ui/AiCopilotDrawer';
 import { ScheduleScannerModal } from '@/components/ui/ScheduleScannerModal';
 import { DailyScheduleTimeline } from '@/components/ui/DailyScheduleTimeline';
+import { ActionLauncher } from '@/components/ui/ActionLauncher';
+import { BuildingProfileSheet } from '@/components/ui/BuildingProfileSheet';
+import { PwaInstallPrompt } from '@/components/ui/PwaInstallPrompt';
+import { AiWhereAmIModal } from '@/components/ui/AiWhereAmIModal';
+import { AiNoticeParserModal } from '@/components/ui/AiNoticeParserModal';
+import { AiGuidedTourBar } from '@/components/ui/AiGuidedTourBar';
 import { WebArCompassModal } from '@/components/ui/WebArCompassModal';
 import { CampusSplashLoader } from '@/components/ui/CampusSplashLoader';
 import { Building2DNavigator } from '@/components/navigation2d/Building2DNavigator';
@@ -29,7 +34,7 @@ import { normalizeBuildingERoomCode } from '@/data/buildingE2dData';
 import { normalizeBuildingFRoomCode } from '@/data/buildingF2dData';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { useTwinStore } from '@/store/useTwinStore';
-import { useEnvironmentStore } from '@/store/useEnvironmentStore';
+import { getIosGlassClass, useEnvironmentStore } from '@/store/useEnvironmentStore';
 import { MOCK_QR_NODES } from '@/data/mockNavigationData';
 import {
   buildCs1OutdoorRoute,
@@ -45,7 +50,6 @@ import { LeftAnalyticsDock } from '@/components/hud/LeftAnalyticsDock';
 import { RightInspectorDock } from '@/components/hud/RightInspectorDock';
 import { BottomTimelineBar } from '@/components/hud/BottomTimelineBar';
 import { CompareModalDrawer } from '@/components/hud/CompareModalDrawer';
-import { NocToggleBadge } from '@/components/hud/NocToggleBadge';
 import { AiNocAdvisorPanel } from '@/components/hud/AiNocAdvisorPanel';
 
 function NavigationAppContent() {
@@ -75,6 +79,13 @@ function NavigationAppContent() {
   const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
   const isNight = timeOfDay === 'night';
   const isSunset = timeOfDay === 'sunset';
+  const glassPill = getIosGlassClass(timeOfDay, 'pill');
+  const [pendingAiPrompt, setPendingAiPrompt] = useState<string | null>(null);
+
+  const handleOpenAiWithPrompt = (prompt: string) => {
+    setPendingAiPrompt(prompt);
+    setShowAiCopilot(true);
+  };
   const [show2dModal, setShow2dModal] = useState(false);
   const [active2dBuilding, setActive2dBuilding] = useState<
     'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f'
@@ -83,6 +94,9 @@ function NavigationAppContent() {
   const [showFloorConfirmModal, setShowFloorConfirmModal] = useState(false);
   const [showAiCopilot, setShowAiCopilot] = useState(false);
   const [showScheduleScanner, setShowScheduleScanner] = useState(false);
+  const [showWhereAmI, setShowWhereAmI] = useState(false);
+  const [showNoticeParser, setShowNoticeParser] = useState(false);
+  const [isAiTourActive, setIsAiTourActive] = useState(false);
   const [showArCompass, setShowArCompass] = useState(false);
   const [selectedBuildingBGate, setSelectedBuildingBGate] = useState<BuildingBGateId | undefined>(
     undefined
@@ -308,81 +322,41 @@ function NavigationAppContent() {
               autoOpen={autoOpenSearch}
               onAutoOpenHandled={() => setAutoOpenSearch(false)}
               onOpenAiCopilot={() => setShowAiCopilot(true)}
-              onOpenScheduleScanner={() => setShowScheduleScanner(true)}
             />
 
-            {/* Daily Schedule Timeline Strip (Visible after scanning UTH Timetable) */}
-            <DailyScheduleTimeline onRescan={() => setShowScheduleScanner(true)} />
+            {/* Dynamic Island Daily Schedule Countdown (Visible after scanning UTH Timetable) */}
+            <DailyScheduleTimeline
+              onRescan={() => setShowScheduleScanner(true)}
+              onAskAiPlan={handleOpenAiWithPrompt}
+            />
 
-            {/* Layer 2: Quick Action Pills (Campus Switcher & WiFi NOC Digital Twin) */}
-            <div className="w-full max-w-md sm:max-w-lg flex items-center justify-between sm:justify-center gap-2 pointer-events-auto py-0.5 px-0.5">
-              {/* Campus Switcher Pill (Real-Time Adaptive Theme) */}
-              <div
-                className={`flex items-center p-1 rounded-2xl backdrop-blur-xl shadow-md border text-xs font-semibold shrink-0 transition-colors duration-200 ${
-                  isNight
-                    ? 'bg-slate-900/90 border-slate-700/80'
-                    : isSunset
-                      ? 'bg-amber-50/90 border-amber-200/80'
-                      : 'bg-white/95 border-slate-200/80'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setCampus('cs1')}
-                  className={`px-2.5 sm:px-3 py-1 rounded-xl transition-all cursor-pointer ${
-                    currentCampusCode === 'cs1'
-                      ? isNight
-                        ? 'bg-sky-400 text-slate-950 shadow-sm'
-                        : isSunset
-                          ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow-sm'
-                          : 'bg-blue-600 text-white shadow-sm'
-                      : isNight
-                        ? 'text-slate-300 hover:text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <span className="sm:hidden">CS 1</span>
-                  <span className="hidden sm:inline">Cơ sở 1</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCampus('cs3')}
-                  className={`px-2.5 sm:px-3 py-1 rounded-xl transition-all cursor-pointer ${
-                    currentCampusCode === 'cs3'
-                      ? isNight
-                        ? 'bg-sky-400 text-slate-950 shadow-sm'
-                        : isSunset
-                          ? 'bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow-sm'
-                          : 'bg-blue-600 text-white shadow-sm'
-                      : isNight
-                        ? 'text-slate-300 hover:text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <span className="sm:hidden">CS 3</span>
-                  <span className="hidden sm:inline">Cơ sở 3</span>
-                </button>
-              </div>
-
-              {/* 2D Indoor Wayfinding Launcher (CS3 Tòa K) */}
-              {currentCampusCode === 'cs3' && (
-                <button
-                  type="button"
-                  onClick={() => setShow2dModal(true)}
-                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-md border border-indigo-500 text-xs font-bold transition-all cursor-pointer shrink-0"
-                  title="Mở hệ thống dẫn đường 2D Tòa K (Cơ sở 3)"
-                >
-                  <Map className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span>2D Tòa K</span>
-                </button>
-              )}
-
-              {/* High-Tech Digital Twin NOC ON/OFF Toggle Button */}
-              <div className="shrink-0">
-                <NocToggleBadge />
-              </div>
-            </div>
           </header>
+
+          {/* Apple Maps Live Building Sheet (when a CS1 building is tapped without an active route or tour) */}
+          {currentCampusCode === 'cs1' && activeSteps.length === 0 && !isAiTourActive && (
+            <BuildingProfileSheet
+              buildingCode={selectedBuildingCode}
+              onClose={() => resetNavigation()}
+              onOpen2DMap={(bldCode) => {
+                setActive2dBuilding(bldCode);
+                setShow2dModal(true);
+              }}
+              onAskAiAboutBuilding={handleOpenAiWithPrompt}
+            />
+          )}
+
+          {/* AI Guided 3D Campus Tour Player with Vietnamese Voiceover */}
+          <AiGuidedTourBar
+            isActive={isAiTourActive}
+            onClose={() => setIsAiTourActive(false)}
+            onOpen2DMap={(bldCode) => {
+              setActive2dBuilding(bldCode);
+              setShow2dModal(true);
+            }}
+          />
+
+          {/* PWA Install & Offline Status Pill */}
+          <PwaInstallPrompt />
 
           {/* Layer 3: Bottom Sheet Card (Step-by-step navigation drawer with 2D Handoff & WebAR Compass) */}
           <StepBottomSheet
@@ -407,11 +381,26 @@ function NavigationAppContent() {
             onCancel={() => setShowFloorConfirmModal(false)}
           />
 
-          {/* AI Spatial Co-Pilot Drawer (Gemini 2.5 Flash Tool Calling) */}
+          {/* AI Spatial Co-Pilot Drawer (Gemini 2.5 Flash Tool Calling + UTH Procedures RAG + Voice TTS) */}
           <AiCopilotDrawer
             isOpen={showAiCopilot}
             onClose={() => setShowAiCopilot(false)}
             onOpenScheduleScanner={() => setShowScheduleScanner(true)}
+            onOpenWhereAmI={() => setShowWhereAmI(true)}
+            initialPrompt={pendingAiPrompt}
+            onInitialPromptConsumed={() => setPendingAiPrompt(null)}
+          />
+
+          {/* AI Vision "Where Am I?" Camera Localization Modal */}
+          <AiWhereAmIModal
+            isOpen={showWhereAmI}
+            onClose={() => setShowWhereAmI(false)}
+          />
+
+          {/* AI Smart Notice-to-Map (Zalo / Email Room Change & Exam Parser) */}
+          <AiNoticeParserModal
+            isOpen={showNoticeParser}
+            onClose={() => setShowNoticeParser(false)}
           />
 
           {/* Vision AI UTH Timetable Scanner Modal */}
@@ -420,8 +409,8 @@ function NavigationAppContent() {
             onClose={() => setShowScheduleScanner(false)}
           />
 
-          {/* Thanh chọn nhanh tòa nhà tối giản với hiệu ứng trượt pill vật lý chuẩn iOS */}
-          {currentCampusCode === 'cs1' && activeSteps.length === 0 && (
+          {/* Dock gọn duy nhất: chọn tòa nhà (CS1) + 1 nút menu tiện ích */}
+          {activeSteps.length === 0 && !isAiTourActive && (
             <motion.div
               initial={{ y: 24, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -429,89 +418,98 @@ function NavigationAppContent() {
               className="fixed bottom-4 inset-x-3 z-20 flex justify-center pointer-events-none"
             >
               <div
-                className={`pointer-events-auto inline-flex items-center gap-1 p-1.5 rounded-2xl backdrop-blur-xl border transition-colors duration-200 ${
-                  isNight
-                    ? 'bg-slate-900/90 border-slate-700/80 shadow-[0_12px_36px_rgba(2,6,23,0.55)]'
-                    : isSunset
-                      ? 'bg-amber-50/90 border-amber-200/80 shadow-[0_10px_32px_rgba(120,53,15,0.16)]'
-                      : 'bg-white/95 border-white/90 shadow-[0_10px_32px_rgba(15,23,42,0.14)]'
-                }`}
+                className={`pointer-events-auto inline-flex items-center gap-0.5 p-1 rounded-full transition-colors duration-200 ${glassPill}`}
               >
-                <button
-                  type="button"
-                  onClick={() => resetNavigation()}
-                  className={`relative px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
-                    !selectedBuildingCode
-                      ? isNight
-                        ? 'text-slate-950'
-                        : 'text-white'
-                      : isNight
-                        ? 'text-slate-300 hover:text-white'
-                        : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {!selectedBuildingCode && (
-                    <motion.span
-                      layoutId="activeBuildingDockPill"
-                      transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                      className={`absolute inset-0 rounded-xl shadow-xs ${
-                        isNight
-                          ? 'bg-sky-400'
-                          : isSunset
-                            ? 'bg-gradient-to-r from-amber-500 to-rose-500'
-                            : 'bg-slate-900'
-                      }`}
-                    />
-                  )}
-                  <span className="relative z-10">Toàn cảnh</span>
-                </button>
-                {(
-                  [
-                    { code: 'toa_a', label: 'A' },
-                    { code: 'toa_b', label: 'B' },
-                    { code: 'toa_c', label: 'C' },
-                    { code: 'toa_d', label: 'D' },
-                    { code: 'toa_e', label: 'E' },
-                    { code: 'toa_f', label: 'F' },
-                  ] as const
-                ).map((item) => {
-                  const active = selectedBuildingCode === item.code;
-                  return (
-                    <motion.button
-                      key={item.code}
+                {currentCampusCode === 'cs1' && (
+                  <>
+                    <button
                       type="button"
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => setSelectedBuilding(item.code)}
-                      className={`relative w-8 h-8 rounded-xl text-xs font-extrabold transition-colors cursor-pointer flex items-center justify-center ${
-                        active
+                      onClick={() => resetNavigation()}
+                      className={`relative px-3 h-8 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                        !selectedBuildingCode
                           ? isNight
                             ? 'text-slate-950'
                             : 'text-white'
                           : isNight
-                            ? 'text-slate-300 hover:text-sky-300'
-                            : isSunset
-                              ? 'text-slate-700 hover:text-amber-700'
-                              : 'text-slate-700 hover:text-blue-700'
+                            ? 'text-slate-300 hover:text-white'
+                            : 'text-slate-600 hover:text-slate-900'
                       }`}
-                      title={`Xem góc 3D Tòa ${item.label}`}
                     >
-                      {active && (
+                      {!selectedBuildingCode && (
                         <motion.span
                           layoutId="activeBuildingDockPill"
-                          transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                          className={`absolute inset-0 rounded-xl shadow-sm ${
+                          transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                          className={`absolute inset-0 rounded-full shadow-xs ${
                             isNight
-                              ? 'bg-sky-400 shadow-sky-400/30'
+                              ? 'bg-sky-400'
                               : isSunset
-                                ? 'bg-gradient-to-r from-amber-500 to-rose-500 shadow-amber-500/30'
-                                : 'bg-blue-600 shadow-blue-600/30'
+                                ? 'bg-gradient-to-r from-amber-500 to-rose-500'
+                                : 'bg-slate-900'
                           }`}
                         />
                       )}
-                      <span className="relative z-10">{item.label}</span>
-                    </motion.button>
-                  );
-                })}
+                      <span className="relative z-10">Tổng quan</span>
+                    </button>
+                    {(
+                      [
+                        { code: 'toa_a', label: 'A' },
+                        { code: 'toa_b', label: 'B' },
+                        { code: 'toa_c', label: 'C' },
+                        { code: 'toa_d', label: 'D' },
+                        { code: 'toa_e', label: 'E' },
+                        { code: 'toa_f', label: 'F' },
+                      ] as const
+                    ).map((item) => {
+                      const active = selectedBuildingCode === item.code;
+                      return (
+                        <motion.button
+                          key={item.code}
+                          type="button"
+                          whileTap={{ scale: 0.88 }}
+                          onClick={() => setSelectedBuilding(item.code)}
+                          className={`relative w-8 h-8 rounded-full text-xs font-extrabold transition-colors cursor-pointer flex items-center justify-center ${
+                            active
+                              ? isNight
+                                ? 'text-slate-950'
+                                : 'text-white'
+                              : isNight
+                                ? 'text-slate-300 hover:text-sky-300'
+                                : 'text-slate-700 hover:text-blue-700'
+                          }`}
+                          title={`Xem góc 3D Tòa ${item.label}`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="activeBuildingDockPill"
+                              transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                              className={`absolute inset-0 rounded-full shadow-sm ${
+                                isNight
+                                  ? 'bg-sky-400'
+                                  : isSunset
+                                    ? 'bg-gradient-to-r from-amber-500 to-rose-500'
+                                    : 'bg-blue-600'
+                              }`}
+                            />
+                          )}
+                          <span className="relative z-10">{item.label}</span>
+                        </motion.button>
+                      );
+                    })}
+                    <span className={`w-px h-5 mx-1 ${isNight ? 'bg-slate-700' : 'bg-slate-300/70'}`} />
+                  </>
+                )}
+
+                <ActionLauncher
+                  onAskAiPrompt={handleOpenAiWithPrompt}
+                  onOpenScheduleScanner={() => setShowScheduleScanner(true)}
+                  onOpenWhereAmI={() => setShowWhereAmI(true)}
+                  onOpenNoticeParser={() => setShowNoticeParser(true)}
+                  onStartAiTour={() => {
+                    resetNavigation();
+                    setIsAiTourActive(true);
+                  }}
+                  onOpen2DTowerK={() => setShow2dModal(true)}
+                />
               </div>
             </motion.div>
           )}

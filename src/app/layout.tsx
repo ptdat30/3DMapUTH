@@ -13,6 +13,12 @@ export const metadata: Metadata = {
   title: 'UTH 3D Map - Hệ Thống Dẫn Đường Thông Minh',
   description:
     'Hệ thống bản đồ số 3D, Camera AR và dẫn đường 2D trong nhà tại Trường Đại học Giao thông Vận tải TP.HCM (UTH) qua mã QR.',
+  applicationName: '3DMapUTH',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: '3DMapUTH',
+  },
   openGraph: {
     title: 'UTH 3D Map - Hệ Thống Dẫn Đường Thông Minh',
     description:

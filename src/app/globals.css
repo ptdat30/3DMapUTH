@@ -74,3 +74,78 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.6);
 }
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ============================================================================
+   iPhone / iOS 26 Liquid Glass Surfaces (Auto-Adaptive Day / Sunset / Night)
+   Specular refraction top-rim + deep vibrancy blur + smooth ambient elevation
+   ============================================================================ */
+.ios-glass-day {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.64) 100%);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.05),
+    0 10px 30px rgba(15, 23, 42, 0.10);
+}
+
+.ios-glass-sunset {
+  background: linear-gradient(155deg, rgba(255, 247, 237, 0.80) 0%, rgba(254, 243, 199, 0.64) 100%);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
+  border: 1px solid rgba(254, 215, 170, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(180, 83, 9, 0.08),
+    0 12px 32px rgba(120, 53, 15, 0.14);
+}
+
+.ios-glass-night {
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.58) 100%);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(2, 6, 23, 0.55),
+    0 14px 38px rgba(2, 6, 23, 0.52);
+}
+
+.ios-glass-sheet-day {
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.82) 100%);
+  backdrop-filter: blur(36px) saturate(200%);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    0 24px 64px rgba(15, 23, 42, 0.22);
+}
+
+.ios-glass-sheet-sunset {
+  background: linear-gradient(170deg, rgba(255, 251, 245, 0.90) 0%, rgba(255, 245, 232, 0.84) 100%);
+  backdrop-filter: blur(36px) saturate(200%);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  border: 1px solid rgba(254, 215, 170, 0.82);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    0 24px 64px rgba(120, 53, 15, 0.24);
+}
+
+.ios-glass-sheet-night {
+  background: linear-gradient(170deg, rgba(15, 23, 42, 0.86) 0%, rgba(9, 13, 22, 0.82) 100%);
+  backdrop-filter: blur(36px) saturate(190%);
+  -webkit-backdrop-filter: blur(36px) saturate(190%);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 28px 72px rgba(2, 6, 23, 0.72);
+}

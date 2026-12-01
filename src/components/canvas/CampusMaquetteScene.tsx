@@ -534,14 +534,21 @@ export function CampusMaquetteScene() {
   const isNavigating = useNavigationStore((state) => state.isNavigating);
   const [hasUserInteracted, setHasUserInteracted] = useState(false);
   const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
+  const weather = useEnvironmentStore((state) => state.weather);
   const syncRealTime = useEnvironmentStore((state) => state.syncRealTime);
+  const fetchLiveWeather = useEnvironmentStore((state) => state.fetchLiveWeather);
 
-  // Tự động đồng bộ chế độ ánh sáng & giao diện theo giờ thực tế mỗi 30 giây
+  // Tự động đồng bộ chế độ ánh sáng, thời tiết Sài Gòn & giao diện theo giờ thực tế
   useEffect(() => {
     syncRealTime();
-    const timer = window.setInterval(syncRealTime, 30000);
-    return () => window.clearInterval(timer);
-  }, [syncRealTime]);
+    void fetchLiveWeather('cs1');
+    const clockTimer = window.setInterval(syncRealTime, 30000);
+    const weatherTimer = window.setInterval(() => void fetchLiveWeather('cs1'), 10 * 60 * 1000);
+    return () => {
+      window.clearInterval(clockTimer);
+      window.clearInterval(weatherTimer);
+    };
+  }, [syncRealTime, fetchLiveWeather]);
 
   const shouldAutoOrbit = !isTwinMode && !hasUserInteracted && !selectedBuildingCode && !isNavigating;
 
@@ -657,7 +664,7 @@ export function CampusMaquetteScene() {
         {/* Bầu trời chuyển sắc & sương mù chân trời theo thời gian trong ngày */}
         <color attach="background" args={[sceneMood.bg]} />
         <fog attach="fog" args={[sceneMood.fogColor, sceneMood.fogRange[0], sceneMood.fogRange[1]]} />
-        {!isTwinMode && <CampusAtmosphere timeOfDay={timeOfDay} />}
+        {!isTwinMode && <CampusAtmosphere timeOfDay={timeOfDay} isRaining={Boolean(weather?.isRaining)} />}
 
         {/* Phản xạ môi trường PBR 100% nội bộ (0 network HDR, tạo khối kiến trúc có chiều sâu) */}
         <Environment resolution={256} frames={1}>

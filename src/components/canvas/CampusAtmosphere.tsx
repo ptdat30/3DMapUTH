@@ -116,9 +116,84 @@ const SKY_PRESETS: Record<
 
 interface CampusAtmosphereProps {
   timeOfDay?: CampusTimeOfDay;
+  isRaining?: boolean;
 }
 
-export function CampusAtmosphere({ timeOfDay = 'day' }: CampusAtmosphereProps) {
+// Procedural 3D Rain Streaks (1 draw call via LineSegments, zero allocation in useFrame)
+const RAIN_COUNT = 340;
+function LiveSaigonRain3D({ isNight }: { isNight: boolean }) {
+  const linesRef = useRef<THREE.LineSegments | null>(null);
+
+  const { geometry, speeds } = useMemo(() => {
+    const positions = new Float32Array(RAIN_COUNT * 2 * 3);
+    const vel = new Float32Array(RAIN_COUNT);
+    let seed = 424242;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      const x = (rand() - 0.5) * 140;
+      const y = rand() * 58 + 2;
+      const z = (rand() - 0.5) * 140;
+      const len = 1.9 + rand() * 1.4;
+      vel[i] = 36 + rand() * 16;
+
+      const idx = i * 6;
+      positions[idx] = x;
+      positions[idx + 1] = y;
+      positions[idx + 2] = z;
+      positions[idx + 3] = x - 0.25;
+      positions[idx + 4] = y - len;
+      positions[idx + 5] = z - 0.12;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    return { geometry: geo, speeds: vel };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+    };
+  }, [geometry]);
+
+  useFrame((_, delta) => {
+    const mesh = linesRef.current;
+    if (!mesh) return;
+    const dt = Math.min(delta, 0.05);
+    const posAttr = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const arr = posAttr.array as Float32Array;
+
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      const idx = i * 6;
+      const dy = speeds[i] * dt;
+      arr[idx + 1] -= dy;
+      arr[idx + 4] -= dy;
+      if (arr[idx + 1] < 0.2) {
+        const dropLen = arr[idx + 1] - arr[idx + 4];
+        arr[idx + 1] = 58 + (i % 7) * 1.5;
+        arr[idx + 4] = arr[idx + 1] - Math.max(1.8, Math.abs(dropLen));
+      }
+    }
+    posAttr.needsUpdate = true;
+  });
+
+  return (
+    <lineSegments ref={linesRef} geometry={geometry} frustumCulled={false}>
+      <lineBasicMaterial
+        color={isNight ? '#7dd3fc' : '#bae6fd'}
+        transparent
+        opacity={isNight ? 0.48 : 0.42}
+        depthWrite={false}
+      />
+    </lineSegments>
+  );
+}
+
+export function CampusAtmosphere({ timeOfDay = 'day', isRaining = false }: CampusAtmosphereProps) {
   const cloudsGroupRef = useRef<THREE.Group | null>(null);
 
   const skyMaterial = useMemo(() => {
@@ -217,6 +292,9 @@ export function CampusAtmosphere({ timeOfDay = 'day' }: CampusAtmosphereProps) {
           <pointsMaterial color="#e0f2fe" size={1.6} sizeAttenuation transparent opacity={0.85} fog={false} />
         </points>
       )}
+
+      {/* Hiệu ứng mưa Sài Gòn 3D thực tế khi Open-Meteo báo có mưa */}
+      {isRaining && <LiveSaigonRain3D isNight={timeOfDay === 'night'} />}
 
       {/* Lớp mây trắng 3D bồng bềnh trôi chậm trên cao */}
       <group ref={cloudsGroupRef}>

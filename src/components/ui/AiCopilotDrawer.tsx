@@ -7,6 +7,7 @@ import {
   Send,
   Mic,
   MicOff,
+  Camera,
   ScanLine,
   Compass,
   Map,
@@ -16,6 +17,8 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { useNavigationStore } from '@/store/useNavigationStore';
+import { useTwinStore } from '@/store/useTwinStore';
+import { getIosGlassClass, useEnvironmentStore } from '@/store/useEnvironmentStore';
 import { CopilotAction, CopilotResponse } from '@/lib/ai/schemas';
 import { AnimatedUthMascot, MascotMood } from '@/components/ui/AnimatedUthMascot';
 import {
@@ -71,13 +74,17 @@ export interface AiCopilotDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenScheduleScanner: () => void;
+  onOpenWhereAmI?: () => void;
+  initialPrompt?: string | null;
+  onInitialPromptConsumed?: () => void;
 }
 
 const QUICK_PROMPTS: string[] = [
-  'Từ cổng QR 1 đi tới chỗ tư vấn tuyển sinh',
+  'Xin giấy xác nhận sinh viên ở phòng nào?',
+  'Đóng học phí hoặc xin bảng điểm gặp ai?',
   'Đói quá, từ Tòa C đi ăn ở đâu gần nhất?',
   'Mở sơ đồ tầng 2 cánh Đông Tòa B',
-  'Phòng Gym và Thư viện nằm ở tòa nào?',
+  'Làm thẻ thư viện & tìm chỗ tự học mát',
 ];
 
 const IOS_EASE: [number, number, number, number] = [0.32, 0.72, 0, 1];
@@ -86,13 +93,24 @@ export function AiCopilotDrawer({
   isOpen,
   onClose,
   onOpenScheduleScanner,
+  onOpenWhereAmI,
+  initialPrompt,
+  onInitialPromptConsumed,
 }: AiCopilotDrawerProps) {
   const currentCampusCode = useNavigationStore((state) => state.currentCampusCode);
   const currentQr = useNavigationStore((state) => state.currentQr);
+  const dailyScheduleItems = useNavigationStore((state) => state.dailyScheduleItems);
   const setCampus = useNavigationStore((state) => state.setCampus);
   const setSelectedBuilding = useNavigationStore((state) => state.setSelectedBuilding);
   const requestAiNavigationFlow = useNavigationStore((state) => state.requestAiNavigationFlow);
   const requestOpen2DMap = useNavigationStore((state) => state.requestOpen2DMap);
+
+  const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
+  const weather = useEnvironmentStore((state) => state.weather);
+  const simulationData = useTwinStore((state) => state.simulationData);
+  const isNight = timeOfDay === 'night';
+  const isSunset = timeOfDay === 'sunset';
+  const glassSheet = getIosGlassClass(timeOfDay, 'sheet');
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -180,6 +198,21 @@ export function AiCopilotDrawer({
       setIsLoading(true);
 
       try {
+        const weatherText = weather
+          ? `${weather.tempC}°C, ${weather.description}, độ ẩm ${weather.humidity}%`
+          : undefined;
+        const scheduleSummary =
+          dailyScheduleItems.length > 0
+            ? dailyScheduleItems
+                .slice(0, 5)
+                .map((it) => `${it.subject} (${it.timeSlot}, ${it.matchedRoomCode ?? it.rawRoomCode})`)
+                .join(' | ')
+            : undefined;
+        const crowdSummary = simulationData.buildings
+          .slice(0, 6)
+          .map((b) => `Tòa ${b.code}: ${Math.round(b.metrics.apLoadPercent)}% tải`)
+          .join(', ');
+
         const res = await fetch('/api/ai-copilot', {
           method: 'POST',
           headers: buildAiJsonHeaders(),
@@ -188,6 +221,12 @@ export function AiCopilotDrawer({
             currentCampus: currentCampusCode === 'cs3' ? 'cs3' : 'cs1',
             currentQrCode: currentQr?.code ?? null,
             history: historyPayload,
+            liveContext: {
+              weatherText,
+              timeOfDay,
+              scheduleSummary,
+              crowdSummary,
+            },
           }),
         });
 
@@ -232,8 +271,30 @@ export function AiCopilotDrawer({
         setIsLoading(false);
       }
     },
-    [inputValue, isLoading, messages, currentCampusCode, currentQr, dispatchSpatialActions, triggerReaction]
+    [
+      inputValue,
+      isLoading,
+      messages,
+      currentCampusCode,
+      currentQr,
+      weather,
+      timeOfDay,
+      dailyScheduleItems,
+      simulationData.buildings,
+      dispatchSpatialActions,
+      triggerReaction,
+    ]
   );
+
+  useEffect(() => {
+    if (!isOpen || !initialPrompt || isLoading) return;
+    const promptToRun = initialPrompt;
+    const timer = window.setTimeout(() => {
+      onInitialPromptConsumed?.();
+      void handleSendMessage(promptToRun);
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, initialPrompt, isLoading, onInitialPromptConsumed, handleSendMessage]);
 
   const handleToggleVoice = () => {
     if (typeof window === 'undefined') return;
@@ -285,10 +346,18 @@ export function AiCopilotDrawer({
             exit={{ y: '100%', opacity: 0.7 }}
             transition={{ duration: 0.34, ease: IOS_EASE }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full h-[84dvh] sm:h-[620px] sm:max-w-[440px] bg-white/98 backdrop-blur-xl rounded-t-[28px] sm:rounded-[28px] shadow-[0_24px_60px_rgba(15,23,42,0.28)] border border-white/90 flex flex-col overflow-hidden"
+            className={`w-full h-[84dvh] sm:h-[620px] sm:max-w-[440px] ${glassSheet} rounded-t-[30px] sm:rounded-[30px] flex flex-col overflow-hidden`}
           >
             {/* Header */}
-            <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-blue-50/90 via-indigo-50/70 to-white">
+            <div
+              className={`px-4 py-3.5 border-b flex items-center justify-between ${
+                isNight
+                  ? 'border-slate-700/70 bg-slate-900/40'
+                  : isSunset
+                    ? 'border-amber-200/70 bg-amber-50/40'
+                    : 'border-white/70 bg-white/40'
+              }`}
+            >
               <div className="flex items-center gap-2.5">
                 <AnimatedUthMascot
                   variant="badge"
@@ -305,15 +374,15 @@ export function AiCopilotDrawer({
                   showSparkles
                 />
                 <div>
-                  <h2 className="text-sm font-extrabold text-slate-900 leading-tight">
+                  <h2 className={`text-sm font-extrabold leading-tight ${isNight ? 'text-white' : 'text-slate-900'}`}>
                     UTH Spatial AI Co-Pilot
                   </h2>
-                  <p className="text-[11px] text-slate-500 font-medium">
+                  <p className={`text-[11px] font-medium ${isNight ? 'text-slate-300' : 'text-slate-500'}`}>
                     {isListening
                       ? 'Đang lắng nghe giọng nói của bạn...'
                       : isLoading
-                      ? 'Đang tra cứu sa bàn 3D & 2D...'
-                      : 'Hướng dẫn viên AI • Sẵn sàng dẫn đường!'}
+                      ? 'Đang tra cứu bản đồ & thủ tục UTH...'
+                      : 'Dẫn đường 3D/2D • Thủ tục SV • Thời tiết'}
                   </p>
                 </div>
               </div>
@@ -324,8 +393,10 @@ export function AiCopilotDrawer({
                   onClick={() => setShowKeyPanel((prev) => !prev)}
                   className={`p-1.5 rounded-xl border transition cursor-pointer ${
                     localKeyInput
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                      : 'bg-white border-slate-200 text-slate-500 hover:text-blue-600'
+                      ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-500'
+                      : isNight
+                        ? 'bg-slate-800/80 border-slate-700 text-slate-300 hover:text-sky-300'
+                        : 'bg-white/75 border-slate-200/80 text-slate-500 hover:text-blue-600'
                   }`}
                   title="Cấu hình Gemini API Key cá nhân trên trình duyệt (dành cho thành viên test local)"
                 >
@@ -337,7 +408,11 @@ export function AiCopilotDrawer({
                     onClose();
                     onOpenScheduleScanner();
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 text-blue-700 text-[11px] font-bold transition cursor-pointer"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                    isNight
+                      ? 'bg-slate-800/80 hover:bg-slate-800 border-slate-700 text-sky-300'
+                      : 'bg-white/80 hover:bg-blue-50 border-slate-200/80 text-blue-700'
+                  }`}
                   title="Quét ảnh Thời khóa biểu UTH"
                 >
                   <ScanLine className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -346,7 +421,11 @@ export function AiCopilotDrawer({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                  className={`p-1.5 rounded-full transition cursor-pointer ${
+                    isNight
+                      ? 'text-slate-400 hover:text-white hover:bg-slate-800'
+                      : 'text-slate-400 hover:text-slate-700 hover:bg-slate-200/60'
+                  }`}
                   aria-label="Đóng trợ lý AI"
                 >
                   <X className="w-4 h-4" strokeWidth={1.5} />
@@ -356,8 +435,12 @@ export function AiCopilotDrawer({
 
             {/* Panel nhập Gemini API Key cá nhân (BYOK - chỉ lưu ở trình duyệt) */}
             {showKeyPanel && (
-              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200/80 space-y-1.5">
-                <div className="text-[11px] font-bold text-slate-700">
+              <div
+                className={`px-4 py-2.5 border-b space-y-1.5 ${
+                  isNight ? 'bg-slate-900/60 border-slate-700/70' : 'bg-white/50 border-slate-200/70'
+                }`}
+              >
+                <div className={`text-[11px] font-bold ${isNight ? 'text-slate-200' : 'text-slate-700'}`}>
                   Gemini API Key cá nhân (chỉ lưu trên trình duyệt của bạn, không đẩy lên Git)
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -366,7 +449,11 @@ export function AiCopilotDrawer({
                     value={localKeyInput}
                     onChange={(e) => setLocalKeyInput(e.target.value)}
                     placeholder="Dán GEMINI_API_KEY của bạn..."
-                    className="flex-1 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                    className={`flex-1 px-2.5 py-1.5 rounded-xl border text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
+                      isNight
+                        ? 'bg-slate-800/90 border-slate-700 text-white placeholder:text-slate-500'
+                        : 'bg-white/90 border-slate-200 text-slate-900'
+                    }`}
                   />
                   <button
                     type="button"
@@ -383,7 +470,7 @@ export function AiCopilotDrawer({
             )}
 
             {/* Chat Messages */}
-            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 bg-slate-50/50">
+            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 bg-transparent">
               {messages.map((msg) => {
                 const isUser = msg.role === 'user';
                 return (
@@ -392,7 +479,13 @@ export function AiCopilotDrawer({
                     className={`flex items-end gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}
                   >
                     {!isUser && (
-                      <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-100 to-blue-100 border border-sky-200 flex items-center justify-center shrink-0 shadow-xs">
+                      <div
+                        className={`w-8 h-8 rounded-full border flex items-center justify-center shrink-0 shadow-xs ${
+                          isNight
+                            ? 'bg-slate-800/90 border-slate-700'
+                            : 'bg-gradient-to-br from-sky-100 to-blue-100 border-sky-200'
+                        }`}
+                      >
                         <AnimatedUthMascot
                           variant="head"
                           mood={
@@ -411,10 +504,14 @@ export function AiCopilotDrawer({
                     <div
                       className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs ${
                         isUser
-                          ? 'bg-blue-600 text-white rounded-br-md'
+                          ? isNight
+                            ? 'bg-sky-400 text-slate-950 font-medium rounded-br-md'
+                            : 'bg-blue-600 text-white rounded-br-md'
                           : msg.isError
-                          ? 'bg-rose-50 text-rose-800 border border-rose-200 rounded-bl-md'
-                          : 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-md'
+                          ? 'bg-rose-500/15 text-rose-500 border border-rose-400/40 rounded-bl-md'
+                          : isNight
+                            ? 'bg-slate-800/80 text-slate-100 border border-slate-700/80 rounded-bl-md'
+                            : 'bg-white/85 text-slate-800 border border-white/90 rounded-bl-md'
                       }`}
                     >
                       {msg.isError && (
@@ -467,11 +564,21 @@ export function AiCopilotDrawer({
 
               {isLoading && (
                 <div className="flex items-end gap-2">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-sky-100 to-blue-100 border border-sky-200 flex items-center justify-center shrink-0 shadow-xs">
+                  <div
+                    className={`w-8 h-8 rounded-full border flex items-center justify-center shrink-0 shadow-xs ${
+                      isNight ? 'bg-slate-800 border-slate-700' : 'bg-gradient-to-br from-sky-100 to-blue-100 border-sky-200'
+                    }`}
+                  >
                     <AnimatedUthMascot variant="head" mood="thinking" size="xs" />
                   </div>
-                  <div className="bg-white border border-slate-200/80 rounded-2xl rounded-bl-md px-3.5 py-2.5 text-xs text-slate-600 flex items-center gap-2 shadow-xs">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" strokeWidth={1.5} />
+                  <div
+                    className={`border rounded-2xl rounded-bl-md px-3.5 py-2.5 text-xs flex items-center gap-2 shadow-xs ${
+                      isNight
+                        ? 'bg-slate-800/80 border-slate-700 text-slate-200'
+                        : 'bg-white/85 border-white/90 text-slate-600'
+                    }`}
+                  >
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-500" strokeWidth={1.5} />
                     <span>Hướng dẫn viên AI đang tìm đường nhanh nhất...</span>
                   </div>
                 </div>
@@ -480,14 +587,22 @@ export function AiCopilotDrawer({
             </div>
 
             {/* Quick Suggestion Chips */}
-            <div className="px-3 py-2 border-t border-slate-100 bg-white flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <div
+              className={`px-3 py-2 border-t flex items-center gap-1.5 overflow-x-auto no-scrollbar ${
+                isNight ? 'border-slate-700/70 bg-slate-900/35' : 'border-white/70 bg-white/35'
+              }`}
+            >
               {QUICK_PROMPTS.map((prompt) => (
                 <button
                   key={prompt}
                   type="button"
                   disabled={isLoading}
                   onClick={() => void handleSendMessage(prompt)}
-                  className="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 text-[11px] font-semibold border border-slate-200/70 transition cursor-pointer disabled:opacity-50"
+                  className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer disabled:opacity-50 ${
+                    isNight
+                      ? 'bg-slate-800/80 hover:bg-slate-700 text-slate-200 border-slate-700'
+                      : 'bg-white/80 hover:bg-blue-50 hover:text-blue-700 text-slate-600 border-white/90'
+                  }`}
                 >
                   {prompt}
                 </button>
@@ -500,8 +615,28 @@ export function AiCopilotDrawer({
                 e.preventDefault();
                 void handleSendMessage();
               }}
-              className="p-3 border-t border-slate-100 bg-white flex items-center gap-2"
+              className={`p-3 border-t flex items-center gap-2 ${
+                isNight ? 'border-slate-700/70 bg-slate-900/50' : 'border-white/70 bg-white/50'
+              }`}
             >
+              {onOpenWhereAmI && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenWhereAmI();
+                  }}
+                  className={`p-2.5 rounded-2xl border transition cursor-pointer shrink-0 ${
+                    isNight
+                      ? 'bg-slate-800/90 text-sky-300 hover:text-white border-slate-700'
+                      : 'bg-white/80 text-blue-600 hover:bg-blue-50 border-slate-200/80'
+                  }`}
+                  title="Chụp ảnh để AI định vị vị trí hiện tại"
+                >
+                  <Camera className="w-4 h-4" strokeWidth={1.5} />
+                </button>
+              )}
+
               {speechSupported && (
                 <button
                   type="button"
@@ -509,7 +644,9 @@ export function AiCopilotDrawer({
                   className={`p-2.5 rounded-2xl border transition cursor-pointer shrink-0 ${
                     isListening
                       ? 'bg-rose-500 text-white border-rose-500 animate-pulse'
-                      : 'bg-slate-100 text-slate-600 hover:text-blue-600 border-slate-200'
+                      : isNight
+                        ? 'bg-slate-800/90 text-slate-300 hover:text-sky-300 border-slate-700'
+                        : 'bg-white/80 text-slate-600 hover:text-blue-600 border-slate-200/80'
                   }`}
                   title={isListening ? 'Dừng ghi âm' : 'Nói bằng giọng tiếng Việt'}
                 >
@@ -525,14 +662,22 @@ export function AiCopilotDrawer({
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                placeholder="Hỏi đường hoặc mở bản đồ 2D..."
-                className="flex-1 px-3.5 py-2.5 rounded-2xl bg-slate-100 text-slate-900 placeholder:text-slate-400 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:bg-white border border-transparent focus:border-blue-300 transition"
+                placeholder="Hỏi đường, thủ tục SV hoặc mở bản đồ 2D..."
+                className={`flex-1 px-3.5 py-2.5 rounded-2xl text-xs font-medium focus:outline-none focus:ring-2 border transition ${
+                  isNight
+                    ? 'bg-slate-800/85 text-white placeholder:text-slate-400 border-slate-700 focus:border-sky-400 focus:ring-sky-400/25'
+                    : 'bg-white/80 text-slate-900 placeholder:text-slate-400 border-slate-200/70 focus:bg-white focus:border-blue-400 focus:ring-blue-500/25'
+                }`}
               />
 
               <button
                 type="submit"
                 disabled={isLoading || !inputValue.trim()}
-                className="p-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white transition shadow-sm cursor-pointer shrink-0"
+                className={`p-2.5 rounded-2xl transition shadow-sm cursor-pointer shrink-0 disabled:opacity-40 ${
+                  isNight
+                    ? 'bg-sky-400 hover:bg-sky-300 text-slate-950'
+                    : 'bg-blue-600 hover:bg-blue-700 text-white'
+                }`}
                 aria-label="Gửi câu hỏi"
               >
                 <Send className="w-4 h-4" strokeWidth={1.5} />

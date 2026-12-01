@@ -19,11 +19,19 @@ export const CopilotHistoryMessageSchema = z.object({
   content: z.string().min(1).max(2000),
 });
 
+export const CopilotLiveContextSchema = z.object({
+  weatherText: z.string().max(120).optional(),
+  timeOfDay: z.enum(['day', 'sunset', 'night']).optional(),
+  scheduleSummary: z.string().max(400).optional(),
+  crowdSummary: z.string().max(300).optional(),
+});
+
 export const CopilotRequestSchema = z.object({
   message: z.string().trim().min(1, 'Vui lòng nhập câu hỏi hoặc yêu cầu dẫn đường.').max(1000),
   currentCampus: CampusCodeSchema.default('cs1'),
   currentQrCode: z.string().nullable().optional(),
   history: z.array(CopilotHistoryMessageSchema).max(10).optional(),
+  liveContext: CopilotLiveContextSchema.optional(),
 });
 export type CopilotRequest = z.infer<typeof CopilotRequestSchema>;
 
@@ -245,3 +253,68 @@ export const DigitizedFloorPlanSchema = z.object({
   summary: z.string().describe('Tóm tắt ngắn gọn tiếng Việt về số phòng, cầu thang, WC đã nhận diện'),
 });
 export type DigitizedFloorPlan = z.infer<typeof DigitizedFloorPlanSchema>;
+
+// ----------------------------------------------------------------------------
+// MODULE 5: AI Vision "Tôi đang ở đâu?" (Định vị khuôn viên bằng ảnh chụp)
+// ----------------------------------------------------------------------------
+export const WhereAmIRequestSchema = z.object({
+  imageDataUrl: z
+    .string()
+    .min(20, 'Ảnh chụp vị trí không hợp lệ.')
+    .refine(
+      (val) => val.startsWith('data:image/'),
+      'Định dạng ảnh phải là data URL hợp lệ (PNG, JPG, WEBP).'
+    ),
+  hintText: z.string().max(200).optional(),
+});
+export type WhereAmIRequest = z.infer<typeof WhereAmIRequestSchema>;
+
+export const WhereAmIResponseSchema = z.object({
+  detectedCampus: CampusCodeSchema.default('cs1'),
+  buildingCode: z
+    .string()
+    .nullable()
+    .describe('Mã tòa nhà xác định được (toa_a, toa_b, toa_c, toa_d, toa_e, toa_f, toa_k hoặc null)'),
+  buildingName: z.string().describe('Tên tòa nhà hoặc khu vực phát hiện được'),
+  floorLevel: z.number().int().min(0).max(6).nullable().describe('Tầng ước lượng (0 = Tầng Trệt)'),
+  nearbyRoomCode: z.string().nullable().describe('Mã phòng gần nhất nhìn thấy trong ảnh nếu có (VD: B302, C101)'),
+  confidence: z.enum(['HIGH', 'MEDIUM', 'LOW']),
+  explanation: z.string().describe('Giải thích ngắn gọn dấu hiệu nhận diện được trong ảnh (tiếng Việt)'),
+  nextTip: z.string().describe('Gợi ý bước tiếp theo cho sinh viên (VD: rẽ trái vào cầu thang, hoặc mở bản đồ 2D)'),
+});
+export type WhereAmIResponse = z.infer<typeof WhereAmIResponseSchema>;
+
+// ----------------------------------------------------------------------------
+// MODULE 6: AI Notice-to-Map (Đọc tin nhắn Zalo / Email đổi phòng / Lịch thi)
+// ----------------------------------------------------------------------------
+export const NoticeParseRequestSchema = z.object({
+  noticeText: z
+    .string()
+    .trim()
+    .min(5, 'Vui lòng dán nội dung tin nhắn hoặc thông báo đổi phòng.')
+    .max(2500),
+});
+export type NoticeParseRequest = z.infer<typeof NoticeParseRequestSchema>;
+
+export const RawNoticeExtractSchema = z.object({
+  summary: z.string().describe('Tóm tắt ngắn gọn nội dung thông báo trong 1 câu tiếng Việt'),
+  alertTag: z
+    .enum(['ROOM_CHANGE', 'EXAM', 'SCHEDULE', 'EVENT'])
+    .describe('Loại thông báo: đổi phòng, lịch thi, lịch học, hay sự kiện'),
+  items: z.array(
+    z.object({
+      subject: z.string().describe('Tên môn học / sự kiện tiếng Việt'),
+      timeSlot: z.string().describe('Khung giờ hoặc buổi (VD: "Hôm nay • 13:30 - 16:00")'),
+      rawRoomCode: z.string().describe('Mã phòng đích mới nhất cần đi tới (VD: C204, B302, D501)'),
+    })
+  ),
+  reminder: z.string().optional().describe('Lời nhắc quan trọng (VD: mang thẻ SV, đi sớm 10 phút)'),
+});
+
+export const NoticeParseResponseSchema = z.object({
+  summary: z.string(),
+  alertTag: z.enum(['ROOM_CHANGE', 'EXAM', 'SCHEDULE', 'EVENT']),
+  items: z.array(MatchedScheduleItemSchema),
+  reminder: z.string().optional(),
+});
+export type NoticeParseResponse = z.infer<typeof NoticeParseResponseSchema>;

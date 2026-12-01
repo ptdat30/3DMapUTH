@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { generateText, tool } from 'ai';
+import { generateText, stepCountIs, tool } from 'ai';
 import {
   isGeminiConfigured,
   resolveAiRouteError,
@@ -15,13 +15,35 @@ import {
   OpenNavigationFlowToolInputSchema,
 } from '@/lib/ai/schemas';
 import { buildCampusKnowledgeContext, matchRoomFromCatalog } from '@/lib/ai/roomMatcher';
+import { buildUthProceduresContext, matchLocalProcedureFallback } from '@/data/uthProcedures';
 
 /**
  * Bộ điều hướng AI cục bộ (Offline Fallback) khi thành viên nhóm chưa cài GEMINI_API_KEY.
  * Tự động nhận diện mã phòng, địa điểm đặc biệt UTH & lệnh mở bản đồ 2D.
  */
-function runLocalSpatialFallback(message: string, currentCampus: CampusCode): CopilotResponse {
+function runLocalSpatialFallback(
+  message: string,
+  currentCampus: CampusCode,
+  weatherText?: string
+): CopilotResponse {
   const lower = message.toLowerCase();
+
+  // 0. Hỏi thời tiết hoặc tránh mưa/nắng trực tiếp
+  if (lower.includes('thời tiết') || lower.includes('mưa') || lower.includes('nắng') || lower.includes('nhiệt độ')) {
+    const info = weatherText
+      ? `Thời tiết thực tế tại khuôn viên UTH hiện tại là ${weatherText}.`
+      : 'Hiện chưa tải được nhiệt độ trực tiếp, bạn nhớ kiểm tra bầu trời bên ngoài nhé.';
+    return {
+      reply: `${info} Nếu trời nắng gắt hoặc mưa, bạn nên di chuyển bám theo sảnh Tòa A và hành lang nối giữa Tòa B – Tòa C để hạn chế ra sân giữa nhé!`,
+      actions: [],
+    };
+  }
+
+  // 0.5. Tư vấn thủ tục hành chính sinh viên UTH gắn liền bản đồ
+  const procHit = matchLocalProcedureFallback(message);
+  if (procHit) {
+    return procHit;
+  }
 
   // 1. Địa điểm tiện ích đặc biệt CS1
   if (lower.includes('tư vấn') || lower.includes('tuyển sinh')) {
@@ -169,37 +191,65 @@ export async function POST(request: Request) {
 
     // Nếu chưa cấu hình GEMINI_API_KEY (thành viên kéo repo về chạy local), dùng bộ điều hướng AI cục bộ
     if (!isGeminiConfigured(request)) {
-      return NextResponse.json(runLocalSpatialFallback(parsed.message, parsed.currentCampus));
+      return NextResponse.json(
+        runLocalSpatialFallback(parsed.message, parsed.currentCampus, parsed.liveContext?.weatherText)
+      );
     }
 
     const collectedActions: CopilotAction[] = [];
 
+    const liveLines: string[] = [];
+    if (parsed.liveContext?.timeOfDay) {
+      const todLabel =
+        parsed.liveContext.timeOfDay === 'night'
+          ? 'Ban đêm'
+          : parsed.liveContext.timeOfDay === 'sunset'
+            ? 'Hoàng hôn / Chiều muộn'
+            : 'Ban ngày';
+      liveLines.push(`- Khung giờ hiện tại: ${todLabel}`);
+    }
+    if (parsed.liveContext?.weatherText) {
+      liveLines.push(`- Thời tiết thực tế tại UTH: ${parsed.liveContext.weatherText}`);
+    }
+    if (parsed.liveContext?.crowdSummary) {
+      liveLines.push(`- Mật độ người / WiFi theo tòa nhà: ${parsed.liveContext.crowdSummary}`);
+    }
+    if (parsed.liveContext?.scheduleSummary) {
+      liveLines.push(`- Lịch học hôm nay của sinh viên: ${parsed.liveContext.scheduleSummary}`);
+    }
+    const liveContextBlock =
+      liveLines.length > 0 ? `\nNGỮ CẢNH THỜI GIAN THỰC TẠI KHUÔN VIÊN:\n${liveLines.join('\n')}\n` : '';
+
     // Kế hoạch logic:
-    // 1. Nạp ngữ cảnh không gian UTH CS1 & CS3 từ JSON/TS cục bộ (không phụ thuộc DB).
-    // 2. Định nghĩa 3 tool Zod-validated cho Gemini chọn gọi khi sinh viên hỏi đường/mở sơ đồ.
+    // 1. Nạp ngữ cảnh không gian UTH CS1 & CS3 + Cẩm nang thủ tục sinh viên + ngữ cảnh thời gian thực.
+    // 2. Định nghĩa 3 tool Zod-validated cho Gemini chọn gọi khi sinh viên hỏi đường/thủ tục/mở sơ đồ.
     // 3. Gom các tool calls thành mảng actions có kiểu chặt chẽ để client dispatch vào Zustand.
     const systemPrompt = `
-Bạn là UTH Spatial AI Co-Pilot — trợ lý hướng dẫn bản đồ chuyên biệt của Trường Đại học Giao thông Vận tải TP.HCM (UTH).
+Bạn là UTH Spatial AI Co-Pilot — trợ lý hướng dẫn bản đồ và thủ tục sinh viên chuyên biệt của Trường Đại học Giao thông Vận tải TP.HCM (UTH).
 Người dùng hiện đang ở cơ sở: ${parsed.currentCampus.toUpperCase()}${
       parsed.currentQrCode ? ` (Vị trí quét QR hiện tại: ${parsed.currentQrCode})` : ''
     }.
 
 ${buildCampusKnowledgeContext()}
 
+${buildUthProceduresContext()}
+${liveContextBlock}
 PHẠM VI HOẠT ĐỘNG BẮT BUỘC (STRICT GUARDRAIL):
-- Bạn CHỈ ĐƯỢC PHÉP trả lời và hỗ trợ các câu hỏi liên quan trực tiếp đến: tìm đường, tìm phòng học, vị trí tòa nhà, cổng vào, cầu thang, thang máy, tiện ích trong trường (căn tin, thư viện, phòng Gym, tư vấn tuyển sinh, WC, bãi xe...), mở bản đồ 2D/3D, quét thời khóa biểu tại khuôn viên UTH (Cơ sở 1 & Cơ sở 3) và lời chào hỏi xã giao ngắn gọn.
-- TUYỆT ĐỐI TỪ CHỐI mọi yêu cầu không liên quan đến dẫn đường và bản đồ UTH (ví dụ: viết code, lập trình, giải toán/bài tập, viết văn, dịch thuật, hỏi kiến thức tổng quát, trò chuyện ngoài lề...).
-- Khi gặp câu hỏi ngoài phạm vi: KHÔNG thực hiện yêu cầu đó, KHÔNG đưa ra code hay lời giải. Hãy từ chối khéo léo, vui vẻ trong 1–2 câu theo đúng vai hướng dẫn viên UTH (VD: "Mình là hướng dẫn viên bản đồ UTH nên chỉ hỗ trợ tìm phòng và chỉ đường trong khuôn viên trường thôi nè! Bạn đang cần tìm tòa nhà hay phòng học nào để mình dẫn đi nhé?") và KHÔNG gọi bất kỳ tool nào.
+- Bạn CHỈ ĐƯỢC PHÉP trả lời và hỗ trợ các câu hỏi liên quan trực tiếp đến: tìm đường, tìm phòng học, vị trí tòa nhà, cổng vào, cầu thang, thang máy, tiện ích trong trường (căn tin, thư viện, phòng Gym, tư vấn tuyển sinh, WC, bãi xe...), thủ tục hành chính sinh viên UTH (xác nhận SV, học phí, bảng điểm, phúc khảo, bảo lưu, làm lại thẻ SV, BHYT, thẻ thư viện...), thời tiết/độ đông trong khuôn viên, mở bản đồ 2D/3D, quét thời khóa biểu tại khuôn viên UTH và lời chào hỏi xã giao ngắn gọn.
+- TUYỆT ĐỐI TỪ CHỐI mọi yêu cầu không liên quan đến UTH (ví dụ: viết code, giải toán/bài tập, viết văn, dịch thuật, trò chuyện ngoài lề...).
+- Khi gặp câu hỏi ngoài phạm vi: từ chối khéo léo trong 1–2 câu theo đúng vai hướng dẫn viên UTH và KHÔNG gọi tool nào.
 
 QUY TẮC TRẢ LỜI & GỌI CÔNG CỤ:
-1. Trả lời bằng tiếng Việt thân thiện, ngắn gọn (2–4 câu), văn bản thuần tự nhiên. KHÔNG dùng ký hiệu Markdown thô như **, ###, \`\`\` hay LaTeX $...$.
-2. Nếu sinh viên hỏi đường đến 1 phòng học hoặc địa điểm cụ thể (VD: "tư vấn tuyển sinh", "căn tin", "phòng gym", "thư viện", "C101", "B.302", "D.501", "K201"):
-   → BẮT BUỘC gọi tool openNavigationFlow với đúng campus, buildingCode, roomCode và suggestedGate gần nhất.
-3. Nếu sinh viên yêu cầu xem thẳng bản đồ 2D của 1 tòa/tầng/cánh (VD: "Mở sơ đồ tầng 2 cánh Đông Tòa B", "Xem bản đồ 2D Tầng 3 Tòa C"):
-   → BẮT BUỘC gọi tool openBuilding2DMap với đúng buildingCode, floorLevel, highlightRoomCode (nếu có) và wing (nếu là Tòa B).
-4. Nếu sinh viên chỉ muốn xem vị trí tổng quan 1 tòa nhà trên bản đồ 3D (VD: "Tòa D nằm ở đâu?"):
+1. Trả lời bằng tiếng Việt thân thiện, ngắn gọn (2–5 câu), văn bản thuần tự nhiên. KHÔNG dùng ký hiệu Markdown thô như **, ###, \`\`\` hay LaTeX $...$.
+2. Nếu sinh viên hỏi thủ tục hành chính (VD: xin giấy xác nhận SV, đóng học phí, phúc khảo, bảng điểm, làm lại thẻ SV, thẻ thư viện...):
+   → Nêu rõ tên phòng ban, giờ làm việc, giấy tờ cần mang, quy trình ngắn gọn VÀ BẮT BUỘC gọi tool openNavigationFlow dẫn tới đúng tòa nhà/phòng ban đó!
+3. Nếu sinh viên hỏi đường đến phòng học/tiện ích (VD: tư vấn tuyển sinh, căn tin, phòng gym, thư viện, C101, B302...):
+   → BẮT BUỘC gọi tool openNavigationFlow với đúng campus, buildingCode, roomCode và suggestedGate gần nhất (nhắc thêm nếu trời đang mưa hoặc nắng gắt theo ngữ cảnh thời tiết).
+4. Nếu sinh viên yêu cầu xem thẳng bản đồ 2D của 1 tòa/tầng/cánh:
+   → BẮT BUỘC gọi tool openBuilding2DMap.
+5. Nếu sinh viên chỉ muốn xem vị trí tổng quan 1 tòa nhà trên bản đồ 3D:
    → Gọi tool highlightBuilding.
-5. Không bịa đặt phòng không tồn tại. Nếu không chắc mã phòng, ưu tiên dẫn tới tòa nhà hoặc phòng chức năng gần nhất và giải thích rõ.
+6. Không bịa đặt phòng không tồn tại.
 `.trim();
 
     const conversationHistory = (parsed.history ?? []).map((msg) => ({
@@ -212,6 +262,7 @@ QUY TẮC TRẢ LỜI & GỌI CÔNG CỤ:
       return generateText({
         model,
         system: systemPrompt,
+        stopWhen: stepCountIs(2),
         messages: [
           ...conversationHistory,
           {
@@ -275,22 +326,27 @@ QUY TẮC TRẢ LỜI & GỌI CÔNG CỤ:
       });
     });
 
-    // Nếu model chỉ gọi tool mà không sinh text, tạo lời phản hồi tiếng Việt rõ ràng từ action
+    // Nếu model chỉ gọi tool mà không sinh text, ưu tiên giải thích chi tiết từ cẩm nang thủ tục hoặc action
     let replyText = result.text.trim();
     if (!replyText && collectedActions.length > 0) {
-      const firstAction = collectedActions[0];
-      if (firstAction.type === 'openNavigationFlow') {
-        replyText = `Đã kích hoạt dẫn đường tới ${firstAction.payload.roomCode} (${firstAction.payload.buildingCode.toUpperCase()})${
-          firstAction.payload.suggestedGate ? ` — gợi ý vào từ ${firstAction.payload.suggestedGate}` : ''
-        }.`;
-      } else if (firstAction.type === 'openBuilding2DMap') {
-        const floorText =
-          firstAction.payload.floorLevel === 0
-            ? 'Tầng Trệt'
-            : `Tầng ${firstAction.payload.floorLevel}`;
-        replyText = `Đã mở trực tiếp bản đồ 2D ${firstAction.payload.buildingCode.toUpperCase()} — ${floorText}.`;
+      const procFallback = matchLocalProcedureFallback(parsed.message);
+      if (procFallback) {
+        replyText = procFallback.reply;
       } else {
-        replyText = `Đã xoay camera 3D và làm nổi bật ${firstAction.payload.buildingCode.toUpperCase()}.`;
+        const firstAction = collectedActions[0];
+        if (firstAction.type === 'openNavigationFlow') {
+          replyText = `Đã kích hoạt dẫn đường tới ${firstAction.payload.roomCode} (${firstAction.payload.buildingCode.toUpperCase()})${
+            firstAction.payload.suggestedGate ? ` — gợi ý vào từ ${firstAction.payload.suggestedGate}` : ''
+          }.`;
+        } else if (firstAction.type === 'openBuilding2DMap') {
+          const floorText =
+            firstAction.payload.floorLevel === 0
+              ? 'Tầng Trệt'
+              : `Tầng ${firstAction.payload.floorLevel}`;
+          replyText = `Đã mở trực tiếp bản đồ 2D ${firstAction.payload.buildingCode.toUpperCase()} — ${floorText}.`;
+        } else {
+          replyText = `Đã xoay camera 3D và làm nổi bật ${firstAction.payload.buildingCode.toUpperCase()}.`;
+        }
       }
     }
 
