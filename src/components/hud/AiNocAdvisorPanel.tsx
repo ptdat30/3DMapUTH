@@ -153,53 +153,63 @@ export function AiNocAdvisorPanel() {
   );
 
   return (
-    <div className="fixed bottom-24 left-3 sm:left-1/2 sm:-translate-x-1/2 sm:bottom-28 z-30 pointer-events-auto w-[calc(100vw-24px)] max-w-[400px]">
-      <div className="rounded-2xl bg-slate-950/92 backdrop-blur-xl border border-cyan-500/40 shadow-[0_12px_40px_rgba(6,182,212,0.22)] text-slate-100 overflow-hidden">
+    <div
+      className={`fixed left-1/2 -translate-x-1/2 z-30 pointer-events-auto transition-all ${
+        isExpanded
+          ? 'bottom-[76px] md:bottom-[104px] w-[calc(100vw-20px)] max-w-[400px]'
+          : 'bottom-[76px] md:bottom-[104px] w-auto'
+      }`}
+    >
+      <div className="rounded-2xl bg-slate-950/94 sm:backdrop-blur-xl border border-cyan-500/45 shadow-[0_10px_32px_rgba(6,182,212,0.22)] text-slate-100 overflow-hidden">
         {/* Compact Control Bar */}
-        <div className="px-3 py-2 flex items-center justify-between gap-2 bg-gradient-to-r from-cyan-950/80 via-slate-900/90 to-slate-950">
-          <div className="flex items-center gap-2">
-            <AnimatedUthMascot
-              variant="badge"
-              mood={
-                isAnalyzing
-                  ? 'thinking'
-                  : analysis?.severity === 'CRITICAL'
-                  ? 'alert'
-                  : analysis
-                  ? 'celebrate'
-                  : 'idle'
-              }
-              autonomous={!isAnalyzing && !analysis}
-              size="xs"
-              showEmote
-              showSparkles={Boolean(analysis)}
-            />
+        <div className="px-2 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 sm:gap-2 bg-gradient-to-r from-cyan-950/80 via-slate-900/90 to-slate-950">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="hidden sm:block">
+              <AnimatedUthMascot
+                variant="badge"
+                mood={
+                  isAnalyzing
+                    ? 'thinking'
+                    : analysis?.severity === 'CRITICAL'
+                    ? 'alert'
+                    : analysis
+                    ? 'celebrate'
+                    : 'idle'
+                }
+                autonomous={!isAnalyzing && !analysis}
+                size="xs"
+                showEmote
+                showSparkles={Boolean(analysis)}
+              />
+            </div>
             <button
               type="button"
               onClick={() => void runAnalysis()}
               disabled={isAnalyzing}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:bg-cyan-800 text-slate-950 text-xs font-extrabold transition cursor-pointer shadow-sm"
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:bg-cyan-800 text-slate-950 text-[11px] sm:text-xs font-extrabold transition cursor-pointer shadow-sm whitespace-nowrap"
             >
               {isAnalyzing ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={2} />
               ) : (
-                <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
               )}
-              <span>AI Chẩn đoán nhanh</span>
+              <span className="sm:hidden">AI NOC</span>
+              <span className="hidden sm:inline">AI Chẩn đoán</span>
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => setIsExpanded((prev) => !prev)}
-            className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/15 transition cursor-pointer"
+            className="flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-lg text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500/15 transition cursor-pointer whitespace-nowrap"
+            aria-label={isExpanded ? 'Thu gọn AI NOC' : 'Mở rộng AI NOC'}
           >
-            <Activity className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span>NOC AI</span>
+            <Activity className="w-3.5 h-3.5 hidden sm:inline" strokeWidth={1.5} />
+            <span className="hidden sm:inline">NOC AI</span>
             {isExpanded ? (
-              <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.75} />
             ) : (
-              <ChevronUp className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <ChevronUp className="w-3.5 h-3.5" strokeWidth={1.75} />
             )}
           </button>
         </div>

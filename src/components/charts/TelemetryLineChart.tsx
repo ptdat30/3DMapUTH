@@ -83,7 +83,7 @@ export function TelemetryLineChart() {
         <svg
           ref={svgRef}
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-22"
+          className="w-full h-12"
           onClick={handleScrub}
         >
           {/* Baseline */}
