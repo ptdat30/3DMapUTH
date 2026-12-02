@@ -229,7 +229,7 @@ function AdminPortalContent() {
 
   if (!authenticated) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex items-center justify-center p-4 font-sans">
+      <div className="h-[100dvh] overflow-y-auto select-text bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex items-center justify-center p-4 font-sans">
         <div className="w-full max-w-sm bg-white/95 backdrop-blur-xl rounded-[28px] p-6 sm:p-7 shadow-2xl border border-white/60 space-y-5">
           <div className="flex flex-col items-center text-center space-y-2">
             <div className="w-14 h-14 rounded-2xl bg-slate-950 flex items-center justify-center shadow-lg">
@@ -301,7 +301,7 @@ function AdminPortalContent() {
   const backendMeta = BACKEND_LABEL[backend];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
+    <div className="h-[100dvh] overflow-y-auto select-text bg-slate-50 text-slate-900 font-sans print:h-auto print:overflow-visible">
       {/* Top Navigation Shell */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 print:hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
