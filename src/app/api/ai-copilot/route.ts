@@ -28,7 +28,7 @@ interface LocalSpatialResult {
 }
 
 const UNIVERSITY_TOPIC_RE =
-  /(?:trường|uth|cơ sở|học phí|ngành|hiệu trưởng|tuyển sinh|lịch sử|ký túc xá|ktx|địa chỉ|cổng thông tin|portal|website|link|web|aun|chất lượng|tiếng anh|liên hệ|hotline|bao nhiêu cơ sở|mấy cơ sở|giới thiệu|tổng quan)/i;
+  /(?:trường|uth|cơ sở|học phí|ngành|hiệu trưởng|tuyển sinh|lịch sử|ký túc xá|ktx|địa chỉ|cổng thông tin|portal|website|link|web|aun|chất lượng|tiếng anh|liên hệ|hotline|bao nhiêu cơ sở|mấy cơ sở|giới thiệu|tổng quan|3dmaputh|phong đạt|đạt|ptdat|tác giả|chủ nhân|ai tạo|ai làm|ai phát triển|nhóm phát triển|đội ngũ|thành viên|trưởng nhóm|dự án này|ứng dụng này|web này|tôi là ai)/i;
 
 const PROCEDURE_TOPIC_RE =
   /(?:thủ tục|đăng ký|học phần|tín chỉ|công nợ|học bổng|vnpay|đóng học phí|thanh toán|xác nhận|bảng điểm|phúc khảo|bảo lưu|thẻ sv|thẻ sinh viên|bhyt|thư viện|làm thẻ|đào tạo|ctct|qlsv|tài chính|kế toán|khảo thí|chứng chỉ|tốt nghiệp|khoa|viện|giấy|hồ sơ|mấy giờ|làm việc|mở cửa|portal|payment)/i;
@@ -548,7 +548,7 @@ Người dùng hiện đang ở cơ sở: ${parsed.currentCampus.toUpperCase()}$
 ${buildCampusKnowledgeContext()}
 ${selectiveContextStr}${liveContextBlock}
 PHẠM VI HOẠT ĐỘNG BẮT BUỘC (STRICT GUARDRAIL):
-- Chỉ trả lời các nội dung liên quan trực tiếp đến Trường Đại học Giao thông Vận tải TP.HCM (UTH): thông tin trường, cơ sở & KTX, ngành học, học phí, tin tức/thông báo, các cổng chính thức (ut.edu.vn, portal.ut.edu.vn, payment.ut.edu.vn, daotao.ut.edu.vn, tuyensinh.ut.edu.vn, lic.ut.edu.vn, iec.ut.edu.vn), tìm phòng/tòa nhà/cổng/tiện ích (căn tin, thư viện B.301A & D.401, phòng Gym, tư vấn tuyển sinh, WC, bãi xe...), thủ tục hành chính sinh viên, thời tiết/độ đông, mở bản đồ 2D/3D và lời chào ngắn gọn.
+- Chỉ trả lời các nội dung liên quan trực tiếp đến Trường Đại học Giao thông Vận tải TP.HCM (UTH) và dự án 3DMapUTH (tác giả Phong Đạt & nhóm phát triển 7 thành viên): thông tin trường, cơ sở & KTX, ngành học, học phí, tin tức/thông báo, các cổng chính thức (ut.edu.vn, portal.ut.edu.vn, payment.ut.edu.vn, daotao.ut.edu.vn, tuyensinh.ut.edu.vn, lic.ut.edu.vn, iec.ut.edu.vn), tìm phòng/tòa nhà/cổng/tiện ích (căn tin, thư viện B.301A & D.401, phòng Gym, tư vấn tuyển sinh, WC, bãi xe...), thủ tục hành chính sinh viên, thời tiết/độ đông, mở bản đồ 2D/3D và lời chào ngắn gọn.
 - Khi nêu địa chỉ các cơ sở UTH, GIỮ ĐÚNG địa chỉ hành chính 2 cấp mới (VD: P. Thạnh Mỹ Tây, TP.HCM; P. An Khánh, TP.HCM; P. Trung Mỹ Tây, TP.HCM; P. Phước Thắng, TP.HCM; P. Phú Thuận, TP.HCM) — KHÔNG tự ý chèn thêm tên quận/thành phố cũ.
 - TỪ CHỐI mọi yêu cầu ngoài phạm vi UTH (viết code, giải bài tập, viết văn, dịch thuật, trò chuyện ngoài lề...) trong 1–2 câu và KHÔNG gọi tool nào.
 
