@@ -78,6 +78,187 @@ function buildUrbanContextBlocks(): CityBlockSpec[] {
   return blocks;
 }
 
+interface CityWindowUniforms {
+  uWindowGlow: { value: number };
+  uTwinMode: { value: number };
+  uTime: { value: number };
+}
+
+/**
+ * Tạo vật liệu MeshStandardMaterial cho dãy nhà đô thị xung quanh UTH:
+ * - Ban ngày: khối kiến trúc mờ tối giản (Apple Maps 3D).
+ * - Hoàng hôn / Ban đêm: bật ánh đèn cửa sổ tính theo tọa độ thực (World-Space meters)
+ *   không kéo giãn UV, không sáng trên mái nhà, chừa viền góc/chân tường gọn gàng,
+ *   phối tông vàng ấm / hổ phách / trắng ngà / đèn phòng mát (0 draw call phát sinh).
+ */
+function createUrbanCityWindowMaterial(): {
+  material: THREE.MeshStandardMaterial;
+  updateMood: (timeOfDay: CampusTimeOfDay, isTwinMode: boolean) => void;
+  updateTime: (elapsedSec: number) => void;
+  dispose: () => void;
+} {
+  const uniforms: CityWindowUniforms = {
+    uWindowGlow: { value: 0 },
+    uTwinMode: { value: 0 },
+    uTime: { value: 0 },
+  };
+
+  const material = new THREE.MeshStandardMaterial({
+    roughness: 0.88,
+    metalness: 0.04,
+  });
+
+  material.customProgramCacheKey = () => 'uth-urban-city-windows-v1';
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindowGlow = uniforms.uWindowGlow;
+    shader.uniforms.uTwinMode = uniforms.uTwinMode;
+    shader.uniforms.uTime = uniforms.uTime;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vCityWorldPos;
+        varying vec3 vCityLocalPos;
+        varying vec3 vCityNormal;
+        varying vec2 vCityCenterXZ;
+        `
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vec4 cityWp = vec4(transformed, 1.0);
+        vec4 cityCenter = vec4(0.0, 0.0, 0.0, 1.0);
+        #ifdef USE_INSTANCING
+          cityWp = instanceMatrix * cityWp;
+          cityCenter = instanceMatrix * cityCenter;
+        #endif
+        cityWp = modelMatrix * cityWp;
+        cityCenter = modelMatrix * cityCenter;
+        vCityWorldPos = cityWp.xyz;
+        vCityLocalPos = position;
+        vCityNormal = normal;
+        vCityCenterXZ = cityCenter.xz;
+        `
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uWindowGlow;
+        uniform float uTwinMode;
+        uniform float uTime;
+        varying vec3 vCityWorldPos;
+        varying vec3 vCityLocalPos;
+        varying vec3 vCityNormal;
+        varying vec2 vCityCenterXZ;
+
+        float cityHash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.53);
+          return fract(p.x * p.y);
+        }
+        `
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        if (uWindowGlow > 0.01 && abs(vCityNormal.y) < 0.5) {
+          // Chừa viền mép góc tường, tầng trệt & lan can mái để ô cửa sổ sắc nét như kiến trúc thật
+          float horizLocal = abs(vCityNormal.x) > 0.5 ? vCityLocalPos.z : vCityLocalPos.x;
+          float marginMask =
+            smoothstep(0.45, 0.40, abs(horizLocal)) *
+            smoothstep(0.44, 0.39, vCityLocalPos.y) *
+            smoothstep(-0.44, -0.36, vCityLocalPos.y) *
+            smoothstep(0.85, 1.45, vCityWorldPos.y);
+
+          if (marginMask > 0.01) {
+            // Kích thước chuẩn thực tế: mỗi tầng cao 2.4m, mỗi khoang cửa sổ rộng 1.85m
+            float faceCoord = abs(vCityNormal.x) > 0.5
+              ? (vCityWorldPos.z - vCityCenterXZ.y)
+              : (vCityWorldPos.x - vCityCenterXZ.x);
+
+            vec2 grid = vec2(faceCoord / 1.85, vCityWorldPos.y / 2.4);
+            vec2 cellId = floor(grid);
+            vec2 cellUv = fract(grid);
+
+            // Hình chữ nhật khung cửa sổ bo gọn chống răng cưa
+            float winX = smoothstep(0.14, 0.21, cellUv.x) * smoothstep(0.86, 0.79, cellUv.x);
+            float winY = smoothstep(0.20, 0.28, cellUv.y) * smoothstep(0.84, 0.76, cellUv.y);
+            float winMask = winX * winY * marginMask;
+
+            // Hạt giống ngẫu nhiên riêng từng tòa + từng mặt + từng ô phòng
+            float faceId = (vCityNormal.x > 0.5 ? 1.0 : 0.0)
+              + (vCityNormal.x < -0.5 ? 2.0 : 0.0)
+              + (vCityNormal.z > 0.5 ? 3.0 : 0.0)
+              + (vCityNormal.z < -0.5 ? 4.0 : 0.0);
+            vec2 bldSeed = floor(vCityCenterXZ * 0.5) + vec2(faceId * 13.7, faceId * 7.3);
+
+            float roomRnd = cityHash21(cellId + bldSeed);
+            float floorRnd = cityHash21(vec2(cellId.y, bldSeed.x * 0.37 + bldSeed.y * 0.19));
+            float tintRnd = cityHash21(cellId * 1.9 + bldSeed * 2.3);
+
+            // ~46% ô cửa sổ có đèn bật tự nhiên (một số tầng đông đèn hơn tạo cảm giác đô thị sống động)
+            float litThreshold = mix(0.58, 0.42, floorRnd);
+            float isLit = step(litThreshold, roomRnd);
+
+            // Độ sáng đèn chuyển êm từ trần phòng xuống bệ cửa + nhấp nháy siêu nhẹ ở vài căn hộ
+            float interiorGrad = mix(0.72, 1.15, cellUv.y);
+            float subtleBreath = 0.92 + 0.08 * sin(uTime * 0.65 + roomRnd * 62.83);
+
+            // Bảng màu đèn đô thị Sài Gòn về đêm: vàng ấm, hổ phách, trắng ngà & một ít đèn văn phòng mát
+            vec3 warmGold = vec3(1.0, 0.79, 0.42);
+            vec3 cozyAmber = vec3(0.98, 0.63, 0.26);
+            vec3 softIvory = vec3(1.0, 0.93, 0.78);
+            vec3 coolLed = vec3(0.76, 0.90, 1.0);
+
+            vec3 winColor = tintRnd < 0.42
+              ? warmGold
+              : (tintRnd < 0.70 ? cozyAmber : (tintRnd < 0.87 ? softIvory : coolLed));
+
+            // Ở chế độ Digital Twin NOC, chuyển sang tông xanh cyan công nghệ dịu mắt
+            vec3 twinCyan = mix(vec3(0.14, 0.72, 0.98), vec3(0.45, 0.90, 1.0), tintRnd);
+            winColor = mix(winColor, twinCyan, uTwinMode);
+
+            // Kính cửa tối mờ nhẹ cho các ô không bật đèn giúp khối nhà có chiều sâu kiến trúc
+            vec3 unlitGlass = mix(vec3(0.03, 0.05, 0.09), vec3(0.02, 0.08, 0.14), uTwinMode);
+            vec3 finalWin = mix(unlitGlass, winColor * interiorGrad * subtleBreath * uWindowGlow, isLit);
+
+            totalEmissiveRadiance += finalWin * winMask;
+          }
+        }
+        `
+      );
+  };
+
+  return {
+    material,
+    updateMood: (timeOfDay: CampusTimeOfDay, isTwinMode: boolean) => {
+      uniforms.uTwinMode.value = isTwinMode ? 1.0 : 0.0;
+      uniforms.uWindowGlow.value = isTwinMode
+        ? 0.65
+        : timeOfDay === 'night'
+          ? 1.65
+          : timeOfDay === 'sunset'
+            ? 0.48
+            : 0.0;
+      material.transparent = isTwinMode;
+      material.opacity = isTwinMode ? 0.72 : 1.0;
+      material.needsUpdate = true;
+    },
+    updateTime: (elapsedSec: number) => {
+      if (uniforms.uWindowGlow.value > 0.01) {
+        uniforms.uTime.value = elapsedSec;
+      }
+    },
+    dispose: () => {
+      material.dispose();
+    },
+  };
+}
+
 function UrbanContextCity({
   timeOfDay,
   isTwinMode,
@@ -87,6 +268,21 @@ function UrbanContextCity({
 }) {
   const blocks = useMemo(() => buildUrbanContextBlocks(), []);
   const meshRef = useRef<THREE.InstancedMesh>(null);
+  const cityShader = useMemo(() => createUrbanCityWindowMaterial(), []);
+
+  useEffect(() => {
+    return () => {
+      cityShader.dispose();
+    };
+  }, [cityShader]);
+
+  useEffect(() => {
+    cityShader.updateMood(timeOfDay, isTwinMode);
+  }, [timeOfDay, isTwinMode, cityShader]);
+
+  useFrame(({ clock }) => {
+    cityShader.updateTime(clock.getElapsedTime());
+  });
 
   useEffect(() => {
     const mesh = meshRef.current;
@@ -103,7 +299,7 @@ function UrbanContextCity({
       if (isTwinMode) {
         color.set('#0f172a').offsetHSL(0.01, 0, b.shade * 0.05);
       } else if (timeOfDay === 'night') {
-        color.set('#1e293b').offsetHSL(0.01, 0.02, b.shade * 0.06);
+        color.set('#141e33').offsetHSL(0.01, 0.03, b.shade * 0.05);
       } else if (timeOfDay === 'sunset') {
         color.set('#e2d9d3').offsetHSL(0, 0, (b.shade - 0.5) * 0.08);
       } else {
@@ -117,14 +313,13 @@ function UrbanContextCity({
   }, [blocks, timeOfDay, isTwinMode]);
 
   return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, blocks.length]} receiveShadow>
+    <instancedMesh
+      ref={meshRef}
+      args={[undefined, undefined, blocks.length]}
+      material={cityShader.material}
+      receiveShadow
+    >
       <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial
-        roughness={0.88}
-        metalness={0.04}
-        transparent={isTwinMode}
-        opacity={isTwinMode ? 0.65 : 1}
-      />
     </instancedMesh>
   );
 }
