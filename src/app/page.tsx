@@ -53,10 +53,6 @@ const AiWhereAmIModal = dynamic(
   () => import('@/components/ui/AiWhereAmIModal').then((m) => m.AiWhereAmIModal),
   { ssr: false }
 );
-const AiNoticeParserModal = dynamic(
-  () => import('@/components/ui/AiNoticeParserModal').then((m) => m.AiNoticeParserModal),
-  { ssr: false }
-);
 const AiGuidedTourBar = dynamic(
   () => import('@/components/ui/AiGuidedTourBar').then((m) => m.AiGuidedTourBar),
   { ssr: false }
@@ -67,6 +63,10 @@ const WebArCompassModal = dynamic(
 );
 const StudentFeedbackModal = dynamic(
   () => import('@/components/ui/StudentFeedbackModal').then((m) => m.StudentFeedbackModal),
+  { ssr: false }
+);
+const UthLiveNewsModal = dynamic(
+  () => import('@/components/ui/UthLiveNewsModal').then((m) => m.UthLiveNewsModal),
   { ssr: false }
 );
 
@@ -173,10 +173,10 @@ function NavigationAppContent() {
   const [showAiCopilot, setShowAiCopilot] = useState(false);
   const [showScheduleScanner, setShowScheduleScanner] = useState(false);
   const [showWhereAmI, setShowWhereAmI] = useState(false);
-  const [showNoticeParser, setShowNoticeParser] = useState(false);
   const [isAiTourActive, setIsAiTourActive] = useState(false);
   const [isLauncherOpen, setIsLauncherOpen] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [showLiveNewsModal, setShowLiveNewsModal] = useState(false);
   const [showArCompass, setShowArCompass] = useState(false);
   const fetchPublicState = useCampusOpsStore((state) => state.fetchPublicState);
   const [selectedBuildingBGate, setSelectedBuildingBGate] = useState<BuildingBGateId | undefined>(
@@ -437,9 +437,9 @@ function NavigationAppContent() {
             !isLauncherOpen &&
             !showAiCopilot &&
             !showWhereAmI &&
-            !showNoticeParser &&
             !showScheduleScanner &&
-            !showFeedbackModal && (
+            !showFeedbackModal &&
+            !showLiveNewsModal && (
             <BuildingProfileSheet
               buildingCode={selectedBuildingCode}
               onClose={() => resetNavigation()}
@@ -515,13 +515,6 @@ function NavigationAppContent() {
             />
           )}
 
-          {showNoticeParser && (
-            <AiNoticeParserModal
-              isOpen={showNoticeParser}
-              onClose={() => setShowNoticeParser(false)}
-            />
-          )}
-
           {showScheduleScanner && (
             <ScheduleScannerModal
               isOpen={showScheduleScanner}
@@ -533,6 +526,14 @@ function NavigationAppContent() {
             <StudentFeedbackModal
               isOpen={showFeedbackModal}
               onClose={() => setShowFeedbackModal(false)}
+            />
+          )}
+
+          {showLiveNewsModal && (
+            <UthLiveNewsModal
+              isOpen={showLiveNewsModal}
+              onClose={() => setShowLiveNewsModal(false)}
+              onAskAiAboutNews={handleOpenAiWithPrompt}
             />
           )}
 
@@ -645,10 +646,6 @@ function NavigationAppContent() {
                     trackTelemetry({ eventType: 'ai_where_am_i', campus: currentCampusCode === 'cs3' ? 'cs3' : 'cs1' });
                     setShowWhereAmI(true);
                   }}
-                  onOpenNoticeParser={() => {
-                    trackTelemetry({ eventType: 'ai_notice_parse', campus: currentCampusCode === 'cs3' ? 'cs3' : 'cs1' });
-                    setShowNoticeParser(true);
-                  }}
                   onStartAiTour={() => {
                     trackTelemetry({ eventType: 'ai_tour', campus: 'cs1' });
                     resetNavigation();
@@ -659,6 +656,7 @@ function NavigationAppContent() {
                     setShow2dModal(true);
                   }}
                   onOpenFeedback={() => setShowFeedbackModal(true)}
+                  onOpenLiveNews={() => setShowLiveNewsModal(true)}
                 />
               </div>
             </motion.div>
@@ -701,9 +699,9 @@ function NavigationAppContent() {
               show2dModal ||
               showAiCopilot ||
               showWhereAmI ||
-              showNoticeParser ||
               showScheduleScanner ||
               showFeedbackModal ||
+              showLiveNewsModal ||
               showFloorConfirmModal ||
               showArCompass
             }

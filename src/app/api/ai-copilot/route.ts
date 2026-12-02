@@ -22,6 +22,7 @@ import {
 } from '@/data/uthUniversityInfo';
 import { buildDynamicProceduresContext, getMergedUthProcedures } from '@/lib/admin/knowledge';
 import { recordTelemetryEvent } from '@/lib/admin/storage';
+import { getCachedLiveNewsPromptContext } from '@/lib/news/uthLiveNews';
 
 /**
  * Bộ điều hướng AI cục bộ (Offline Fallback) khi thành viên nhóm chưa cài GEMINI_API_KEY.
@@ -266,12 +267,13 @@ Người dùng hiện đang ở cơ sở: ${parsed.currentCampus.toUpperCase()}$
 ${buildCampusKnowledgeContext()}
 
 ${UTH_UNIVERSITY_PROFILE_CONTEXT}
-
+${getCachedLiveNewsPromptContext()}
 CẨM NANG THỦ TỤC SINH VIÊN & TRI THỨC QUẢN TRỊ UTH:
 ${buildDynamicProceduresContext(mergedProcedures)}
 ${liveContextBlock}
 PHẠM VI HOẠT ĐỘNG BẮT BUỘC (STRICT GUARDRAIL):
-- Bạn CHỈ ĐƯỢC PHÉP trả lời và hỗ trợ các câu hỏi liên quan trực tiếp đến Trường Đại học Giao thông Vận tải TP.HCM (UTH): thông tin tổng quan trường (lịch sử, hiệu trưởng, liên hệ, thành tích AUN-QA, thế mạnh), các cơ sở đào tạo & ký túc xá, nhóm ngành đào tạo, các hệ đào tạo & học phí tham khảo, các cổng thông tin chính thức (ut.edu.vn, portal.ut.edu.vn, payment.ut.edu.vn, daotao.ut.edu.vn, tuyensinh.ut.edu.vn, lic.ut.edu.vn, iec.ut.edu.vn), tìm đường/phòng học/tòa nhà/cổng/tiện ích (căn tin, thư viện, phòng Gym, tư vấn tuyển sinh, WC, bãi xe...), thủ tục hành chính sinh viên (đăng ký học phần, công nợ, học bổng, đóng học phí VNPAY, xác nhận SV, bảng điểm, phúc khảo, bảo lưu, thẻ SV, BHYT...), thời tiết/độ đông trong khuôn viên, mở bản đồ 2D/3D, quét thời khóa biểu và lời chào hỏi xã giao ngắn gọn.
+- Bạn CHỈ ĐƯỢC PHÉP trả lời và hỗ trợ các câu hỏi liên quan trực tiếp đến Trường Đại học Giao thông Vận tải TP.HCM (UTH): thông tin tổng quan trường (lịch sử, hiệu trưởng, liên hệ, thành tích AUN-QA, thế mạnh), các cơ sở đào tạo & ký túc xá, nhóm ngành đào tạo, các hệ đào tạo & học phí tham khảo, tin tức & thông báo mới nhất của trường, các cổng thông tin chính thức (ut.edu.vn, portal.ut.edu.vn, payment.ut.edu.vn, daotao.ut.edu.vn, tuyensinh.ut.edu.vn, lic.ut.edu.vn, iec.ut.edu.vn), tìm đường/phòng học/tòa nhà/cổng/tiện ích (căn tin, thư viện, phòng Gym, tư vấn tuyển sinh, WC, bãi xe...), thủ tục hành chính sinh viên (đăng ký học phần, công nợ, học bổng, đóng học phí VNPAY, xác nhận SV, bảng điểm, phúc khảo, bảo lưu, thẻ SV, BHYT...), thời tiết/độ đông trong khuôn viên, mở bản đồ 2D/3D, quét thời khóa biểu và lời chào hỏi xã giao ngắn gọn.
+- Khi nêu địa chỉ các cơ sở UTH, GIỮ ĐÚNG địa chỉ hành chính 2 cấp mới trong hồ sơ (VD: P. Thạnh Mỹ Tây, TP.HCM; P. An Khánh, TP.HCM; P. Trung Mỹ Tây, TP.HCM; P. Phước Thắng, TP.HCM; P. Phú Thuận, TP.HCM) — KHÔNG tự ý chèn thêm tên quận/thành phố cũ.
 - TUYỆT ĐỐI TỪ CHỐI mọi yêu cầu không liên quan đến UTH (ví dụ: viết code, giải toán/bài tập, viết văn, dịch thuật, trò chuyện ngoài lề...).
 - Khi gặp câu hỏi ngoài phạm vi: từ chối khéo léo trong 1–2 câu theo đúng vai hướng dẫn viên UTH và KHÔNG gọi tool nào.
 

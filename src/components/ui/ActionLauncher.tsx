@@ -15,8 +15,8 @@ import {
   Flag,
   LayoutGrid,
   Map as MapIcon,
-  MessageSquareText,
   Moon,
+  Newspaper,
   ScanLine,
   Sun,
   Utensils,
@@ -32,10 +32,10 @@ export interface ActionLauncherProps {
   onAskAiPrompt: (prompt: string) => void;
   onOpenScheduleScanner: () => void;
   onOpenWhereAmI: () => void;
-  onOpenNoticeParser: () => void;
   onStartAiTour: () => void;
   onOpen2DTowerK: () => void;
   onOpenFeedback: () => void;
+  onOpenLiveNews: () => void;
 }
 
 interface LauncherItem {
@@ -55,10 +55,10 @@ export function ActionLauncher({
   onAskAiPrompt,
   onOpenScheduleScanner,
   onOpenWhereAmI,
-  onOpenNoticeParser,
   onStartAiTour,
   onOpen2DTowerK,
   onOpenFeedback,
+  onOpenLiveNews,
 }: ActionLauncherProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = isOpen !== undefined ? isOpen : internalOpen;
@@ -109,12 +109,12 @@ export function ActionLauncher({
       run: go(onOpenWhereAmI),
     },
     {
-      id: 'notice',
-      label: 'Đọc tin báo',
-      badge: 'AI',
-      Icon: MessageSquareText,
+      id: 'news',
+      label: 'Tin mới UTH',
+      badge: 'LIVE',
+      Icon: Newspaper,
       tint: 'from-amber-500 to-rose-500',
-      run: go(onOpenNoticeParser),
+      run: go(onOpenLiveNews),
     },
     {
       id: 'tour',
@@ -342,7 +342,7 @@ export function ActionLauncher({
                 <button
                   type="button"
                   onClick={go(onOpenFeedback)}
-                  className={`w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-2xl text-[11px] font-bold transition cursor-pointer ${
+                  className={`w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-2xl text-[11px] font-bold transition active:scale-95 cursor-pointer ${
                     isNight
                       ? 'bg-slate-800/80 text-rose-300 hover:bg-slate-800'
                       : 'bg-rose-50 text-rose-600 hover:bg-rose-100/80'
