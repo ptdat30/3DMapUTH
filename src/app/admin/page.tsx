@@ -10,6 +10,7 @@ import {
   Building2,
   Database,
   Flag,
+  GraduationCap,
   Lock,
   LogOut,
   Megaphone,
@@ -23,6 +24,10 @@ import { FeedbackQueueTab } from '@/components/admin/FeedbackQueueTab';
 import { RoomsCmsTab } from '@/components/admin/RoomsCmsTab';
 import { AiKnowledgeTab } from '@/components/admin/AiKnowledgeTab';
 import { QrOperationsTab } from '@/components/admin/QrOperationsTab';
+import {
+  GpaAnalyticsTab,
+  type AdminGpaAnalyticsData,
+} from '@/components/admin/GpaAnalyticsTab';
 import type { UthProcedureEntry } from '@/data/uthProcedures';
 import type {
   AdminStorageBackend,
@@ -33,7 +38,7 @@ import type {
   StudentFeedbackRecord,
 } from '@/types/admin';
 
-type AdminTabId = 'analytics' | 'announcements' | 'feedback' | 'rooms' | 'ai' | 'qr';
+type AdminTabId = 'analytics' | 'gpa' | 'announcements' | 'feedback' | 'rooms' | 'ai' | 'qr';
 
 const TAB_ITEMS: Array<{
   id: AdminTabId;
@@ -41,6 +46,7 @@ const TAB_ITEMS: Array<{
   Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }> = [
   { id: 'analytics', label: 'Thống kê', Icon: BarChart3 },
+  { id: 'gpa', label: 'GPA & Học lực', Icon: GraduationCap },
   { id: 'announcements', label: 'Thông báo 3D', Icon: Megaphone },
   { id: 'feedback', label: 'Báo lỗi SV', Icon: Flag },
   { id: 'rooms', label: 'Phòng CMS', Icon: Building2 },
@@ -72,6 +78,7 @@ function AdminPortalContent() {
   );
   const [range, setRange] = useState<'7d' | '30d' | 'all'>('7d');
   const [analytics, setAnalytics] = useState<AnalyticsSummaryResponse | null>(null);
+  const [gpaData, setGpaData] = useState<AdminGpaAnalyticsData | null>(null);
   const [announcements, setAnnouncements] = useState<CampusAnnouncement[]>([]);
   const [feedback, setFeedback] = useState<StudentFeedbackRecord[]>([]);
   const [roomOverrides, setRoomOverrides] = useState<RoomOverrideRecord[]>([]);
@@ -86,8 +93,9 @@ function AdminPortalContent() {
     async (targetRange: '7d' | '30d' | 'all') => {
       setDataLoading(true);
       try {
-        const [aRes, annRes, fbRes, roomRes, aiRes] = await Promise.all([
+        const [aRes, gpaRes, annRes, fbRes, roomRes, aiRes] = await Promise.all([
           fetch(`/api/admin/analytics?range=${targetRange}`, { cache: 'no-store' }),
+          fetch('/api/admin/gpa', { cache: 'no-store' }),
           fetch('/api/admin/announcements', { cache: 'no-store' }),
           fetch('/api/admin/feedback', { cache: 'no-store' }),
           fetch('/api/admin/rooms', { cache: 'no-store' }),
@@ -103,6 +111,10 @@ function AdminPortalContent() {
           const aJson = (await aRes.json()) as AnalyticsSummaryResponse;
           setAnalytics(aJson);
           setBackend(aJson.backend);
+        }
+        if (gpaRes.ok) {
+          const gJson = (await gpaRes.json()) as AdminGpaAnalyticsData;
+          setGpaData(gJson);
         }
         if (annRes.ok) {
           const annJson = (await annRes.json()) as { announcements: CampusAnnouncement[] };
@@ -415,6 +427,14 @@ function AdminPortalContent() {
               setActiveTab('rooms');
             }}
             busyAction={busyAction}
+          />
+        )}
+
+        {activeTab === 'gpa' && (
+          <GpaAnalyticsTab
+            data={gpaData}
+            loading={dataLoading}
+            onRefresh={() => fetchAllAdminData(range)}
           />
         )}
 

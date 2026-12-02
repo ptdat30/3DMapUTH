@@ -11,6 +11,7 @@ const AI_FEATURE_LABELS: Record<string, string> = {
   ai_schedule_scan: 'Quét TKB',
   ai_notice_parse: 'Đọc tin báo phòng',
   ai_tour: 'Tour 3D tự động',
+  ai_gpa_scan: 'Quét Bảng điểm GPA',
 };
 
 const VN_OFFSET_MS = 7 * 3600 * 1000; // Asia/Ho_Chi_Minh (UTC+7)
@@ -190,6 +191,7 @@ export function buildAnalyticsSummary(
       case 'ai_schedule_scan':
       case 'ai_notice_parse':
       case 'ai_tour':
+      case 'ai_gpa_scan':
         aiInteractions += 1;
         aiFeatureMap.set(ev.eventType, (aiFeatureMap.get(ev.eventType) ?? 0) + 1);
         if (ev.eventType === 'ai_chat') {

@@ -13,6 +13,7 @@ import {
   Compass,
   FileCheck2,
   Flag,
+  GraduationCap,
   LayoutGrid,
   Map as MapIcon,
   Moon,
@@ -37,6 +38,7 @@ export interface ActionLauncherProps {
   onOpenFeedback: () => void;
   onOpenLiveNews: () => void;
   onOpenCanteenMenu: () => void;
+  onOpenGpaPlanner: () => void;
 }
 
 interface LauncherItem {
@@ -61,6 +63,7 @@ export function ActionLauncher({
   onOpenFeedback,
   onOpenLiveNews,
   onOpenCanteenMenu,
+  onOpenGpaPlanner,
 }: ActionLauncherProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = isOpen !== undefined ? isOpen : internalOpen;
@@ -133,6 +136,14 @@ export function ActionLauncher({
       Icon: ScanLine,
       tint: 'from-pink-500 to-rose-500',
       run: go(onOpenScheduleScanner),
+    },
+    {
+      id: 'gpa',
+      label: 'Tính GPA',
+      badge: 'AI',
+      Icon: GraduationCap,
+      tint: 'from-emerald-500 to-teal-600',
+      run: go(onOpenGpaPlanner),
     },
     {
       id: 'proc',
@@ -305,8 +316,8 @@ export function ActionLauncher({
                 </div>
               </div>
 
-              {/* Clean 2x4 iOS App Grid (pure GPU CSS interactions, zero JS stagger lag) */}
-              <div className="grid grid-cols-4 gap-x-2 gap-y-4">
+              {/* Clean Symmetrical iOS App Grid (3x3 on CS1, 4x2 on CS3 — zero orphan icons) */}
+              <div className={`grid ${items.length === 9 ? 'grid-cols-3' : 'grid-cols-4'} gap-x-2 gap-y-4`}>
                 {items.map((it) => (
                   <button
                     key={it.id}

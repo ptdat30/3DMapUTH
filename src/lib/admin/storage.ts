@@ -7,6 +7,7 @@ import type {
   AdminStorageBackend,
   AdminStoreSnapshot,
   CampusAnnouncement,
+  GpaSubmissionRecord,
   StudentFeedbackRecord,
   TelemetryEventRecord,
 } from '@/types/admin';
@@ -29,6 +30,7 @@ const EMPTY_SNAPSHOT: AdminStoreSnapshot = {
   feedback: [],
   roomOverrides: [],
   aiProcedures: [],
+  gpaSubmissions: [],
 };
 
 // Keep process-wide in-memory cache so reads are instant & work even on read-only serverless FS
@@ -93,6 +95,7 @@ function normalizeSnapshot(raw: Partial<AdminStoreSnapshot> | null | undefined):
     feedback: Array.isArray(raw?.feedback) ? raw.feedback : [],
     roomOverrides: Array.isArray(raw?.roomOverrides) ? raw.roomOverrides : [],
     aiProcedures: Array.isArray(raw?.aiProcedures) ? raw.aiProcedures : [],
+    gpaSubmissions: Array.isArray(raw?.gpaSubmissions) ? raw.gpaSubmissions : [],
   };
 }
 
@@ -273,6 +276,7 @@ export async function mutateAdminStore<T>(
     feedback: [...data.feedback],
     roomOverrides: [...data.roomOverrides],
     aiProcedures: [...data.aiProcedures],
+    gpaSubmissions: [...data.gpaSubmissions],
   };
   const result = mutator(clone);
   const backend = await writeAdminStore(clone);
@@ -523,4 +527,67 @@ export function buildDemoSeedData(): {
   ];
 
   return { telemetry, announcements, feedback };
+}
+
+const MAX_GPA_SUBMISSIONS = 2000;
+
+export async function listGpaSubmissions(): Promise<{
+  submissions: GpaSubmissionRecord[];
+  backend: AdminStorageBackend;
+}> {
+  const { data, backend } = await readAdminStore();
+  return { submissions: data.gpaSubmissions, backend };
+}
+
+export async function addGpaSubmission(
+  input: Omit<GpaSubmissionRecord, 'id' | 'createdAt'>
+): Promise<GpaSubmissionRecord> {
+  const { data } = await readAdminStore();
+  const record: GpaSubmissionRecord = {
+    ...input,
+    id: `gpa_${randomUUID().slice(0, 12)}`,
+    createdAt: new Date().toISOString(),
+  };
+
+  const nextList = [record, ...data.gpaSubmissions];
+  const trimmed = nextList.length > MAX_GPA_SUBMISSIONS ? nextList.slice(0, MAX_GPA_SUBMISSIONS) : nextList;
+
+  await writeAdminStore({
+    ...data,
+    gpaSubmissions: trimmed,
+  });
+
+  return record;
+}
+
+export async function updateGpaSubmissionVisibility(
+  id: string,
+  optInLeaderboard: boolean
+): Promise<GpaSubmissionRecord | null> {
+  const { data } = await readAdminStore();
+  let updated: GpaSubmissionRecord | null = null;
+  const nextList = data.gpaSubmissions.map((item) => {
+    if (item.id !== id) return item;
+    updated = { ...item, optInLeaderboard };
+    return updated;
+  });
+  if (!updated) return null;
+
+  await writeAdminStore({
+    ...data,
+    gpaSubmissions: nextList,
+  });
+  return updated;
+}
+
+export async function deleteGpaSubmission(id: string): Promise<boolean> {
+  const { data } = await readAdminStore();
+  const filtered = data.gpaSubmissions.filter((item) => item.id !== id);
+  if (filtered.length === data.gpaSubmissions.length) return false;
+
+  await writeAdminStore({
+    ...data,
+    gpaSubmissions: filtered,
+  });
+  return true;
 }

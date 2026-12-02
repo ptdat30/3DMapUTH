@@ -12,6 +12,7 @@ export type TelemetryEventType =
   | 'ai_schedule_scan'
   | 'ai_notice_parse'
   | 'ai_tour'
+  | 'ai_gpa_scan'
   | 'open_2d_map'
   | 'twin_toggle'
   | 'campus_switch';
@@ -98,12 +99,32 @@ export interface CustomAiProcedure {
   updatedAt: string;
 }
 
+export interface GpaSubmissionRecord {
+  id: string;
+  displayName?: string;
+  majorCode: string;
+  majorLabel: string;
+  cohort?: string;
+  gpa4: number;
+  gpa10?: number;
+  earnedCredits: number;
+  totalProgramCredits: number;
+  debtCredits: number;
+  rankLabel: string;
+  source: 'ai_scan' | 'manual';
+  verifiedByAi: boolean;
+  optInLeaderboard: boolean;
+  targetRank?: string;
+  createdAt: string;
+}
+
 export interface AdminStoreSnapshot {
   telemetry: TelemetryEventRecord[];
   announcements: CampusAnnouncement[];
   feedback: StudentFeedbackRecord[];
   roomOverrides: RoomOverrideRecord[];
   aiProcedures: CustomAiProcedure[];
+  gpaSubmissions: GpaSubmissionRecord[];
 }
 
 export interface AnalyticsSummaryResponse {

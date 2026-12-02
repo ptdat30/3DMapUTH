@@ -15,6 +15,7 @@ const TelemetryInputSchema = z.object({
     'ai_schedule_scan',
     'ai_notice_parse',
     'ai_tour',
+    'ai_gpa_scan',
     'open_2d_map',
     'twin_toggle',
     'campus_switch',

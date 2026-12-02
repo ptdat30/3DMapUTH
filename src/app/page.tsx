@@ -73,6 +73,10 @@ const CanteenMenuModal = dynamic(
   () => import('@/components/ui/CanteenMenuModal').then((m) => m.CanteenMenuModal),
   { ssr: false }
 );
+const GpaPlannerModal = dynamic(
+  () => import('@/components/ui/GpaPlannerModal').then((m) => m.GpaPlannerModal),
+  { ssr: false }
+);
 
 // 2D Indoor Building Navigators (downloaded only when user opens that building's 2D map)
 const Building2DNavigator = dynamic(
@@ -182,6 +186,7 @@ function NavigationAppContent() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showLiveNewsModal, setShowLiveNewsModal] = useState(false);
   const [showCanteenMenu, setShowCanteenMenu] = useState(false);
+  const [showGpaModal, setShowGpaModal] = useState(false);
   const [showArCompass, setShowArCompass] = useState(false);
   const requestAiNavigationFlow = useNavigationStore((state) => state.requestAiNavigationFlow);
   const fetchPublicState = useCampusOpsStore((state) => state.fetchPublicState);
@@ -560,6 +565,14 @@ function NavigationAppContent() {
             />
           )}
 
+          {showGpaModal && (
+            <GpaPlannerModal
+              isOpen={showGpaModal}
+              onClose={() => setShowGpaModal(false)}
+              isNight={isNight}
+            />
+          )}
+
           {/* Dock gọn duy nhất: chọn tòa nhà (CS1) + 1 nút menu tiện ích */}
           {activeSteps.length === 0 && !isAiTourActive && (
             <motion.div
@@ -681,6 +694,7 @@ function NavigationAppContent() {
                   onOpenFeedback={() => setShowFeedbackModal(true)}
                   onOpenLiveNews={() => setShowLiveNewsModal(true)}
                   onOpenCanteenMenu={() => setShowCanteenMenu(true)}
+                  onOpenGpaPlanner={() => setShowGpaModal(true)}
                 />
               </div>
             </motion.div>
@@ -727,6 +741,7 @@ function NavigationAppContent() {
               showFeedbackModal ||
               showLiveNewsModal ||
               showCanteenMenu ||
+              showGpaModal ||
               showFloorConfirmModal ||
               showArCompass
             }
