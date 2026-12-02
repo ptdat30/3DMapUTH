@@ -76,12 +76,20 @@ function normalizeSnapshot(raw: Partial<AdminStoreSnapshot> | null | undefined):
   };
 }
 
+function hasConfiguredPostgresUrl(): boolean {
+  return Boolean(
+    process.env.DATABASE_URL?.trim() ||
+      process.env.POSTGRES_PRISMA_URL?.trim() ||
+      process.env.POSTGRES_URL?.trim()
+  );
+}
+
 /**
  * Try PostgreSQL via existing Prisma client using an auto-created JSONB KV table.
  * Hard-capped at 1.2s timeout so a paused/unreachable DB NEVER stalls Vercel serverless functions.
  */
 async function ensurePostgresTable(): Promise<boolean> {
-  if (!process.env.DATABASE_URL?.trim()) {
+  if (!hasConfiguredPostgresUrl()) {
     globalForAdminStore.uthAdminPgCheckedAt = Date.now();
     globalForAdminStore.uthAdminPgReady = false;
     return false;

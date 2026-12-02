@@ -389,6 +389,12 @@ function AdminPortalContent() {
           </div>
         )}
 
+        {backend !== 'postgres' && (
+          <div className="bg-blue-50 border border-blue-200 rounded-2xl px-4 py-2.5 text-xs text-blue-900 print:hidden">
+            <strong>Lưu ý lưu trữ dữ liệu ({backendMeta.label}):</strong> Chưa kết nối được PostgreSQL Cloud (DB đang ngủ hoặc chưa gắn <code className="font-mono font-bold">DATABASE_URL</code> / <code className="font-mono font-bold">POSTGRES_URL</code>). Trên Vercel, dữ liệu tạm ở <code className="font-mono">/tmp</code> sẽ reset mỗi khi deploy mới — hãy nối <strong>Neon Postgres</strong> miễn phí trong mục <strong>Vercel → Storage</strong> để lưu thống kê vĩnh viễn 100%.
+          </div>
+        )}
+
         {activeTab === 'analytics' && (
           <AnalyticsDashboardTab
             data={analytics}

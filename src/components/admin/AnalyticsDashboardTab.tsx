@@ -338,7 +338,7 @@ export function AnalyticsDashboardTab({
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h3 className="text-sm font-extrabold text-slate-900">Khung giờ cao điểm trong ngày (0h – 23h)</h3>
+            <h3 className="text-sm font-extrabold text-slate-900">Khung giờ cao điểm trong ngày (0h – 23h · Giờ Việt Nam)</h3>
             <p className="text-[11px] text-slate-500">Giúp nhận diện giờ đổi tiết sinh viên tìm phòng đông nhất</p>
           </div>
         </div>

@@ -13,16 +13,25 @@ const AI_FEATURE_LABELS: Record<string, string> = {
   ai_tour: 'Tour 3D tự động',
 };
 
-function formatShortDate(d: Date): string {
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
+const VN_OFFSET_MS = 7 * 3600 * 1000; // Asia/Ho_Chi_Minh (UTC+7)
+
+function toVnShiftedDate(input: Date | number): Date {
+  const ms = typeof input === 'number' ? input : input.getTime();
+  return new Date(ms + VN_OFFSET_MS);
+}
+
+function formatShortDateVn(input: Date | number): string {
+  const vn = toVnShiftedDate(input);
+  const dd = String(vn.getUTCDate()).padStart(2, '0');
+  const mm = String(vn.getUTCMonth() + 1).padStart(2, '0');
   return `${dd}/${mm}`;
 }
 
-function toDateKey(d: Date): string {
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
+function toDateKeyVn(input: Date | number): string {
+  const vn = toVnShiftedDate(input);
+  const yyyy = vn.getUTCFullYear();
+  const mm = String(vn.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(vn.getUTCDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
 }
 
@@ -76,11 +85,11 @@ export function buildAnalyticsSummary(
     { date: string; label: string; views: number; searches: number; ai: number; qr: number }
   >();
   for (let i = bucketDays - 1; i >= 0; i--) {
-    const d = new Date(now - i * 24 * 3600 * 1000);
-    const key = toDateKey(d);
+    const dayMs = now - i * 24 * 3600 * 1000;
+    const key = toDateKeyVn(dayMs);
     dailyMap.set(key, {
       date: key,
-      label: formatShortDate(d),
+      label: formatShortDateVn(dayMs),
       views: 0,
       searches: 0,
       ai: 0,
@@ -97,8 +106,9 @@ export function buildAnalyticsSummary(
 
     const dt = new Date(ev.createdAt);
     if (!Number.isNaN(dt.getTime())) {
-      hourly[dt.getHours()].count += 1;
-      const dayBucket = dailyMap.get(toDateKey(dt));
+      const vnDate = toVnShiftedDate(dt);
+      hourly[vnDate.getUTCHours()].count += 1;
+      const dayBucket = dailyMap.get(toDateKeyVn(dt));
       if (dayBucket) {
         if (ev.eventType === 'page_view') dayBucket.views += 1;
         if (ev.eventType === 'search' || ev.eventType === 'search_zero_result') dayBucket.searches += 1;
