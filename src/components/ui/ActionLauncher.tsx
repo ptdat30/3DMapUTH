@@ -36,6 +36,7 @@ export interface ActionLauncherProps {
   onOpen2DTowerK: () => void;
   onOpenFeedback: () => void;
   onOpenLiveNews: () => void;
+  onOpenCanteenMenu: () => void;
 }
 
 interface LauncherItem {
@@ -59,6 +60,7 @@ export function ActionLauncher({
   onOpen2DTowerK,
   onOpenFeedback,
   onOpenLiveNews,
+  onOpenCanteenMenu,
 }: ActionLauncherProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const open = isOpen !== undefined ? isOpen : internalOpen;
@@ -150,7 +152,7 @@ export function ActionLauncher({
             label: 'Căn tin',
             Icon: Utensils,
             tint: 'from-orange-400 to-red-500',
-            run: nav('toa_f', 'F.001', 'Cổng 2'),
+            run: go(onOpenCanteenMenu),
           },
           {
             id: 'library',

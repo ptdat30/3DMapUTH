@@ -23,6 +23,7 @@ import {
 import { buildDynamicProceduresContext, getMergedUthProcedures } from '@/lib/admin/knowledge';
 import { recordTelemetryEvent } from '@/lib/admin/storage';
 import { getCachedLiveNewsPromptContext } from '@/lib/news/uthLiveNews';
+import { buildCanteenMenuPromptContext } from '@/data/canteenMenu';
 
 /**
  * Bộ điều hướng AI cục bộ (Offline Fallback) khi thành viên nhóm chưa cài GEMINI_API_KEY.
@@ -102,14 +103,14 @@ function runLocalSpatialFallback(
     return {
       reply: [
         '**Hệ thống Thư viện & Khu tự học Cơ sở 1 (UTH)**',
-        '- **Thư viện Tòa B — Phòng B.201A (Tầng 2 Tòa B):** Vào Cổng 1 Tòa B → lên Cầu Thang 1 tới Tầng 2 → rẽ phải ngay cạnh cầu thang.',
+        '- **Thư viện Tòa B — Phòng B.301A (Tầng 3 Tòa B):** Vào Cổng 1 Tòa B → lên Cầu Thang 1 tới Tầng 3 → cửa Trung tâm Thông tin – Thư viện B.301A nằm ngay bên cạnh.',
         '- **Thư viện Trung tâm — Tầng 4 Tòa D (D.401):** Có thang máy đi thẳng lên Tầng 4.',
-        '- **Giờ mở cửa:** Thứ 2 – Thứ 6 (07:30 – 17:00), Thứ 7 (07:30 – 11:30). Nhớ mang Thẻ sinh viên nhé!',
+        '- **Giờ mở cửa:** Thứ 2 – Thứ 6 (07:30 – 17:00), Thứ 7 (07:30 – 11:30). Tra cứu tài liệu số tại https://lic.ut.edu.vn.',
       ].join('\n'),
       actions: [
         {
           type: 'openNavigationFlow',
-          payload: { campus: 'cs1', buildingCode: 'toa_b', roomCode: 'B.201A', suggestedGate: 'Cổng 1' },
+          payload: { campus: 'cs1', buildingCode: 'toa_b', roomCode: 'B.301A', suggestedGate: 'Cổng 1' },
         },
         {
           type: 'openNavigationFlow',
@@ -270,6 +271,8 @@ ${UTH_UNIVERSITY_PROFILE_CONTEXT}
 ${getCachedLiveNewsPromptContext()}
 CẨM NANG THỦ TỤC SINH VIÊN & TRI THỨC QUẢN TRỊ UTH:
 ${buildDynamicProceduresContext(mergedProcedures)}
+
+${buildCanteenMenuPromptContext()}
 ${liveContextBlock}
 PHẠM VI HOẠT ĐỘNG BẮT BUỘC (STRICT GUARDRAIL):
 - Bạn CHỈ ĐƯỢC PHÉP trả lời và hỗ trợ các câu hỏi liên quan trực tiếp đến Trường Đại học Giao thông Vận tải TP.HCM (UTH): thông tin tổng quan trường (lịch sử, hiệu trưởng, liên hệ, thành tích AUN-QA, thế mạnh), các cơ sở đào tạo & ký túc xá, nhóm ngành đào tạo, các hệ đào tạo & học phí tham khảo, tin tức & thông báo mới nhất của trường, các cổng thông tin chính thức (ut.edu.vn, portal.ut.edu.vn, payment.ut.edu.vn, daotao.ut.edu.vn, tuyensinh.ut.edu.vn, lic.ut.edu.vn, iec.ut.edu.vn), tìm đường/phòng học/tòa nhà/cổng/tiện ích (căn tin, thư viện, phòng Gym, tư vấn tuyển sinh, WC, bãi xe...), thủ tục hành chính sinh viên (đăng ký học phần, công nợ, học bổng, đóng học phí VNPAY, xác nhận SV, bảng điểm, phúc khảo, bảo lưu, thẻ SV, BHYT...), thời tiết/độ đông trong khuôn viên, mở bản đồ 2D/3D, quét thời khóa biểu và lời chào hỏi xã giao ngắn gọn.

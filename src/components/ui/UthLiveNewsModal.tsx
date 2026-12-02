@@ -92,7 +92,9 @@ export function UthLiveNewsModal({
       );
     }
     if (filter === 'uth_portal') {
-      return items.filter((i) => i.sourceKind === 'uth_portal' || i.sourceKind === 'admin');
+      return items.filter(
+        (i) => i.sourceKind === 'uth_portal' && i.portalCategoryId !== 368
+      );
     }
     return items.filter((i) => i.sourceKind === 'press');
   }, [data, filter]);
@@ -224,8 +226,8 @@ export function UthLiveNewsModal({
               </div>
             </div>
 
-            {/* News List */}
-            <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3">
+            {/* News List (keyed by active tab to guarantee fresh reconciliation & scroll reset) */}
+            <div key={filter} className="flex-1 overflow-y-auto px-4 py-3.5 space-y-3">
               {loading && !data ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-center">
                   <Loader2 className="w-6 h-6 animate-spin text-blue-500" strokeWidth={1.75} />
@@ -252,11 +254,11 @@ export function UthLiveNewsModal({
                   Chưa có bản tin nào trong mục này. Bấm nút làm mới ở góc trên để cập nhật ngay.
                 </div>
               ) : (
-                filteredItems.map((item) => {
+                filteredItems.map((item, idx) => {
                   const cat = CATEGORY_BADGES[item.category] ?? CATEGORY_BADGES.tin_truong;
                   return (
                     <article
-                      key={item.id}
+                      key={`${filter}_${item.id}_${idx}`}
                       className={`rounded-2xl p-3.5 border transition ${
                         isNight
                           ? 'bg-slate-900/75 border-slate-700/80'

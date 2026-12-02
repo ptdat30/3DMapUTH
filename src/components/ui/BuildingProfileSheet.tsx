@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Layers, Map, Sparkles, Users, Wifi, X } from 'lucide-react';
+import { Layers, Map, Sparkles, Users, Utensils, Wifi, X } from 'lucide-react';
 import { CS1_BUILDINGS_LAYOUT } from '@/data/cs1Layout';
 import { useTwinStore } from '@/store/useTwinStore';
 import { getIosGlassClass, useEnvironmentStore } from '@/store/useEnvironmentStore';
@@ -12,11 +12,12 @@ export interface BuildingProfileSheetProps {
   onClose: () => void;
   onOpen2DMap: (buildingCode: 'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f') => void;
   onAskAiAboutBuilding: (prompt: string) => void;
+  onOpenCanteenMenu?: () => void;
 }
 
 const BUILDING_HIGHLIGHTS: Record<string, string[]> = {
   toa_a: ['Phòng Đào tạo', 'Phòng CTSV', 'Kế hoạch – Tài chính', 'Hội trường'],
-  toa_b: ['Thư viện B.201A', 'Khoa CNTT', 'Phòng Lab Máy tính', 'Giảng đường B'],
+  toa_b: ['Thư viện B.301A', 'Khoa CNTT', 'Phòng Lab Máy tính', 'Giảng đường B'],
   toa_c: ['Giảng đường C1–C5', 'Phòng máy thực hành', 'Sảnh thông gió'],
   toa_d: ['Thư viện Tầng 4', 'Thang máy lên thẳng', 'Khu tự học máy lạnh'],
   toa_e: ['Phòng Gym E.001', 'Tư vấn Tuyển sinh E.002', 'Viện Quốc tế'],
@@ -30,6 +31,7 @@ export function BuildingProfileSheet({
   onClose,
   onOpen2DMap,
   onAskAiAboutBuilding,
+  onOpenCanteenMenu,
 }: BuildingProfileSheetProps) {
   const simulationData = useTwinStore((state) => state.simulationData);
   const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
@@ -226,6 +228,17 @@ export function BuildingProfileSheet({
                 <span>Hỏi AI tòa này</span>
               </button>
             </div>
+
+            {building.code === 'toa_f' && onOpenCanteenMenu && (
+              <button
+                type="button"
+                onClick={onOpenCanteenMenu}
+                className="mt-2 w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-2xl text-xs font-extrabold bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white shadow-sm transition active:scale-[0.98] cursor-pointer"
+              >
+                <Utensils className="w-3.5 h-3.5" strokeWidth={1.75} />
+                <span>Xem Thực đơn &amp; Giá tiền Căn tin UTH</span>
+              </button>
+            )}
           </div>
         </motion.div>
       )}

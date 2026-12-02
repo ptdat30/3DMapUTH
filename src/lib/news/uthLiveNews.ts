@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readAdminStore } from '@/lib/admin/storage';
 import type {
   UthLiveNewsResponse,
@@ -293,8 +294,13 @@ async function fetchUthPressNews(): Promise<UthNewsItem[]> {
       const pubDate = pubRaw ? new Date(pubRaw) : null;
       const isoDate = pubDate && !Number.isNaN(pubDate.getTime()) ? pubDate.toISOString() : undefined;
 
+      const uniqueHash = createHash('sha256')
+        .update(`${link}|${cleanTitle}`)
+        .digest('hex')
+        .slice(0, 16);
+
       collected.push({
-        id: `press_${Buffer.from(normKey).toString('base64url').slice(0, 14)}`,
+        id: `press_${uniqueHash}`,
         title: cleanTitle,
         summary: `Tin tức cập nhật từ ${sourceName} về hoạt động đào tạo, nghiên cứu và sinh viên Trường ĐH Giao thông Vận tải TP.HCM (UTH).`,
         url: link,

@@ -69,6 +69,10 @@ const UthLiveNewsModal = dynamic(
   () => import('@/components/ui/UthLiveNewsModal').then((m) => m.UthLiveNewsModal),
   { ssr: false }
 );
+const CanteenMenuModal = dynamic(
+  () => import('@/components/ui/CanteenMenuModal').then((m) => m.CanteenMenuModal),
+  { ssr: false }
+);
 
 // 2D Indoor Building Navigators (downloaded only when user opens that building's 2D map)
 const Building2DNavigator = dynamic(
@@ -177,7 +181,9 @@ function NavigationAppContent() {
   const [isLauncherOpen, setIsLauncherOpen] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showLiveNewsModal, setShowLiveNewsModal] = useState(false);
+  const [showCanteenMenu, setShowCanteenMenu] = useState(false);
   const [showArCompass, setShowArCompass] = useState(false);
+  const requestAiNavigationFlow = useNavigationStore((state) => state.requestAiNavigationFlow);
   const fetchPublicState = useCampusOpsStore((state) => state.fetchPublicState);
   const [selectedBuildingBGate, setSelectedBuildingBGate] = useState<BuildingBGateId | undefined>(
     undefined
@@ -439,7 +445,8 @@ function NavigationAppContent() {
             !showWhereAmI &&
             !showScheduleScanner &&
             !showFeedbackModal &&
-            !showLiveNewsModal && (
+            !showLiveNewsModal &&
+            !showCanteenMenu && (
             <BuildingProfileSheet
               buildingCode={selectedBuildingCode}
               onClose={() => resetNavigation()}
@@ -453,6 +460,7 @@ function NavigationAppContent() {
                 setShow2dModal(true);
               }}
               onAskAiAboutBuilding={handleOpenAiWithPrompt}
+              onOpenCanteenMenu={() => setShowCanteenMenu(true)}
             />
           )}
 
@@ -534,6 +542,21 @@ function NavigationAppContent() {
               isOpen={showLiveNewsModal}
               onClose={() => setShowLiveNewsModal(false)}
               onAskAiAboutNews={handleOpenAiWithPrompt}
+            />
+          )}
+
+          {showCanteenMenu && (
+            <CanteenMenuModal
+              isOpen={showCanteenMenu}
+              onClose={() => setShowCanteenMenu(false)}
+              onNavigateToCanteen={() =>
+                requestAiNavigationFlow({
+                  campus: 'cs1',
+                  buildingCode: 'toa_f',
+                  roomCode: 'F.001',
+                  suggestedGate: 'Cổng 2',
+                })
+              }
             />
           )}
 
@@ -657,6 +680,7 @@ function NavigationAppContent() {
                   }}
                   onOpenFeedback={() => setShowFeedbackModal(true)}
                   onOpenLiveNews={() => setShowLiveNewsModal(true)}
+                  onOpenCanteenMenu={() => setShowCanteenMenu(true)}
                 />
               </div>
             </motion.div>
@@ -702,6 +726,7 @@ function NavigationAppContent() {
               showScheduleScanner ||
               showFeedbackModal ||
               showLiveNewsModal ||
+              showCanteenMenu ||
               showFloorConfirmModal ||
               showArCompass
             }

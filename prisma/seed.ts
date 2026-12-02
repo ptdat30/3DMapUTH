@@ -361,11 +361,22 @@ async function main() {
   await prisma.room.create({
     data: {
       code: 'B.201A',
-      name: 'Thư Viện Tòa B (B.201A)',
-      roomType: 'LIBRARY',
-      searchKeywords: 'thu vien, thư viện, thu vien toa b, tu hoc, doc sach, b201a, b.201a',
+      name: 'Phòng Chuyên Đề B.201A',
+      roomType: 'OFFICE',
+      searchKeywords: 'phong chuyen de, hoi thao, b201a, b.201a',
       floorId: flrB2.id,
       doorCoordinates: [-18.9, 3.8, -6],
+    },
+  });
+
+  await prisma.room.create({
+    data: {
+      code: 'B.301A',
+      name: 'Thư Viện Tòa B (Trung tâm TT-TV B.301A)',
+      roomType: 'LIBRARY',
+      searchKeywords: 'thu vien, thư viện, thu vien toa b, trung tam thong tin thu vien, tu hoc, doc sach, b301a, b.301a',
+      floorId: flrB3.id,
+      doorCoordinates: [-18.9, 5.5, -2.69],
     },
   });
 
