@@ -151,3 +151,58 @@ export function buildCanteenMenuPromptContext(): string {
   });
   return `THỰC ĐƠN & GIÁ TIỀN CĂN TIN UTH CƠ SỞ 1 (${CANTEEN_INFO.location} · ${CANTEEN_INFO.lunchHoursNote} · ${CANTEEN_INFO.takeawayNote} · ${CANTEEN_INFO.iceCupNote}):\n${lines.join('\n')}`;
 }
+
+/**
+ * Tra cứu nhanh thực đơn Căn tin UTH CS1 cục bộ (0 token) cho chế độ Fallback / Offline.
+ */
+export function matchLocalCanteenReply(message: string): string | null {
+  const lower = message.toLowerCase();
+  const isCanteenTopic =
+    /(?:căn tin|canteen|nhà ăn|thực đơn|menu|đói|ăn sáng|ăn trưa|cơm chay|cơm phần|bánh mì|mì trộn|cơm chiên|bún bò|phở gà|hủ tíu|nước ép|cà phê|cafe|bạc xỉu|trà sữa|trà tắc|rau má|sữa đậu nành)/.test(
+      lower
+    );
+  if (!isCanteenTopic) return null;
+
+  // Tìm món cụ thể được nhắc tên trong câu hỏi
+  const matchedItems = CANTEEN_MENU_SECTIONS.flatMap((sec) =>
+    sec.items
+      .filter((item) => {
+        const normName = item.name.toLowerCase();
+        return normName
+          .split(/[/\s]+/)
+          .filter((tok) => tok.length >= 3)
+          .some((tok) => lower.includes(tok) && normName.includes(tok));
+      })
+      .map((item) => ({ section: sec.title, item }))
+  );
+
+  // Lọc chính xác hơn: ưu tiên món khớp >= 2 từ hoặc khớp tên đầy đủ
+  const strongMatches = matchedItems.filter(({ item }) => {
+    const clean = item.name.toLowerCase();
+    if (lower.includes(clean)) return true;
+    const words = clean.split(/[\s/()]+/).filter((w) => w.length >= 2);
+    const hits = words.filter((w) => lower.includes(w));
+    return hits.length >= 2;
+  });
+
+  if (strongMatches.length > 0 && strongMatches.length <= 8) {
+    const lines = strongMatches.map(
+      ({ section, item }) => `- **${item.name}** (${section}): **${item.priceLabel}**`
+    );
+    return [
+      '**Giá món tại Căn tin UTH Cơ sở 1 (Tầng Trệt Tòa F)**',
+      ...lines,
+      `- **Lưu ý:** ${CANTEEN_INFO.lunchHoursNote}; ${CANTEEN_INFO.takeawayNote}.`,
+      `- **Đường đi:** Mình đã ghim dẫn đường tới **Tòa F (F.001)** — bạn đi vào từ **${CANTEEN_INFO.suggestedGate}** nhé!`,
+    ].join('\n');
+  }
+
+  return [
+    '**Căn tin & Thực đơn UTH Cơ sở 1 (Tầng Trệt Tòa F)**',
+    `- **Vị trí:** ${CANTEEN_INFO.location} — đi vào từ **${CANTEEN_INFO.suggestedGate}**.`,
+    '- **Điểm tâm sáng:** Bánh mì ốp la / xá xíu (17K), Mì trộn sa tế ốp la (27K), Cơm chiên gà xối mỡ / Bún bò / Phở gà / Hủ tíu (35K).',
+    '- **Cơm trưa SV (sau 10:00 AM):** Cơm chay (10K), Cơm phần (27K / 35K), Cơm 2 món (45K) · Mang về +2K.',
+    '- **Đồ uống:** Café đen (17K), Café sữa (20K), Bạc xỉu (22K), Trà tắc (17K), Trà sữa (18K/22K), Nước ép (20K–35K), Nước suối (7K).',
+    '- Bạn có thể bấm nút **Căn tin** trong Menu để xem đủ 56 món & tính nhanh tổng tiền combo nhé!',
+  ].join('\n');
+}

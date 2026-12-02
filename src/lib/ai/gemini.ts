@@ -2,15 +2,52 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { ZodError } from 'zod';
 
 // ============================================================================
-// Cấu hình kết nối Gemini 3 Flash qua Vercel AI SDK (@ai-sdk/google)
-// Hỗ trợ xoay vòng nhiều API Key (Round-Robin + Cooldown + Tự động Failover)
-// khi 1 key chạm giới hạn token / Rate Limit (429 / RESOURCE_EXHAUSTED).
+// Cấu hình kết nối Gemini qua Vercel AI SDK (@ai-sdk/google)
+// Hỗ trợ xoay vòng nhiều API Key + tự động hạ tầng Model Cascade:
+//   gemini-2.5-flash -> gemini-2.5-flash-lite
+// giúp tăng gấp nhiều lần hạn mức miễn phí và tránh lỗi 429 tối đa.
 // ============================================================================
 
 export const DEFAULT_GEMINI_MODEL =
-  process.env.GEMINI_MODEL?.trim() || 'gemini-3-flash-preview';
+  process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
 
-const KEY_COOLDOWN_MS = 60_000; // Tạm nghỉ 60s đối với key vừa hết quota / rate-limit
+export const GEMINI_FALLBACK_MODELS: readonly string[] = Array.from(
+  new Set([
+    DEFAULT_GEMINI_MODEL,
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+  ])
+);
+
+/**
+ * Tạo providerOptions tối ưu tắt/giảm thinking token đúng chuẩn cho từng dòng model Gemini:
+ * - gemini-2.5-flash: tắt thinking (thinkingBudget: 0) để giảm độ trễ & tiết kiệm token tối đa.
+ * - gemini-2.5-flash-lite: mặc định đã tắt thinking, không cần truyền thinkingConfig.
+ * - gemini-3-*: dùng thinkingLevel: 'minimal'.
+ */
+export function buildGeminiThinkingOptions(modelId: string) {
+  if (modelId.startsWith('gemini-2.5-flash') && !modelId.includes('lite')) {
+    return {
+      google: {
+        thinkingConfig: {
+          thinkingBudget: 0,
+        },
+      },
+    };
+  }
+  if (modelId.startsWith('gemini-3')) {
+    return {
+      google: {
+        thinkingConfig: {
+          thinkingLevel: 'minimal' as const,
+        },
+      },
+    };
+  }
+  return undefined;
+}
+
+const KEY_COOLDOWN_MS = 60_000; // Tạm nghỉ 60s đối với cặp (model, key) vừa chạm rate-limit
 const keyCooldownUntil = new Map<string, number>();
 let roundRobinCursor = 0;
 
@@ -99,45 +136,49 @@ function isRotatableProviderError(error: unknown): boolean {
 }
 
 /**
- * Sắp xếp thứ tự thử key thông minh:
- * 1. Ưu tiên các key khỏe mạnh (không trong thời gian cooldown), xoay vòng Round-Robin.
- * 2. Xếp các key đang cooldown ra cuối danh sách (vẫn thử lại nếu tất cả đều cooldown).
+ * Sắp xếp thứ tự thử (model, key) thông minh:
+ * 1. Ưu tiên model chính với các key khỏe mạnh (Round-Robin).
+ * 2. Khi tất cả key của model chính chạm quota, tự động hạ tầng sang model nhẹ hơn (Model Cascade).
  */
-function buildOrderedKeyAttemptList(pool: string[]): string[] {
-  if (pool.length <= 1) return pool;
-
+function buildOrderedAttempts(
+  pool: string[],
+  models: readonly string[]
+): Array<{ modelId: string; key: string; cacheKey: string }> {
   const now = Date.now();
-  const healthy: string[] = [];
-  const cooling: string[] = [];
+  const healthy: Array<{ modelId: string; key: string; cacheKey: string }> = [];
+  const cooling: Array<{ modelId: string; key: string; cacheKey: string }> = [];
 
-  for (const key of pool) {
-    const until = keyCooldownUntil.get(key) ?? 0;
-    if (until > now) {
-      cooling.push(key);
-    } else {
-      healthy.push(key);
+  for (const modelId of models) {
+    const modelHealthy: Array<{ modelId: string; key: string; cacheKey: string }> = [];
+    for (const key of pool) {
+      const cacheKey = `${modelId}:${key}`;
+      const until = keyCooldownUntil.get(cacheKey) ?? 0;
+      const entry = { modelId, key, cacheKey };
+      if (until > now) cooling.push(entry);
+      else modelHealthy.push(entry);
     }
-  }
 
-  if (healthy.length > 1) {
-    const start = roundRobinCursor % healthy.length;
-    roundRobinCursor = (roundRobinCursor + 1) % healthy.length;
-    const rotated = [...healthy.slice(start), ...healthy.slice(0, start)];
-    return [...rotated, ...cooling];
+    if (modelHealthy.length > 1) {
+      const start = roundRobinCursor % modelHealthy.length;
+      roundRobinCursor = (roundRobinCursor + 1) % modelHealthy.length;
+      healthy.push(...modelHealthy.slice(start), ...modelHealthy.slice(0, start));
+    } else {
+      healthy.push(...modelHealthy);
+    }
   }
 
   return [...healthy, ...cooling];
 }
 
 /**
- * Thực thi tác vụ gọi Gemini với cơ chế xoay vòng & tự động chuyển key (Failover).
- * Khi 1 key hết token/quota (429/RESOURCE_EXHAUSTED) hoặc lỗi tạm thời,
- * hệ thống đánh dấu cooldown 60s cho key đó và lập tức thử key kế tiếp.
+ * Thực thi tác vụ gọi Gemini với cơ chế xoay vòng Key + tự động hạ tầng Model Cascade.
+ * Khi 1 key hết quota (429/RESOURCE_EXHAUSTED), tự chuyển sang key kế tiếp;
+ * nếu toàn bộ key hết quota ở gemini-2.5-flash, tự động chuyển sang gemini-2.5-flash-lite.
  */
 export async function runWithGeminiKeyRotation<T>(
   request: Request,
-  executor: (model: ReturnType<typeof createGeminiModelForKey>) => Promise<T>,
-  modelId: string = DEFAULT_GEMINI_MODEL
+  executor: (model: ReturnType<typeof createGeminiModelForKey>, modelId: string) => Promise<T>,
+  modelId?: string
 ): Promise<T> {
   const pool = getGeminiApiKeyPool(request);
   if (pool.length === 0) {
@@ -146,24 +187,26 @@ export async function runWithGeminiKeyRotation<T>(
     );
   }
 
-  const orderedKeys = buildOrderedKeyAttemptList(pool);
+  const candidateModels = modelId
+    ? Array.from(new Set([modelId, ...GEMINI_FALLBACK_MODELS]))
+    : GEMINI_FALLBACK_MODELS;
+  const attempts = buildOrderedAttempts(pool, candidateModels);
   let lastError: unknown = null;
 
-  for (let i = 0; i < orderedKeys.length; i += 1) {
-    const key = orderedKeys[i];
+  for (let i = 0; i < attempts.length; i += 1) {
+    const { modelId: activeModelId, key, cacheKey } = attempts[i];
     try {
-      const model = createGeminiModelForKey(key, modelId);
-      const result = await executor(model);
-      // Thành công -> xóa cooldown nếu có
-      keyCooldownUntil.delete(key);
+      const model = createGeminiModelForKey(key, activeModelId);
+      const result = await executor(model, activeModelId);
+      keyCooldownUntil.delete(cacheKey);
       return result;
     } catch (err: unknown) {
       lastError = err;
-      const canRotate = isRotatableProviderError(err) && i < orderedKeys.length - 1;
+      const canRotate = isRotatableProviderError(err) && i < attempts.length - 1;
       if (canRotate) {
-        keyCooldownUntil.set(key, Date.now() + KEY_COOLDOWN_MS);
+        keyCooldownUntil.set(cacheKey, Date.now() + KEY_COOLDOWN_MS);
         console.warn(
-          `[Gemini Rotation] Key #${i + 1}/${orderedKeys.length} chạm giới hạn/lỗi tạm thời — tự động chuyển sang key kế tiếp.`
+          `[Gemini Cascade] ${activeModelId} (#${i + 1}/${attempts.length}) chạm giới hạn/lỗi tạm thời — tự chuyển sang key/model kế tiếp.`
         );
         continue;
       }
@@ -171,7 +214,7 @@ export async function runWithGeminiKeyRotation<T>(
     }
   }
 
-  throw lastError ?? new Error('Toàn bộ Gemini API Key trong pool đều đang quá tải.');
+  throw lastError ?? new Error('Toàn bộ Gemini API Key & Model trong pool đều đang quá tải.');
 }
 
 export class AiConfigError extends Error {
