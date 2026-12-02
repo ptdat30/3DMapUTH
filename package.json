@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.129",
+    "@ai-sdk/groq": "^4.0.90",
     "@prisma/client": "^6.19.3",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",

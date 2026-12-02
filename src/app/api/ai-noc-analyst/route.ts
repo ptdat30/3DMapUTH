@@ -1,10 +1,7 @@
 import { NextResponse } from 'next/server';
 import { generateObject } from 'ai';
-import {
-  isGeminiConfigured,
-  resolveAiRouteError,
-  runWithGeminiKeyRotation,
-} from '@/lib/ai/gemini';
+import { resolveAiRouteError } from '@/lib/ai/gemini';
+import { isAnyTextAiConfigured, runWithTextAiFallback } from '@/lib/ai/textProvider';
 import {
   NocAnalystRequestSchema,
   NocAnalystResponse,
@@ -64,7 +61,7 @@ export async function POST(request: Request) {
     const parsed = NocAnalystRequestSchema.parse(rawBody);
     const { snapshot, question } = parsed;
 
-    if (!isGeminiConfigured(request)) {
+    if (!isAnyTextAiConfigured(request)) {
       return NextResponse.json(runLocalNocFallback(snapshot));
     }
 
@@ -76,9 +73,13 @@ export async function POST(request: Request) {
       ? `Câu hỏi của quản trị viên NOC: "${question.trim()}"`
       : 'Thực hiện chẩn đoán nhanh toàn bộ khuôn viên, chỉ ra khu vực nghiêm trọng nhất hiện tại và đề xuất phương án xử lý tức thì.';
 
-    const { object } = await runWithGeminiKeyRotation(request, (model) =>
+    const {
+      result: { object },
+    } = await runWithTextAiFallback(request, ({ model, providerOptions }) =>
       generateObject({
         model,
+        maxRetries: 0,
+        ...(providerOptions ? { providerOptions } : {}),
         schema: NocAnalystResponseSchema,
         system: `Bạn là Kỹ sư Trưởng Trung tâm Điều hành Mạng (Senior WiFi NOC Engineer) cho hệ thống Digital Twin 3D của Đại học GTVT TP.HCM (UTH).
 PHẠM VI BẮT BUỘC: Chỉ phân tích dữ liệu WiFi, AP, SLA, băng thông, nhiễu sóng, sự cố mạng trong Digital Twin UTH. Nếu câu hỏi không liên quan đến hạ tầng mạng/WiFi, hãy từ chối lịch sự trong trường summary và giữ focusBuildingCode = null, focusBuildingId = null.

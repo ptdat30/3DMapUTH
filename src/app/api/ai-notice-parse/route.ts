@@ -1,10 +1,7 @@
 import { NextResponse } from 'next/server';
 import { generateObject } from 'ai';
-import {
-  isGeminiConfigured,
-  resolveAiRouteError,
-  runWithGeminiKeyRotation,
-} from '@/lib/ai/gemini';
+import { resolveAiRouteError } from '@/lib/ai/gemini';
+import { isAnyTextAiConfigured, runWithTextAiFallback } from '@/lib/ai/textProvider';
 import {
   MatchedScheduleItem,
   NoticeParseRequestSchema,
@@ -81,13 +78,17 @@ export async function POST(request: Request) {
     const rawBody: unknown = await request.json();
     const parsed = NoticeParseRequestSchema.parse(rawBody);
 
-    if (!isGeminiConfigured(request)) {
+    if (!isAnyTextAiConfigured(request)) {
       return NextResponse.json(runLocalNoticeFallback(parsed.noticeText));
     }
 
-    const { object } = await runWithGeminiKeyRotation(request, (model) =>
+    const {
+      result: { object },
+    } = await runWithTextAiFallback(request, ({ model, providerOptions }) =>
       generateObject({
         model,
+        maxRetries: 0,
+        ...(providerOptions ? { providerOptions } : {}),
         schema: RawNoticeExtractSchema,
         prompt: `Bạn là trợ lý AI chuyên đọc hiểu tin nhắn Zalo, thông báo group lớp và email của sinh viên Trường Đại học Giao thông Vận tải TP.HCM (UTH).
 Hãy đọc đoạn thông báo sau và trích xuất các buổi học / ca thi / sự kiện kèm PHÒNG ĐÍCH MỚI NHẤT cần đi tới:
