@@ -67,6 +67,26 @@ function tryZeroTokenFastPath(
   const trimmed = message.trim();
   const lower = trimmed.toLowerCase();
 
+  // 0. Lời chào & cảm ơn ngắn gọn (0 token, phản hồi tức thì)
+  if (/^(?:hi|hello|hey|alo|chào|xin chào|chào bạn|chào bot|chào ai|good morning|good afternoon|good evening)[!.\s]*$/i.test(trimmed)) {
+    return {
+      reply: [
+        '**Chào bạn! Mình là UTH Spatial AI Co-Pilot**',
+        '- **Tìm đường 3D/2D:** Nhập mã phòng (VD: `B302`, `C101`, `D501`, `B.301A`) hoặc địa điểm (Căn tin, Thư viện, Phòng Gym, Tư vấn Tuyển sinh).',
+        '- **Thủ tục sinh viên:** Hỏi đăng ký học phần, đóng học phí VNPAY, xin giấy xác nhận SV, bảng điểm, thẻ SV...',
+        '- **Mở sơ đồ 2D nhanh:** VD *"Mở bản đồ 2D tòa B tầng 3"* hoặc hỏi giá món Căn tin UTH nhé!',
+      ].join('\n'),
+      actions: [],
+    };
+  }
+
+  if (/^(?:cảm ơn|cám ơn|thank|thanks|thank you|tks|ty|ok cảm ơn|oke cảm ơn)[!.\s]*$/i.test(trimmed)) {
+    return {
+      reply: 'Không có gì nè! Chúc bạn có một buổi học thật suôn sẻ tại UTH. Cần tìm phòng, xem thực đơn căn tin hay hỏi thủ tục cứ nhắn mình nhé!',
+      actions: [],
+    };
+  }
+
   // 1. Tra cứu trực tiếp mã phòng (VD: "B302", "tìm phòng C101", "chỉ đường đến B.301A")
   const pureRoomRe =
     /^(?:(?:tìm|tìm giúp|cho mình|cho em|chỉ đường|đường đi|đường tới|đến|tới|ở đâu|phòng|phong|mở|dẫn đường(?:\s+(?:đến|tới|đi))?)\s*)*([A-FHIJKL])\.?(\d{3}[A-Z]?)(?:\s*(?:ở đâu|tầng mấy|tòa nào|nhé|nha|ạ|với|giúp mình|\?|!|\.))*\s*$/i;

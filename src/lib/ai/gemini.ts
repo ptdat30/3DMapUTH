@@ -4,18 +4,19 @@ import { ZodError } from 'zod';
 // ============================================================================
 // Cấu hình kết nối Gemini qua Vercel AI SDK (@ai-sdk/google)
 // Hỗ trợ xoay vòng nhiều API Key + tự động hạ tầng Model Cascade:
-//   gemini-2.5-flash -> gemini-2.5-flash-lite
-// giúp tăng gấp nhiều lần hạn mức miễn phí và tránh lỗi 429 tối đa.
+//   gemini-3.5-flash-lite -> gemini-3.1-flash-lite -> gemini-flash-lite-latest
+// giúp tối ưu hạn mức miễn phí, tốc độ phản hồi cực nhanh và tránh lỗi 429/503.
 // ============================================================================
 
 export const DEFAULT_GEMINI_MODEL =
-  process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+  process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
 
 export const GEMINI_FALLBACK_MODELS: readonly string[] = Array.from(
   new Set([
     DEFAULT_GEMINI_MODEL,
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-flash-lite-latest',
   ])
 );
 
@@ -124,10 +125,16 @@ function isRotatableProviderError(error: unknown): boolean {
   return (
     lower.includes('429') ||
     lower.includes('503') ||
+    lower.includes('404') ||
     lower.includes('quota') ||
     lower.includes('rate limit') ||
     lower.includes('resource_exhausted') ||
     lower.includes('overloaded') ||
+    lower.includes('high demand') ||
+    lower.includes('unavailable') ||
+    lower.includes('no longer available') ||
+    lower.includes('not found') ||
+    lower.includes('deprecated') ||
     lower.includes('api key') ||
     lower.includes('api_key_invalid') ||
     lower.includes('permission_denied') ||
