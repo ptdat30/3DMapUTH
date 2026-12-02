@@ -16,7 +16,7 @@ export interface BuildingProfileSheetProps {
 
 const BUILDING_HIGHLIGHTS: Record<string, string[]> = {
   toa_a: ['Phòng Đào tạo', 'Phòng CTSV', 'Kế hoạch – Tài chính', 'Hội trường'],
-  toa_b: ['Khoa CNTT', 'Phòng Lab Máy tính', 'Giảng đường B', '3 Cánh 2D'],
+  toa_b: ['Thư viện B.201A', 'Khoa CNTT', 'Phòng Lab Máy tính', 'Giảng đường B'],
   toa_c: ['Giảng đường C1–C5', 'Phòng máy thực hành', 'Sảnh thông gió'],
   toa_d: ['Thư viện Tầng 4', 'Thang máy lên thẳng', 'Khu tự học máy lạnh'],
   toa_e: ['Phòng Gym E.001', 'Tư vấn Tuyển sinh E.002', 'Viện Quốc tế'],

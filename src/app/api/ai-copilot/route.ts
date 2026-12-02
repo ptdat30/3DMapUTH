@@ -16,6 +16,10 @@ import {
 } from '@/lib/ai/schemas';
 import { buildCampusKnowledgeContext, matchRoomFromCatalog } from '@/lib/ai/roomMatcher';
 import { matchLocalProcedureFallback } from '@/data/uthProcedures';
+import {
+  matchLocalUniversityInfoFallback,
+  UTH_UNIVERSITY_PROFILE_CONTEXT,
+} from '@/data/uthUniversityInfo';
 import { buildDynamicProceduresContext, getMergedUthProcedures } from '@/lib/admin/knowledge';
 import { recordTelemetryEvent } from '@/lib/admin/storage';
 
@@ -39,6 +43,12 @@ function runLocalSpatialFallback(
       reply: `${info} Nếu trời nắng gắt hoặc mưa, bạn nên di chuyển bám theo sảnh Tòa A và hành lang nối giữa Tòa B – Tòa C để hạn chế ra sân giữa nhé!`,
       actions: [],
     };
+  }
+
+  // 0.4. Thông tin tổng quan về trường UTH (cơ sở, học phí, ngành học, hiệu trưởng, cổng thông tin)
+  const univInfoHit = matchLocalUniversityInfoFallback(message);
+  if (univInfoHit) {
+    return univInfoHit;
   }
 
   // 0.5. Tư vấn thủ tục hành chính sinh viên UTH gắn liền bản đồ
@@ -89,9 +99,17 @@ function runLocalSpatialFallback(
 
   if (lower.includes('thư viện') || lower.includes('tự học')) {
     return {
-      reply:
-        'Thư viện UTH nằm tại Tầng 4 Tòa D (có thang máy lên thẳng tầng 4). Mình đã mở dẫn đường tới Tòa D nhé! (Chế độ cục bộ)',
+      reply: [
+        '**Hệ thống Thư viện & Khu tự học Cơ sở 1 (UTH)**',
+        '- **Thư viện Tòa B — Phòng B.201A (Tầng 2 Tòa B):** Vào Cổng 1 Tòa B → lên Cầu Thang 1 tới Tầng 2 → rẽ phải ngay cạnh cầu thang.',
+        '- **Thư viện Trung tâm — Tầng 4 Tòa D (D.401):** Có thang máy đi thẳng lên Tầng 4.',
+        '- **Giờ mở cửa:** Thứ 2 – Thứ 6 (07:30 – 17:00), Thứ 7 (07:30 – 11:30). Nhớ mang Thẻ sinh viên nhé!',
+      ].join('\n'),
       actions: [
+        {
+          type: 'openNavigationFlow',
+          payload: { campus: 'cs1', buildingCode: 'toa_b', roomCode: 'B.201A', suggestedGate: 'Cổng 1' },
+        },
         {
           type: 'openNavigationFlow',
           payload: { campus: 'cs1', buildingCode: 'toa_d', roomCode: 'D.401', suggestedGate: 'Cổng 1' },
@@ -247,18 +265,26 @@ Người dùng hiện đang ở cơ sở: ${parsed.currentCampus.toUpperCase()}$
 
 ${buildCampusKnowledgeContext()}
 
+${UTH_UNIVERSITY_PROFILE_CONTEXT}
+
 CẨM NANG THỦ TỤC SINH VIÊN & TRI THỨC QUẢN TRỊ UTH:
 ${buildDynamicProceduresContext(mergedProcedures)}
 ${liveContextBlock}
 PHẠM VI HOẠT ĐỘNG BẮT BUỘC (STRICT GUARDRAIL):
-- Bạn CHỈ ĐƯỢC PHÉP trả lời và hỗ trợ các câu hỏi liên quan trực tiếp đến: tìm đường, tìm phòng học, vị trí tòa nhà, cổng vào, cầu thang, thang máy, tiện ích trong trường (căn tin, thư viện, phòng Gym, tư vấn tuyển sinh, WC, bãi xe...), thủ tục hành chính sinh viên UTH (xác nhận SV, học phí, bảng điểm, phúc khảo, bảo lưu, làm lại thẻ SV, BHYT, thẻ thư viện...), thời tiết/độ đông trong khuôn viên, mở bản đồ 2D/3D, quét thời khóa biểu tại khuôn viên UTH và lời chào hỏi xã giao ngắn gọn.
+- Bạn CHỈ ĐƯỢC PHÉP trả lời và hỗ trợ các câu hỏi liên quan trực tiếp đến Trường Đại học Giao thông Vận tải TP.HCM (UTH): thông tin tổng quan trường (lịch sử, hiệu trưởng, liên hệ, thành tích AUN-QA, thế mạnh), các cơ sở đào tạo & ký túc xá, nhóm ngành đào tạo, các hệ đào tạo & học phí tham khảo, các cổng thông tin chính thức (ut.edu.vn, portal.ut.edu.vn, payment.ut.edu.vn, daotao.ut.edu.vn, tuyensinh.ut.edu.vn, lic.ut.edu.vn, iec.ut.edu.vn), tìm đường/phòng học/tòa nhà/cổng/tiện ích (căn tin, thư viện, phòng Gym, tư vấn tuyển sinh, WC, bãi xe...), thủ tục hành chính sinh viên (đăng ký học phần, công nợ, học bổng, đóng học phí VNPAY, xác nhận SV, bảng điểm, phúc khảo, bảo lưu, thẻ SV, BHYT...), thời tiết/độ đông trong khuôn viên, mở bản đồ 2D/3D, quét thời khóa biểu và lời chào hỏi xã giao ngắn gọn.
 - TUYỆT ĐỐI TỪ CHỐI mọi yêu cầu không liên quan đến UTH (ví dụ: viết code, giải toán/bài tập, viết văn, dịch thuật, trò chuyện ngoài lề...).
 - Khi gặp câu hỏi ngoài phạm vi: từ chối khéo léo trong 1–2 câu theo đúng vai hướng dẫn viên UTH và KHÔNG gọi tool nào.
 
 QUY TẮC TRẢ LỜI & GỌI CÔNG CỤ:
-1. Trả lời bằng tiếng Việt thân thiện, ngắn gọn (2–5 câu), văn bản thuần tự nhiên. KHÔNG dùng ký hiệu Markdown thô như **, ###, \`\`\` hay LaTeX $...$.
-2. Nếu sinh viên hỏi thủ tục hành chính (VD: xin giấy xác nhận SV, đóng học phí, phúc khảo, bảng điểm, làm lại thẻ SV, thẻ thư viện...):
-   → Nêu rõ tên phòng ban, giờ làm việc, giấy tờ cần mang, quy trình ngắn gọn VÀ BẮT BUỘC gọi tool openNavigationFlow dẫn tới đúng tòa nhà/phòng ban đó!
+1. Trình bày câu trả lời bằng tiếng Việt **rõ ràng, tách ý, dễ đọc trong 3 giây** — TUYỆT ĐỐI không viết dính thành 1 đoạn dài!
+   - Dòng đầu tiên: **Tiêu đề ngắn gọn** (dùng **in đậm**).
+   - Các thông tin chính tách bằng gạch đầu dòng (- **Địa điểm:** ..., - **Giờ làm việc:** ..., - **Hồ sơ:** ...).
+   - Nếu có quy trình nhiều bước (VD: đăng ký học phần, thanh toán học phí VNPAY, làm thủ tục): tách rõ bằng danh sách số 1. 2. 3. mỗi bước một dòng ngắn gọn.
+   - Khi nhắc đến trang web trường, luôn ghi rõ link đầy đủ (https://ut.edu.vn, https://portal.ut.edu.vn, https://payment.ut.edu.vn, https://daotao.ut.edu.vn, https://tuyensinh.ut.edu.vn, https://lic.ut.edu.vn, https://iec.ut.edu.vn) để giao diện tự biến thành nút bấm mở trực tiếp.
+   - Không dùng bảng Markdown, code block \`\`\` hay LaTeX.
+2. Nếu sinh viên hỏi thủ tục hành chính hoặc thao tác trên cổng trực tuyến UTH (VD: đăng ký học phần, tra cứu công nợ, xét học bổng, thanh toán học phí VNPAY, xin giấy xác nhận SV, phúc khảo, bảng điểm, làm lại thẻ SV, thẻ thư viện...):
+   → Trình bày rõ từng bước theo CẨM NANG (kèm link chính thức) VÀ gọi tool openNavigationFlow dẫn tới đúng tòa nhà/phòng ban hỗ trợ tương ứng!
+   Nếu sinh viên chỉ hỏi thông tin tổng quan trường (hiệu trưởng, lịch sử, danh sách các cơ sở, ngành học, mức học phí tham khảo, cổng thông tin): trả lời ngắn gọn, tách ý đẹp, gắn link liên quan và KHÔNG cần ép gọi tool dẫn đường trừ khi họ hỏi đường tới phòng/tòa cụ thể.
 3. Nếu sinh viên hỏi đường đến phòng học/tiện ích (VD: tư vấn tuyển sinh, căn tin, phòng gym, thư viện, C101, B302...):
    → BẮT BUỘC gọi tool openNavigationFlow với đúng campus, buildingCode, roomCode và suggestedGate gần nhất (nhắc thêm nếu trời đang mưa hoặc nắng gắt theo ngữ cảnh thời tiết).
 4. Nếu sinh viên yêu cầu xem thẳng bản đồ 2D của 1 tòa/tầng/cánh:

@@ -642,14 +642,14 @@
   },
   {
     "id": "room_cs1_toa_b_b201a_38",
-    "code": "B201A",
-    "name": "Phòng học B201A",
-    "roomType": "CLASSROOM",
+    "code": "B.201A",
+    "name": "Thư viện Tòa B (B.201A)",
+    "roomType": "LIBRARY",
     "buildingCode": "toa_b",
     "buildingName": "Tòa Nhà B",
     "floorLevel": 2,
     "floorName": "Tầng 2",
-    "searchKeywords": "b201a, phòng học b201a, phong hoc b201a, tòa nhà b, toa nha b, toa b, tầng 2, tang 2, cs1, co so 1",
+    "searchKeywords": "b201a, b.201a, thư viện, thu vien, thư viện tòa b, thu vien toa b, phòng tự học, tu hoc, đọc sách, mượn giáo trình, tòa nhà b, toa nha b, toa b, tầng 2, tang 2, cs1, co so 1",
     "doorCoordinates": [
       -18.9,
       3.8,

@@ -360,6 +360,17 @@ async function main() {
 
   await prisma.room.create({
     data: {
+      code: 'B.201A',
+      name: 'Thư Viện Tòa B (B.201A)',
+      roomType: 'LIBRARY',
+      searchKeywords: 'thu vien, thư viện, thu vien toa b, tu hoc, doc sach, b201a, b.201a',
+      floorId: flrB2.id,
+      doorCoordinates: [-18.9, 3.8, -6],
+    },
+  });
+
+  await prisma.room.create({
+    data: {
       code: 'B101',
       name: 'Văn Phòng Khoa Công Nghệ Thông Tin B101',
       roomType: 'OFFICE',

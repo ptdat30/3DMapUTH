@@ -15,12 +15,17 @@ import {
   Loader2,
   AlertCircle,
   KeyRound,
+  ExternalLink,
 } from 'lucide-react';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { useTwinStore } from '@/store/useTwinStore';
 import { getIosGlassClass, useEnvironmentStore } from '@/store/useEnvironmentStore';
 import { CopilotAction, CopilotResponse } from '@/lib/ai/schemas';
 import { AnimatedUthMascot, MascotMood } from '@/components/ui/AnimatedUthMascot';
+import {
+  AiRichMessageContent,
+  extractPortalLinks,
+} from '@/components/ui/AiRichMessageContent';
 import {
   buildAiJsonHeaders,
   getStoredGeminiKey,
@@ -510,7 +515,7 @@ export function AiCopilotDrawer({
                       </div>
                     )}
                     <div
-                      className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs ${
+                      className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed shadow-xs ${
                         isUser
                           ? isNight
                             ? 'bg-sky-400 text-slate-950 font-medium rounded-br-md'
@@ -528,43 +533,70 @@ export function AiCopilotDrawer({
                           <span>Thông báo hệ thống AI</span>
                         </div>
                       )}
-                      <p className="whitespace-pre-wrap">{msg.content}</p>
-
-                      {/* Action badges triggered by Gemini Tool Calling */}
-                      {msg.actions && msg.actions.length > 0 && (
-                        <div className="mt-2 pt-2 border-t border-slate-100 flex flex-wrap gap-1.5">
-                          {msg.actions.map((act, idx) => (
-                            <button
-                              key={`${msg.id}_act_${idx}`}
-                              type="button"
-                              onClick={() => {
-                                dispatchSpatialActions([act]);
-                                onClose();
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold border border-blue-200/80 transition cursor-pointer"
-                            >
-                              {act.type === 'openNavigationFlow' ? (
-                                <>
-                                  <Compass className="w-3 h-3" strokeWidth={1.5} />
-                                  <span>Dẫn tới {act.payload.roomCode}</span>
-                                </>
-                              ) : act.type === 'openBuilding2DMap' ? (
-                                <>
-                                  <Map className="w-3 h-3" strokeWidth={1.5} />
-                                  <span>
-                                    Mở 2D {act.payload.buildingCode.toUpperCase()} (T{act.payload.floorLevel})
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <Building2 className="w-3 h-3" strokeWidth={1.5} />
-                                  <span>Xem 3D {act.payload.buildingCode.toUpperCase()}</span>
-                                </>
-                              )}
-                            </button>
-                          ))}
-                        </div>
+                      {isUser ? (
+                        <p className="whitespace-pre-wrap">{msg.content}</p>
+                      ) : (
+                        <AiRichMessageContent content={msg.content} isNight={isNight} />
                       )}
+
+                      {/* Action badges (Map navigation + Direct clickable UTH portal links) */}
+                      {(() => {
+                        const portalLinks = !isUser ? extractPortalLinks(msg.content) : [];
+                        const hasActions = Boolean(msg.actions && msg.actions.length > 0);
+                        if (!hasActions && portalLinks.length === 0) return null;
+
+                        return (
+                          <div
+                            className={`mt-2.5 pt-2 border-t flex flex-wrap gap-1.5 ${
+                              isNight ? 'border-slate-700/80' : 'border-slate-200/70'
+                            }`}
+                          >
+                            {msg.actions?.map((act, idx) => (
+                              <button
+                                key={`${msg.id}_act_${idx}`}
+                                type="button"
+                                onClick={() => {
+                                  dispatchSpatialActions([act]);
+                                  onClose();
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold border border-blue-200/80 transition cursor-pointer"
+                              >
+                                {act.type === 'openNavigationFlow' ? (
+                                  <>
+                                    <Compass className="w-3 h-3" strokeWidth={1.5} />
+                                    <span>Dẫn tới {act.payload.roomCode}</span>
+                                  </>
+                                ) : act.type === 'openBuilding2DMap' ? (
+                                  <>
+                                    <Map className="w-3 h-3" strokeWidth={1.5} />
+                                    <span>
+                                      Mở 2D {act.payload.buildingCode.toUpperCase()} (T{act.payload.floorLevel})
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Building2 className="w-3 h-3" strokeWidth={1.5} />
+                                    <span>Xem 3D {act.payload.buildingCode.toUpperCase()}</span>
+                                  </>
+                                )}
+                              </button>
+                            ))}
+
+                            {portalLinks.map((lnk) => (
+                              <a
+                                key={`${msg.id}_lnk_${lnk.href}`}
+                                href={lnk.href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold border border-emerald-200/80 transition"
+                              >
+                                <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
+                                <span>{lnk.label}</span>
+                              </a>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 );

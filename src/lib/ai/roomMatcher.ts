@@ -188,7 +188,9 @@ ${bldSummary}
 - Trung tâm Tư vấn Tuyển sinh: E.002 (Tầng Trệt Tòa E, buildingCode: "toa_e", floorLevel: 0) và A001A (Tầng Trệt Tòa A, buildingCode: "toa_a", floorLevel: 0)
 - Phòng Hỗ trợ Sinh viên / Hành chính: Khu A (Tầng Trệt Tòa A, buildingCode: "toa_a")
 - Căn tin & Nhà ăn sinh viên (ăn uống, giải khát): F.001, F.002, F.003 (Tầng Trệt Tòa F, buildingCode: "toa_f", floorLevel: 0) — có 2 cổng (Cổng 1 hành lang trái, Cổng 2 cửa Căn tin góc trên phải) và Thang máy.
-- Thư viện & Phòng tự học: Tầng 4 Tòa D (D.401 / Thư viện, buildingCode: "toa_d", floorLevel: 4).
+- Thư viện & Phòng tự học CS1 (có 2 địa điểm):
+  + Thư viện Tòa B: Phòng B.201A (Tầng 2 Tòa B, buildingCode: "toa_b", floorLevel: 2, Khối Nam cạnh Cầu Thang 1).
+  + Thư viện Trung tâm Tòa D: Tầng 4 Tòa D (D.401 / Thư viện, buildingCode: "toa_d", floorLevel: 4, có thang máy).
 - Phòng học Active Learning: D.501 (Tầng 5 Tòa D, buildingCode: "toa_d", floorLevel: 5). Tòa D có 7 tầng (Trệt -> Tầng 6), có Thang máy và 2 cổng thông lối đi chính.
 - Tòa B (buildingCode: "toa_b", 4 tầng Trệt->T3): Cấu trúc chữ L gồm 3 khối — Khối Nam (wing: "part1", Cổng 1 gần nhà xe), Khối Bắc (wing: "part2", Cổng 2 nối Bắc-Nam), Cánh Đông (wing: "part3", Cổng 3 nối Bắc-Đông), hoặc Tổng thể chữ L (wing: "master").
 - Tòa C (buildingCode: "toa_c", 4 tầng Trệt->T3, chữ L ngược): C001-C010 (Trệt), C101-C110 (T1), C201-C210 (T2), Giảng đường lớn C301-C303 (T3). Có 3 cổng: Cổng 1 (dưới trái CT1), Cổng 2 (góc trong chữ L), Cổng 3 (trên phải CT2).
