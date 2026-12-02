@@ -108,6 +108,7 @@ export interface AdminStoreSnapshot {
 
 export interface AnalyticsSummaryResponse {
   backend: AdminStorageBackend;
+  pgDiagnostic?: string;
   range: '7d' | '30d' | 'all';
   hasDemoData: boolean;
   totals: {

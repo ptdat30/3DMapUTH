@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { isRequestAdminAuthenticated } from '@/lib/admin/auth';
 import { buildAnalyticsSummary, telemetryToCsv } from '@/lib/admin/analytics';
-import { buildDemoSeedData, mutateAdminStore, readAdminStore } from '@/lib/admin/storage';
+import { buildDemoSeedData, getAdminPgDiagnostic, mutateAdminStore, readAdminStore } from '@/lib/admin/storage';
 
 const ActionSchema = z.object({
   action: z.enum(['seed_demo', 'clear_demo', 'clear_all_telemetry']),
@@ -42,7 +42,10 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const summary = buildAnalyticsSummary(data, backend, range);
+  const summary = {
+    ...buildAnalyticsSummary(data, backend, range),
+    pgDiagnostic: getAdminPgDiagnostic(),
+  };
   return NextResponse.json(summary, { headers: { 'Cache-Control': 'no-store' } });
 }
 

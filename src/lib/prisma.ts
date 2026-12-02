@@ -7,7 +7,10 @@ const globalForPrisma = globalThis as unknown as {
 const resolvedDbUrl =
   process.env.DATABASE_URL?.trim() ||
   process.env.POSTGRES_PRISMA_URL?.trim() ||
-  process.env.POSTGRES_URL?.trim();
+  process.env.POSTGRES_URL?.trim() ||
+  process.env.STORAGE_DATABASE_URL?.trim() ||
+  process.env.STORAGE_POSTGRES_PRISMA_URL?.trim() ||
+  process.env.STORAGE_POSTGRES_URL?.trim();
 
 export const prisma =
   globalForPrisma.prisma ??

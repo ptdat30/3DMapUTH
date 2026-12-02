@@ -37,10 +37,30 @@ const globalForAdminStore = globalThis as unknown as {
   uthAdminBackend?: AdminStorageBackend;
   uthAdminPgCheckedAt?: number;
   uthAdminPgReady?: boolean;
+  uthAdminPgDiagnostic?: string;
 };
 
-const PG_TIMEOUT_MS = 1200;
-const PG_RETRY_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes before retrying a dead DB
+const PG_TIMEOUT_MS = 4500; // Allow Neon Serverless Postgres cold-start wakeup (~2-3.5s)
+const PG_RETRY_COOLDOWN_MS = 15 * 1000; // Retry quickly (15s) after a cold-start miss
+
+export function detectPostgresEnvVarName(): string | null {
+  const candidates = [
+    'DATABASE_URL',
+    'POSTGRES_PRISMA_URL',
+    'POSTGRES_URL',
+    'STORAGE_DATABASE_URL',
+    'STORAGE_POSTGRES_PRISMA_URL',
+    'STORAGE_POSTGRES_URL',
+  ] as const;
+  for (const key of candidates) {
+    if (process.env[key]?.trim()) return key;
+  }
+  return null;
+}
+
+export function getAdminPgDiagnostic(): string | undefined {
+  return globalForAdminStore.uthAdminPgDiagnostic;
+}
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -76,22 +96,16 @@ function normalizeSnapshot(raw: Partial<AdminStoreSnapshot> | null | undefined):
   };
 }
 
-function hasConfiguredPostgresUrl(): boolean {
-  return Boolean(
-    process.env.DATABASE_URL?.trim() ||
-      process.env.POSTGRES_PRISMA_URL?.trim() ||
-      process.env.POSTGRES_URL?.trim()
-  );
-}
-
 /**
  * Try PostgreSQL via existing Prisma client using an auto-created JSONB KV table.
- * Hard-capped at 1.2s timeout so a paused/unreachable DB NEVER stalls Vercel serverless functions.
+ * Capped at 4.5s timeout to let Neon Serverless wake up cleanly while never stalling Vercel.
  */
 async function ensurePostgresTable(): Promise<boolean> {
-  if (!hasConfiguredPostgresUrl()) {
+  const envKey = detectPostgresEnvVarName();
+  if (!envKey) {
     globalForAdminStore.uthAdminPgCheckedAt = Date.now();
     globalForAdminStore.uthAdminPgReady = false;
+    globalForAdminStore.uthAdminPgDiagnostic = 'Chưa tìm thấy biến môi trường DATABASE_URL / POSTGRES_URL trên server';
     return false;
   }
 
@@ -105,7 +119,7 @@ async function ensurePostgresTable(): Promise<boolean> {
 
   try {
     const prisma = await getSafePrisma();
-    if (!prisma) throw new Error('PRISMA_UNAVAILABLE');
+    if (!prisma) throw new Error('PrismaClient chưa được khởi tạo');
     await withTimeout(
       prisma.$executeRawUnsafe(`
         CREATE TABLE IF NOT EXISTS admin_ops_store (
@@ -118,10 +132,16 @@ async function ensurePostgresTable(): Promise<boolean> {
     );
     globalForAdminStore.uthAdminPgCheckedAt = Date.now();
     globalForAdminStore.uthAdminPgReady = true;
+    globalForAdminStore.uthAdminPgDiagnostic = `Đã kết nối qua ${envKey}`;
     return true;
-  } catch {
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const shortReason = msg.includes('DB_TIMEOUT')
+      ? `Quá thời gian chờ 4.5s khi gọi ${envKey} (DB đang ngủ hoặc bị chặn mạng)`
+      : `Lỗi kết nối qua ${envKey}: ${msg.replace(/postgres(ql)?:\/\/[^\s]+/gi, '[REDACTED]').slice(0, 140)}`;
     globalForAdminStore.uthAdminPgCheckedAt = Date.now();
     globalForAdminStore.uthAdminPgReady = false;
+    globalForAdminStore.uthAdminPgDiagnostic = shortReason;
     return false;
   }
 }
