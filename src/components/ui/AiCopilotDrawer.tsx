@@ -230,10 +230,18 @@ export function AiCopilotDrawer({
           }),
         });
 
-        const data: unknown = await res.json();
+        const rawText = await res.text();
+        let data: unknown = null;
+        try {
+          data = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          throw new Error(
+            'Máy chủ AI đang phản hồi chậm hoặc quá tải tạm thời. Bạn bấm gửi lại sau vài giây nhé!'
+          );
+        }
 
         if (!res.ok) {
-          const errObj = data as { error?: string };
+          const errObj = (data ?? {}) as { error?: string };
           throw new Error(errObj.error ?? 'Không thể xử lý yêu cầu AI lúc này.');
         }
 

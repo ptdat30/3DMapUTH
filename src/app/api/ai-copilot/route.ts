@@ -186,10 +186,14 @@ function runLocalSpatialFallback(
 // Tự động điều khiển Sa bàn 3D -> Wizard chọn cổng/leo tầng -> Bản đồ 2D Highlight
 // ============================================================================
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
+  let parsedPayload: ReturnType<typeof CopilotRequestSchema.parse> | null = null;
   try {
     const rawBody: unknown = await request.json();
     const parsed = CopilotRequestSchema.parse(rawBody);
+    parsedPayload = parsed;
     const mergedProcedures = await getMergedUthProcedures();
 
     // Nếu chưa cấu hình GEMINI_API_KEY (thành viên kéo repo về chạy local), dùng bộ điều hướng AI cục bộ
@@ -274,7 +278,15 @@ QUY TẮC TRẢ LỜI & GỌI CÔNG CỤ:
       return generateText({
         model,
         system: systemPrompt,
+        maxRetries: 0,
         stopWhen: stepCountIs(2),
+        providerOptions: {
+          google: {
+            thinkingConfig: {
+              thinkingLevel: 'minimal',
+            },
+          },
+        },
         messages: [
           ...conversationHistory,
           {
@@ -382,6 +394,17 @@ QUY TẮC TRẢ LỜI & GỌI CÔNG CỤ:
 
     return NextResponse.json(responseBody);
   } catch (error: unknown) {
+    // Graceful local fallback if Gemini/network fails so student procedures & room nav still work!
+    if (parsedPayload) {
+      const localRes = runLocalSpatialFallback(
+        parsedPayload.message,
+        parsedPayload.currentCampus,
+        parsedPayload.liveContext?.weatherText
+      );
+      if (localRes.actions.length > 0) {
+        return NextResponse.json(localRes);
+      }
+    }
     const { status, body } = resolveAiRouteError(error);
     return NextResponse.json(body, { status });
   }

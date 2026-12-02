@@ -74,6 +74,8 @@ function runLocalNoticeFallback(noticeText: string): NoticeParseResponse {
   };
 }
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const rawBody: unknown = await request.json();

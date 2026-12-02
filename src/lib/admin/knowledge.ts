@@ -4,10 +4,14 @@ import { readAdminStore } from '@/lib/admin/storage';
 /**
  * Combines built-in UTH procedures with live Admin-managed custom entries
  * so edits in /admin immediately empower the AI Spatial Co-Pilot without redeploying.
+ * Capped at 600ms so AI Copilot never stalls waiting on storage.
  */
 export async function getMergedUthProcedures(): Promise<UthProcedureEntry[]> {
   try {
-    const { data } = await readAdminStore();
+    const { data } = await Promise.race([
+      readAdminStore(),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('KB_TIMEOUT')), 600)),
+    ]);
     if (!data.aiProcedures.length) return UTH_PROCEDURES_KB;
 
     const customById = new Map(data.aiProcedures.map((p) => [p.id, p]));

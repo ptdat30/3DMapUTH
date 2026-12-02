@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { prisma } from '@/lib/prisma';
+import type { PrismaClient } from '@prisma/client';
 import type {
   AdminStorageBackend,
   AdminStoreSnapshot,
@@ -10,6 +10,15 @@ import type {
   StudentFeedbackRecord,
   TelemetryEventRecord,
 } from '@/types/admin';
+
+async function getSafePrisma(): Promise<PrismaClient | null> {
+  try {
+    const mod = await import('@/lib/prisma');
+    return mod.prisma;
+  } catch {
+    return null;
+  }
+}
 
 const MAX_TELEMETRY_EVENTS = 5000;
 const STORE_KEY = 'uth_admin_ops_v1';
@@ -26,9 +35,28 @@ const EMPTY_SNAPSHOT: AdminStoreSnapshot = {
 const globalForAdminStore = globalThis as unknown as {
   uthAdminCache?: AdminStoreSnapshot;
   uthAdminBackend?: AdminStorageBackend;
-  uthAdminPgChecked?: boolean;
+  uthAdminPgCheckedAt?: number;
   uthAdminPgReady?: boolean;
 };
+
+const PG_TIMEOUT_MS = 1200;
+const PG_RETRY_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes before retrying a dead DB
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('DB_TIMEOUT')), ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 
 function getLocalFilePath(): string {
   // Vercel serverless filesystem is read-only outside /tmp
@@ -50,32 +78,41 @@ function normalizeSnapshot(raw: Partial<AdminStoreSnapshot> | null | undefined):
 
 /**
  * Try PostgreSQL via existing Prisma client using an auto-created JSONB KV table.
- * Safely degrades to local file / memory if DATABASE_URL is absent or unreachable.
+ * Hard-capped at 1.2s timeout so a paused/unreachable DB NEVER stalls Vercel serverless functions.
  */
 async function ensurePostgresTable(): Promise<boolean> {
   if (!process.env.DATABASE_URL?.trim()) {
-    globalForAdminStore.uthAdminPgChecked = true;
+    globalForAdminStore.uthAdminPgCheckedAt = Date.now();
     globalForAdminStore.uthAdminPgReady = false;
     return false;
   }
 
-  if (globalForAdminStore.uthAdminPgChecked) {
-    return Boolean(globalForAdminStore.uthAdminPgReady);
+  const lastChecked = globalForAdminStore.uthAdminPgCheckedAt ?? 0;
+  if (globalForAdminStore.uthAdminPgReady === true) {
+    return true;
+  }
+  if (lastChecked > 0 && Date.now() - lastChecked < PG_RETRY_COOLDOWN_MS) {
+    return false;
   }
 
   try {
-    await prisma.$executeRawUnsafe(`
-      CREATE TABLE IF NOT EXISTS admin_ops_store (
-        key TEXT PRIMARY KEY,
-        payload JSONB NOT NULL,
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
-    `);
-    globalForAdminStore.uthAdminPgChecked = true;
+    const prisma = await getSafePrisma();
+    if (!prisma) throw new Error('PRISMA_UNAVAILABLE');
+    await withTimeout(
+      prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS admin_ops_store (
+          key TEXT PRIMARY KEY,
+          payload JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `),
+      PG_TIMEOUT_MS
+    );
+    globalForAdminStore.uthAdminPgCheckedAt = Date.now();
     globalForAdminStore.uthAdminPgReady = true;
     return true;
   } catch {
-    globalForAdminStore.uthAdminPgChecked = true;
+    globalForAdminStore.uthAdminPgCheckedAt = Date.now();
     globalForAdminStore.uthAdminPgReady = false;
     return false;
   }
@@ -86,14 +123,20 @@ async function readFromPostgres(): Promise<AdminStoreSnapshot | null> {
   if (!ready) return null;
 
   try {
-    const rows = await prisma.$queryRawUnsafe<Array<{ payload: AdminStoreSnapshot }>>(
-      `SELECT payload FROM admin_ops_store WHERE key = $1 LIMIT 1`,
-      STORE_KEY
+    const prisma = await getSafePrisma();
+    if (!prisma) return null;
+    const rows = await withTimeout(
+      prisma.$queryRawUnsafe<Array<{ payload: AdminStoreSnapshot }>>(
+        `SELECT payload FROM admin_ops_store WHERE key = $1 LIMIT 1`,
+        STORE_KEY
+      ),
+      PG_TIMEOUT_MS
     );
     globalForAdminStore.uthAdminBackend = 'postgres';
     if (!rows.length) return { ...EMPTY_SNAPSHOT };
     return normalizeSnapshot(rows[0].payload);
   } catch {
+    globalForAdminStore.uthAdminPgCheckedAt = Date.now();
     globalForAdminStore.uthAdminPgReady = false;
     return null;
   }
@@ -104,19 +147,25 @@ async function writeToPostgres(snapshot: AdminStoreSnapshot): Promise<boolean> {
   if (!ready) return false;
 
   try {
-    await prisma.$executeRawUnsafe(
-      `
-      INSERT INTO admin_ops_store (key, payload, updated_at)
-      VALUES ($1, $2::jsonb, NOW())
-      ON CONFLICT (key)
-      DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW();
-      `,
-      STORE_KEY,
-      JSON.stringify(snapshot)
+    const prisma = await getSafePrisma();
+    if (!prisma) return false;
+    await withTimeout(
+      prisma.$executeRawUnsafe(
+        `
+        INSERT INTO admin_ops_store (key, payload, updated_at)
+        VALUES ($1, $2::jsonb, NOW())
+        ON CONFLICT (key)
+        DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW();
+        `,
+        STORE_KEY,
+        JSON.stringify(snapshot)
+      ),
+      PG_TIMEOUT_MS
     );
     globalForAdminStore.uthAdminBackend = 'postgres';
     return true;
   } catch {
+    globalForAdminStore.uthAdminPgCheckedAt = Date.now();
     globalForAdminStore.uthAdminPgReady = false;
     return false;
   }
