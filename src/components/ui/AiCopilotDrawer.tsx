@@ -371,21 +371,33 @@ export function AiCopilotDrawer({
                     : 'border-white/70 bg-white/40'
               }`}
             >
-              <div className="flex items-center gap-2.5">
-                <AnimatedUthMascot
-                  variant="badge"
-                  mood={
-                    isListening
-                      ? 'listening'
-                      : isLoading
-                      ? 'thinking'
-                      : reactionMood ?? 'idle'
-                  }
-                  autonomous={!isListening && !isLoading && !reactionMood}
-                  size="md"
-                  showEmote
-                  showSparkles
-                />
+              <div className="flex items-center gap-3">
+                <div className="relative shrink-0">
+                  <AnimatedUthMascot
+                    variant="badge"
+                    size="lg"
+                    mood={
+                      isListening
+                        ? 'listening'
+                        : isLoading
+                        ? 'thinking'
+                        : reactionMood ?? 'idle'
+                    }
+                    autonomous={!isListening && !isLoading && !reactionMood}
+                    showEmote
+                    showSparkles
+                    className="w-14 h-14"
+                  />
+                  <span
+                    className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white shadow-sm z-20 ${
+                      isListening
+                        ? 'bg-rose-500 animate-ping'
+                        : isLoading
+                        ? 'bg-cyan-400 animate-pulse'
+                        : 'bg-emerald-400'
+                    }`}
+                  />
+                </div>
                 <div>
                   <h2 className={`text-sm font-extrabold leading-tight ${isNight ? 'text-white' : 'text-slate-900'}`}>
                     UTH Spatial AI Co-Pilot

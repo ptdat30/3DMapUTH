@@ -484,23 +484,23 @@ export const TOA_B_ROOMS: Record<string, RoomBInfo> = {
   // --- Phần 3 (Khối Cánh Đông) ---
   'b_tret_goc': {
     id: 'b_tret_goc',
-    code: 'B.GÓC',
-    name: 'Phòng Chức Năng Góc',
-    shortBadge: 'GÓC',
+    code: 'B.007A',
+    name: 'Phòng Học B.007A (Góc nối Phần 2 – 3)',
+    shortBadge: '007A',
     floor: 'ground',
     floorLabel: 'Tầng Trệt',
     part: 'part3',
     partLabel: 'Phần 3 (Cánh Đông)',
-    category: 'office',
-    description: 'Gian phòng chức năng tại góc ngoặc chuyển tiếp giữa Phần 2 và Cánh Đông Phần 3',
-    fillColor: TOA_B_COLORS.roomOffice,
+    category: 'classroom',
+    description: 'Phòng học B.007A nằm tại góc ngoặc chuyển tiếp giữa Phần 2 và Cánh Đông Phần 3',
+    fillColor: TOA_B_COLORS.roomPrimary,
     nearestStairs: 'CT3',
     estimatedDistanceMeters: 12,
     walkingSeconds: 15,
     directions: {
       fromGroundGate: [
         'Từ sảnh Cánh Đông, đi tới góc ngoặc nối Phần 2 và Phần 3.',
-        'Phòng Góc nằm tại vị trí nối hai khối nhà.',
+        'Phòng B.007A nằm ngay góc chuyển tiếp cạnh B.007.',
       ],
       fromNearestStairs: [
         'Từ Cầu Thang 3 (CT3), rẽ trái ra góc hành lang chuyển tiếp.',
@@ -979,22 +979,22 @@ export const TOA_B_ROOMS: Record<string, RoomBInfo> = {
   // --- Phần 3 (Tầng 1) ---
   'b_1_goc': {
     id: 'b_1_goc',
-    code: 'B.GÓC',
-    name: 'Phòng Chức Năng Góc Tầng 1',
-    shortBadge: 'GÓC',
+    code: 'B.107A',
+    name: 'Phòng Học B.107A (Góc nối Phần 2 – 3)',
+    shortBadge: '107A',
     floor: 'floor1',
     floorLabel: 'Tầng 1',
     part: 'part3',
     partLabel: 'Phần 3 (Cánh Đông)',
-    category: 'office',
-    description: 'Phòng chức năng góc chuyển tiếp Tầng 1',
-    fillColor: TOA_B_COLORS.roomOffice,
+    category: 'classroom',
+    description: 'Phòng học B.107A tại góc chuyển tiếp Tầng 1 cạnh phòng B.107',
+    fillColor: TOA_B_COLORS.roomPrimary,
     nearestStairs: 'CT3',
     estimatedDistanceMeters: 12,
     walkingSeconds: 15,
     directions: {
-      fromGroundGate: ['Lên Cầu Thang 3 tới Tầng 1, rẽ sang góc chuyển tiếp.'],
-      fromNearestStairs: ['Từ Cầu Thang 3 Tầng 1, rẽ trái ra góc sảnh.'],
+      fromGroundGate: ['Lên Cầu Thang 3 tới Tầng 1, rẽ sang góc chuyển tiếp tới phòng B.107A.'],
+      fromNearestStairs: ['Từ Cầu Thang 3 Tầng 1, rẽ trái ra góc sảnh là phòng B.107A.'],
     },
     partCoords: { x: 30, y: 20, width: 100, height: 95, door: { x: 80, y: 115 } },
     masterCoords: { x: 835, y: 40, width: 145, height: 120, door: { x: 845, y: 165 } },
@@ -1467,22 +1467,22 @@ export const TOA_B_ROOMS: Record<string, RoomBInfo> = {
   // --- Phần 3 (Tầng 2) ---
   'b_2_goc': {
     id: 'b_2_goc',
-    code: 'B.GÓC',
-    name: 'Phòng Chức Năng Góc Tầng 2',
-    shortBadge: 'GÓC',
+    code: 'B.207A',
+    name: 'Phòng Học B.207A (Góc nối Phần 2 – 3)',
+    shortBadge: '207A',
     floor: 'floor2',
     floorLabel: 'Tầng 2',
     part: 'part3',
     partLabel: 'Phần 3 (Cánh Đông)',
-    category: 'office',
-    description: 'Phòng chức năng góc chuyển tiếp Tầng 2',
-    fillColor: TOA_B_COLORS.roomOffice,
+    category: 'classroom',
+    description: 'Phòng học B.207A tại góc chuyển tiếp Tầng 2 cạnh phòng B.207',
+    fillColor: TOA_B_COLORS.roomPrimary,
     nearestStairs: 'CT3',
     estimatedDistanceMeters: 12,
     walkingSeconds: 15,
     directions: {
-      fromGroundGate: ['Lên Cầu Thang 3 tới Tầng 2, rẽ sang góc chuyển tiếp.'],
-      fromNearestStairs: ['Từ Cầu Thang 3 Tầng 2, rẽ trái ra góc sảnh.'],
+      fromGroundGate: ['Lên Cầu Thang 3 tới Tầng 2, rẽ sang góc chuyển tiếp tới phòng B.207A.'],
+      fromNearestStairs: ['Từ Cầu Thang 3 Tầng 2, rẽ trái ra góc sảnh là phòng B.207A.'],
     },
     partCoords: { x: 30, y: 20, width: 100, height: 95, door: { x: 80, y: 115 } },
     masterCoords: { x: 835, y: 40, width: 145, height: 120, door: { x: 845, y: 165 } },
@@ -2155,15 +2155,35 @@ export function getRoomsByFloor(floor: BuildingFloor): RoomBInfo[] {
   return Object.values(TOA_B_ROOMS).filter((room) => room.floor === floor);
 }
 
+function stripDiacritics(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
 export function searchRooms(query: string): RoomBInfo[] {
   if (!query || query.trim() === '') return [];
   const q = query.toLowerCase().trim();
+  const qAscii = stripDiacritics(q);
+  const qCompact = qAscii.replace(/\./g, '');
   return Object.values(TOA_B_ROOMS).filter((room) => {
+    const codeAscii = stripDiacritics(room.code);
+    const codeCompact = codeAscii.replace(/\./g, '');
+    const nameAscii = stripDiacritics(room.name);
+    const badgeAscii = stripDiacritics(room.shortBadge);
+    const descAscii = stripDiacritics(room.description);
     return (
       room.code.toLowerCase().includes(q) ||
+      codeCompact.includes(qCompact) ||
       room.name.toLowerCase().includes(q) ||
+      nameAscii.includes(qAscii) ||
       room.shortBadge.toLowerCase().includes(q) ||
-      room.description.toLowerCase().includes(q)
+      badgeAscii.includes(qAscii) ||
+      room.description.toLowerCase().includes(q) ||
+      descAscii.includes(qAscii)
     );
   });
 }

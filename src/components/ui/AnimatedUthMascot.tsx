@@ -171,13 +171,14 @@ function getMotionSpec(mood: MascotMood): {
 
     case 'idle':
     default:
-      // Nhịp thở rất nhẹ, tự nhiên khi đang nghỉ giữa các cảm xúc
+      // Nhịp thở & lơ lửng nhẹ nhàng, tự nhiên khi đang nghỉ giữa các cảm xúc
       return {
         animate: {
-          y: [0, -1.8, 0],
-          scaleY: [1, 1.02, 1],
+          y: [0, -3, 0],
+          rotate: [0, -2.5, 0, 2.5, 0],
+          scaleY: [1, 1.025, 1],
         },
-        transition: { duration: 2.6, repeat: Infinity, ease: 'easeInOut' },
+        transition: { duration: 3.0, repeat: Infinity, ease: 'easeInOut' },
       };
   }
 }
@@ -240,13 +241,23 @@ export function AnimatedUthMascot({
 
   const src =
     variant === 'badge'
-      ? '/images/uth-ai-mascot-badge.jpg'
+      ? '/images/uth-ai-mascot-clean.png'
       : '/images/uth-ai-mascot-head.png';
 
   return (
     <div
       className={`relative inline-flex items-center justify-center shrink-0 select-none ${SIZE_CLASSES[size]} ${className}`}
     >
+      {/* Vầng sáng mềm phía sau linh vật toàn thân trong suốt */}
+      {variant === 'badge' && (
+        <motion.span
+          aria-hidden="true"
+          animate={{ scale: [0.92, 1.08, 0.92], opacity: [0.35, 0.6, 0.35] }}
+          transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+          className="pointer-events-none absolute inset-1 rounded-full bg-gradient-to-tr from-sky-400/35 via-cyan-300/25 to-blue-500/30 blur-md"
+        />
+      )}
+
       {/* Sóng radar cho trạng thái thinking / listening / alert */}
       {(effectiveMood === 'listening' ||
         effectiveMood === 'thinking' ||
@@ -276,11 +287,7 @@ export function AnimatedUthMascot({
         }}
         whileTap={{ scale: 0.88 }}
         style={{ transformOrigin: 'bottom center' }}
-        className={`w-full h-full flex items-center justify-center ${
-          variant === 'badge'
-            ? 'rounded-full overflow-hidden ring-2 ring-sky-400/80 shadow-md shadow-blue-500/25 bg-slate-900'
-            : ''
-        }`}
+        className="w-full h-full flex items-center justify-center relative z-10"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -289,7 +296,7 @@ export function AnimatedUthMascot({
           draggable={false}
           className={
             variant === 'badge'
-              ? 'w-full h-full object-cover'
+              ? 'w-full h-full object-contain drop-shadow-[0_4px_10px_rgba(37,99,235,0.38)]'
               : 'w-full h-full object-contain drop-shadow-[0_3px_5px_rgba(15,23,42,0.32)]'
           }
         />

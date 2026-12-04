@@ -25,6 +25,15 @@ import { MOCK_ROOMS } from '@/data/mockNavigationData';
 import { buildCs1OutdoorRoute } from '@/data/cs1OutdoorRouting';
 import { RoomData } from '@/types/navigation';
 
+function stripVietnameseDiacritics(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
 function getRoomTypeBadge(type?: string) {
   switch (type) {
     case 'CLASSROOM':
@@ -118,13 +127,14 @@ export function TopSearchBar({
     const rawQuery = searchQuery.trim().toLowerCase();
     if (!rawQuery) return pool;
 
-    const compactQuery = rawQuery.replace(/\./g, '');
+    const asciiQuery = stripVietnameseDiacritics(rawQuery);
+    const compactQuery = asciiQuery.replace(/\./g, '');
 
     // Khi gõ đúng 1 chữ cái mã tòa (VD: "c", "b", "d", "e", "f", "a", "k"...),
     // lọc thẳng các phòng có mã bắt đầu bằng chữ cái đó (tránh khớp nhầm chữ "c" trong "Phòng học")
     if (/^[a-z]$/.test(compactQuery)) {
       const byBuildingLetter = pool.filter((room) =>
-        room.code.toLowerCase().replace(/\./g, '').startsWith(compactQuery)
+        stripVietnameseDiacritics(room.code).replace(/\./g, '').startsWith(compactQuery)
       );
       if (byBuildingLetter.length > 0) {
         return byBuildingLetter;
@@ -138,16 +148,20 @@ export function TopSearchBar({
     );
 
     const scoreRoom = (room: RoomData): number => {
-      const codeNorm = room.code.toLowerCase().replace(/\./g, '');
+      const codeNorm = stripVietnameseDiacritics(room.code).replace(/\./g, '');
       const nameLow = room.name.toLowerCase();
+      const nameAscii = stripVietnameseDiacritics(room.name);
       const extraKw = overrideMap.get(codeNorm)?.extraKeywords?.toLowerCase() ?? '';
       const kwLow = `${room.searchKeywords.toLowerCase()} ${extraKw}`;
+      const kwAscii = stripVietnameseDiacritics(kwLow);
 
       if (codeNorm === compactQuery) return 100;
       if (codeNorm.startsWith(compactQuery)) return 80;
       if (codeNorm.includes(compactQuery)) return 60;
-      if (nameLow.includes(rawQuery)) return 40;
-      if (kwLow.includes(rawQuery)) return 20;
+      if (nameLow.includes(rawQuery)) return 45;
+      if (nameAscii.includes(asciiQuery)) return 40;
+      if (kwLow.includes(rawQuery)) return 25;
+      if (kwAscii.includes(asciiQuery)) return 20;
       return 0;
     };
 

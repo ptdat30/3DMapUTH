@@ -241,20 +241,20 @@
   },
   {
     "id": "room_cs1_toa_b_b2_13",
-    "code": "B2",
-    "name": "Khu B2",
-    "roomType": "FACILITY",
+    "code": "B.2",
+    "name": "Tạp chí Khoa học Công nghệ Giao thông Vận tải (B.2)",
+    "roomType": "OFFICE",
     "buildingCode": "toa_b",
     "buildingName": "Tòa Nhà B",
     "floorLevel": 0,
     "floorName": "Trệt",
-    "searchKeywords": "b2, khu b2, khu b2, tòa nhà b, toa nha b, toa b, cs1, co so 1",
+    "searchKeywords": "b.2, b2, khu b2, tạp chí, tap chi, tạp chí khoa học công nghệ giao thông vận tải, tap chi khoa hoc cong nghe giao thong van tai, tạp chí khcn gtvt, tap chi khcn gtvt, tòa soạn, toa soan, tòa nhà b, toa nha b, toa b, trệt, tret, cs1, co so 1",
     "doorCoordinates": [
       -18.9,
       0.4,
       -3.2
     ],
-    "notes": "Khu B2"
+    "notes": "Tòa soạn Tạp chí Khoa học Công nghệ Giao thông Vận tải (Tầng Trệt Tòa B)"
   },
   {
     "id": "room_cs1_toa_b_b003_14",
@@ -434,19 +434,20 @@
   },
   {
     "id": "room_cs1_toa_b_b101a_25",
-    "code": "B101A",
-    "name": "Phòng học B101A",
-    "roomType": "CLASSROOM",
+    "code": "B.101A",
+    "name": "Trung tâm Đào tạo Thường xuyên - Viện Đào tạo Sau Đại học (B.101A)",
+    "roomType": "OFFICE",
     "buildingCode": "toa_b",
     "buildingName": "Tòa Nhà B",
     "floorLevel": 1,
     "floorName": "Tầng 1",
-    "searchKeywords": "b101a, phòng học b101a, phong hoc b101a, tòa nhà b, toa nha b, toa b, tầng 1, tang 1, cs1, co so 1",
+    "searchKeywords": "b.101a, b101a, trung tâm đào tạo thường xuyên, trung tam dao tao thuong xuyen, viện đào tạo sau đại học, vien dao tao sau dai hoc, sau đại học, sau dai hoc, tt dttx, vien dtsdh, cao học, cao hoc, thạc sĩ, thac si, phòng học b101a, tòa nhà b, toa nha b, toa b, tầng 1, tang 1, cs1, co so 1",
     "doorCoordinates": [
       -18.9,
       2.1,
       -6
-    ]
+    ],
+    "notes": "Trung tâm Đào tạo Thường xuyên & Viện Đào tạo Sau Đại học (Tầng 1 Tòa B)"
   },
   {
     "id": "room_cs1_toa_b_b102_26",
