@@ -198,9 +198,9 @@
     "roomType": "HALL",
     "buildingCode": "toa_a",
     "buildingName": "Tòa Nhà A",
-    "floorLevel": 2,
-    "floorName": "Tầng 2",
-    "searchKeywords": "khu a, hội trường khu a, hoi truong khu a, tòa nhà a, toa nha a, toa a, tầng 2, tang 2, cs1, co so 1",
+    "floorLevel": 1,
+    "floorName": "Tầng 1",
+    "searchKeywords": "khu a, hội trường khu a, hoi truong khu a, tòa nhà a, toa nha a, toa a, tầng 1, tang 1, cs1, co so 1",
     "doorCoordinates": [
       2,
       3.8,
