@@ -9,17 +9,19 @@ import {
   MapPin,
   Printer,
   QrCode,
+  Satellite,
   Sparkles,
 } from 'lucide-react';
 import { CS1_QR_STATIONS } from '@/data/cs1OutdoorRouting';
 import { BlueprintDigitizer } from '@/components/admin/BlueprintDigitizer';
+import { GcpCalibrationPanel } from '@/components/admin/GcpCalibrationPanel';
 
 export interface QrOperationsTabProps {
   qrScanCounts: Record<string, { count: number; lastScan: string }>;
 }
 
 export function QrOperationsTab({ qrScanCounts }: QrOperationsTabProps) {
-  const [subTab, setSubTab] = useState<'qr' | 'blueprint'>('qr');
+  const [subTab, setSubTab] = useState<'qr' | 'blueprint' | 'gcp'>('qr');
   const [baseUrl, setBaseUrl] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.origin : 'https://3-d-map-uth.vercel.app'
   );
@@ -60,6 +62,18 @@ export function QrOperationsTab({ qrScanCounts }: QrOperationsTabProps) {
             <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
             <span>AI Số hóa Bản vẽ 2D</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('gcp')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              subTab === 'gcp'
+                ? 'bg-emerald-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Satellite className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>Hiệu chuẩn GPS (8 GCP)</span>
+          </button>
         </div>
 
         {subTab === 'qr' && (
@@ -76,6 +90,8 @@ export function QrOperationsTab({ qrScanCounts }: QrOperationsTabProps) {
 
       {subTab === 'blueprint' ? (
         <BlueprintDigitizer />
+      ) : subTab === 'gcp' ? (
+        <GcpCalibrationPanel />
       ) : (
         <>
           <div className="bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80 print:hidden">

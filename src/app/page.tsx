@@ -22,6 +22,7 @@ import { normalizeBuildingDRoomCode } from '@/data/buildingD2dData';
 import { normalizeBuildingERoomCode } from '@/data/buildingE2dData';
 import { normalizeBuildingFRoomCode } from '@/data/buildingF2dData';
 import { useNavigationStore } from '@/store/useNavigationStore';
+import { useLiveNavStore } from '@/store/useLiveNavStore';
 import { useTwinStore } from '@/store/useTwinStore';
 import { getIosGlassClass, useEnvironmentStore } from '@/store/useEnvironmentStore';
 import { MOCK_QR_NODES } from '@/data/mockNavigationData';
@@ -59,6 +60,17 @@ const AiGuidedTourBar = dynamic(
 );
 const WebArCompassModal = dynamic(
   () => import('@/components/ui/WebArCompassModal').then((m) => m.WebArCompassModal),
+  { ssr: false }
+);
+const LiveNavigationController = dynamic(
+  () =>
+    import('@/components/navigation/LiveNavigationController').then(
+      (m) => m.LiveNavigationController
+    ),
+  { ssr: false }
+);
+const LiveNavigationHUD = dynamic(
+  () => import('@/components/navigation/LiveNavigationHUD').then((m) => m.LiveNavigationHUD),
   { ssr: false }
 );
 const StudentFeedbackModal = dynamic(
@@ -194,6 +206,75 @@ function NavigationAppContent() {
     undefined
   );
   const [no2dNoticeRoom, setNo2dNoticeRoom] = useState<string | null>(null);
+  const [live2dAutoMode, setLive2dAutoMode] = useState<'pdr' | 'simulator' | null>(null);
+
+  const isLiveActive = useLiveNavStore((state) => state.isLiveActive);
+  const liveMode = useLiveNavStore((state) => state.mode);
+  const startLiveNavigation = useLiveNavStore((state) => state.startLiveNavigation);
+  const stopLiveNavigation = useLiveNavStore((state) => state.stopLiveNavigation);
+  const setLivePhase = useLiveNavStore((state) => state.setPhase);
+
+  const requestMobileSensors = async () => {
+    if (typeof window !== 'undefined' && typeof window.DeviceOrientationEvent !== 'undefined') {
+      const doe = window.DeviceOrientationEvent as unknown as {
+        requestPermission?: () => Promise<'granted' | 'denied'>;
+      };
+      if (typeof doe.requestPermission === 'function') {
+        try {
+          await doe.requestPermission();
+        } catch {
+          // Ignore denied permission
+        }
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.DeviceMotionEvent !== 'undefined') {
+      const dme = window.DeviceMotionEvent as unknown as {
+        requestPermission?: () => Promise<'granted' | 'denied'>;
+      };
+      if (typeof dme.requestPermission === 'function') {
+        try {
+          await dme.requestPermission();
+        } catch {
+          // Ignore denied permission
+        }
+      }
+    }
+  };
+
+  const handleStartLiveGps = async () => {
+    await requestMobileSensors();
+    const startPt = currentQr
+      ? { x: currentQr.coordinates[0], z: currentQr.coordinates[2] }
+      : { x: 2.0, z: 29.0 };
+    startLiveNavigation('gps', startPt);
+  };
+
+  const handleStartLiveDemo = () => {
+    // Always start simulator cleanly at Võ Oanh main gate (or scanned QR station)
+    const startPt = { x: 2.0, z: 29.0 };
+    startLiveNavigation('simulator', startPt);
+  };
+
+  const handleHandoffTo2D = (
+    bldCode: 'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
+    gate?: BuildingBGateId
+  ) => {
+    setLivePhase('INDOOR_2D');
+    setActive2dBuilding(bldCode);
+    if (bldCode === 'toa_b' && gate) {
+      setSelectedBuildingBGate(gate);
+    }
+    setLive2dAutoMode(liveMode === 'simulator' ? 'simulator' : 'pdr');
+    setShow2dModal(true);
+  };
+
+  const handleClose2dModal = () => {
+    setShow2dModal(false);
+    setLive2dAutoMode(null);
+    if (isLiveActive) {
+      stopLiveNavigation();
+    }
+  };
 
   // Fetch Admin live announcements & room overrides + fire initial page_view telemetry
   useEffect(() => {
@@ -422,21 +503,33 @@ function NavigationAppContent() {
         /* ==================================================================== */
         <>
           {/* Top Responsive Header Container: Unified Search Bar + Floating Action Pills */}
-          <header className="absolute top-3 inset-x-3 sm:top-4 sm:left-4 sm:right-4 z-30 pointer-events-none flex flex-col items-center gap-2">
-            {/* Layer 1: Top Floating Search Bar + AI Co-Pilot & Schedule Scanner Buttons */}
-            <TopSearchBar
-              autoOpen={autoOpenSearch}
-              onAutoOpenHandled={() => setAutoOpenSearch(false)}
-              onOpenAiCopilot={() => setShowAiCopilot(true)}
-            />
+          {!isLiveActive && (
+            <header className="absolute top-3 inset-x-3 sm:top-4 sm:left-4 sm:right-4 z-30 pointer-events-none flex flex-col items-center gap-2">
+              {/* Layer 1: Top Floating Search Bar + AI Co-Pilot & Schedule Scanner Buttons */}
+              <TopSearchBar
+                autoOpen={autoOpenSearch}
+                onAutoOpenHandled={() => setAutoOpenSearch(false)}
+                onOpenAiCopilot={() => setShowAiCopilot(true)}
+              />
 
-            {/* Dynamic Island Daily Schedule Countdown (Visible after scanning UTH Timetable) */}
-            <DailyScheduleTimeline
-              onRescan={() => setShowScheduleScanner(true)}
-              onAskAiPlan={handleOpenAiWithPrompt}
-            />
+              {/* Dynamic Island Daily Schedule Countdown (Visible after scanning UTH Timetable) */}
+              <DailyScheduleTimeline
+                onRescan={() => setShowScheduleScanner(true)}
+                onAskAiPlan={handleOpenAiWithPrompt}
+              />
+            </header>
+          )}
 
-          </header>
+          {/* Live 3D Outdoor GPS / Simulator Controller + Turn-by-Turn HUD */}
+          {isLiveActive && currentCampusCode === 'cs1' && (
+            <>
+              <LiveNavigationController onHandoffTo2D={handleHandoffTo2D} />
+              <LiveNavigationHUD
+                onRequestSensorPermissions={requestMobileSensors}
+                onEnterBuilding2D={handleHandoffTo2D}
+              />
+            </>
+          )}
 
           {/* Live Admin Announcement / Campus Event Pill */}
           <CampusAnnouncementBanner />
@@ -484,10 +577,12 @@ function NavigationAppContent() {
           {/* PWA Install & Offline Status Pill */}
           <PwaInstallPrompt />
 
-          {/* Layer 3: Bottom Sheet Card (Step-by-step navigation drawer with 2D Handoff & WebAR Compass) */}
+          {/* Layer 3: Bottom Sheet Card (Step-by-step navigation drawer with 2D Handoff, Live 3D & WebAR Compass) */}
           <StepBottomSheet
             onConfirmArrivedBuilding={handleConfirmArrivedBuilding}
             onOpenArCompass={() => setShowArCompass(true)}
+            onStartLiveGps={() => void handleStartLiveGps()}
+            onStartLiveDemo={handleStartLiveDemo}
           />
 
           {/* On-demand Modals (0 KB on initial load until opened) */}
@@ -778,7 +873,10 @@ function NavigationAppContent() {
                         ? normalizeBuildingARoomCode(targetRoom.code)
                         : 'A001A'
                     }
-                    onClose={() => setShow2dModal(false)}
+                    initialRoomName={
+                      targetRoom?.buildingCode === 'toa_a' ? targetRoom.name : undefined
+                    }
+                    onClose={handleClose2dModal}
                   />
                 ) : active2dBuilding === 'toa_c' ? (
                   <BuildingC2DNavigator
@@ -787,7 +885,7 @@ function NavigationAppContent() {
                         ? normalizeBuildingCRoomCode(targetRoom.code)
                         : 'C101'
                     }
-                    onClose={() => setShow2dModal(false)}
+                    onClose={handleClose2dModal}
                   />
                 ) : active2dBuilding === 'toa_d' ? (
                   <BuildingD2DNavigator
@@ -796,7 +894,7 @@ function NavigationAppContent() {
                         ? normalizeBuildingDRoomCode(targetRoom.code)
                         : 'D.101'
                     }
-                    onClose={() => setShow2dModal(false)}
+                    onClose={handleClose2dModal}
                   />
                 ) : active2dBuilding === 'toa_e' ? (
                   <BuildingE2DNavigator
@@ -805,7 +903,7 @@ function NavigationAppContent() {
                         ? normalizeBuildingERoomCode(targetRoom.code)
                         : 'E.101'
                     }
-                    onClose={() => setShow2dModal(false)}
+                    onClose={handleClose2dModal}
                   />
                 ) : active2dBuilding === 'toa_f' ? (
                   <BuildingF2DNavigator
@@ -814,7 +912,7 @@ function NavigationAppContent() {
                         ? normalizeBuildingFRoomCode(targetRoom.code)
                         : 'F.101'
                     }
-                    onClose={() => setShow2dModal(false)}
+                    onClose={handleClose2dModal}
                   />
                 ) : (
                   <BuildingB2DNavigator
@@ -824,11 +922,12 @@ function NavigationAppContent() {
                         : 'B.003'
                     }
                     initialEntryGate={selectedBuildingBGate}
-                    onClose={() => setShow2dModal(false)}
+                    autoStartLiveMode={live2dAutoMode}
+                    onClose={handleClose2dModal}
                   />
                 )
               ) : (
-                <Building2DNavigator onClose={() => setShow2dModal(false)} />
+                <Building2DNavigator onClose={handleClose2dModal} />
               )}
             </motion.div>
           </motion.div>

@@ -17,6 +17,8 @@ import {
   searchRooms,
 } from '@/data/buildingB2dData';
 import { useMapPinchZoom } from '@/hooks/useMapPinchZoom';
+import { useIndoorLiveNavigation } from '@/hooks/useIndoorLiveNavigation';
+import { IndoorLiveTrackingLayer } from '@/components/navigation2d/IndoorLiveTrackingLayer';
 import {
   Search,
   X,
@@ -38,12 +40,17 @@ import {
   DoorOpen,
   Plus,
   Minus,
+  Play,
+  Pause,
+  AlertTriangle,
+  LocateFixed,
 } from 'lucide-react';
 
 export interface BuildingB2DNavigatorProps {
   onClose?: () => void;
   initialRoomCode?: string;
   initialEntryGate?: BuildingBGateId;
+  autoStartLiveMode?: 'pdr' | 'simulator' | null;
 }
 
 type ViewMode = 'vector' | 'image';
@@ -77,6 +84,7 @@ export function BuildingB2DNavigator({
   onClose,
   initialRoomCode = 'B.003',
   initialEntryGate,
+  autoStartLiveMode = null,
 }: BuildingB2DNavigatorProps) {
   // Resolve initial destination room (defaults to B.003 to match mobile mockup)
   const initialRoom = useMemo<RoomBInfo>(() => {
@@ -287,21 +295,54 @@ export function BuildingB2DNavigator({
     return { direction: 'right', actionText: 'Rẽ phải vào' };
   }, [routeWaypoints, selectedRoom, isCrossWing, activePart, entryGateInfo.shortLabel]);
 
-  // Dynamic remaining distance & ETA based on simulation progress (adds cross-wing corridor length)
-  const remainingMeters = useMemo(() => {
+  // Dynamic remaining distance & ETA based on live movement progress (adds cross-wing corridor length)
+  const totalRouteMeters = useMemo(() => {
     const crossWingExtra = isCrossWing ? 36 : 0;
-    const base = Math.max(selectedRoom.estimatedDistanceMeters, 10) + crossWingExtra;
-    return Math.max(0, Math.round(base * (1 - simProgress * 0.85)));
-  }, [selectedRoom.estimatedDistanceMeters, simProgress, isCrossWing]);
+    return Math.max(selectedRoom.estimatedDistanceMeters, 10) + crossWingExtra;
+  }, [selectedRoom.estimatedDistanceMeters, isCrossWing]);
+
+  const remainingMeters = useMemo(() => {
+    return Math.max(0, Math.round(totalRouteMeters * (1 - simProgress)));
+  }, [totalRouteMeters, simProgress]);
 
   const etaMinutes = useMemo(() => {
     const crossWingExtraSec = isCrossWing ? 42 : 0;
     const remainingSeconds =
-      (selectedRoom.walkingSeconds + crossWingExtraSec) * (1 - simProgress * 0.85);
+      (selectedRoom.walkingSeconds + crossWingExtraSec) * (1 - simProgress);
     return Math.max(1, Math.ceil(remainingSeconds / 60));
   }, [selectedRoom.walkingSeconds, simProgress, isCrossWing]);
 
-  // Animation loop for "Tiếp tục dẫn đường"
+  const [showReAnchorPicker, setShowReAnchorPicker] = useState(false);
+
+  // Real-time Indoor 2D PDR (Step Pedometer + Compass + Zero-Drift Room Re-Anchor)
+  const indoorLive = useIndoorLiveNavigation({
+    buildingCode: 'toa_b',
+    waypoints: routeWaypoints,
+    totalRouteMeters,
+    targetRoomLabel: `${selectedRoom.code} (${selectedRoom.name})`,
+    autoStartPdr: autoStartLiveMode === 'pdr',
+    progress: simProgress,
+    onProgressChange: (next) => setSimProgress(next),
+  });
+
+  // Auto-start state cleanly initialized from autoStartLiveMode without setState in effect
+  const [simProgressInitialized] = useState<boolean>(() => {
+    if (autoStartLiveMode === 'simulator') {
+      return true;
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    if (!simProgressInitialized) return;
+    const timer = window.setTimeout(() => {
+      setSimProgress(0.04);
+      setIsPlaying(true);
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [simProgressInitialized]);
+
+  // Animation loop for "Đi thử trực tiếp 2D" (1.25 m/s realistic indoor walking speed)
   useEffect(() => {
     if (!isPlaying) {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
@@ -309,7 +350,7 @@ export function BuildingB2DNavigator({
     }
 
     let lastTime = performance.now();
-    const durationMs = 4500;
+    const durationMs = Math.max(5000, (totalRouteMeters / 1.8) * 1000);
 
     const tick = (now: number) => {
       const dt = now - lastTime;
@@ -329,7 +370,7 @@ export function BuildingB2DNavigator({
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [isPlaying]);
+  }, [isPlaying, totalRouteMeters]);
 
   const handlePrimaryNavigationCta = () => {
     if (simProgress >= 0.99) {
@@ -937,6 +978,21 @@ export function BuildingB2DNavigator({
                     </g>
                   </g>
                 )}
+
+                {/* Real-time 2D Live Moving Puck + Split Completed/Remaining Corridor Path */}
+                <IndoorLiveTrackingLayer
+                  visible={
+                    indoorLive.isLivePdrActive ||
+                    isPlaying ||
+                    simProgress > 0.01
+                  }
+                  completedPathD={indoorLive.completedPathD}
+                  remainingPathD={indoorLive.remainingPathD}
+                  userPoint={indoorLive.userPoint}
+                  headingDeg={indoorLive.displaySvgHeadingDeg}
+                  isWalkingWrongWay={indoorLive.isWalkingWrongWay}
+                  scale={activePart === 'master' ? 1.05 : 0.92}
+                />
               </svg>
             </div>
           ) : (
@@ -1323,6 +1379,136 @@ export function BuildingB2DNavigator({
               </div>
             </div>
           )}
+
+          {/* Row 1.5: Live 2D Movement Status & Controls (PDR Steps + Simulator + Zero-Drift Re-Anchor) */}
+          <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-2">
+            {indoorLive.isWalkingWrongWay && (
+              <div className="rounded-xl bg-amber-50 border border-amber-300 px-3 py-1.5 text-[11.5px] font-bold text-amber-800 flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" strokeWidth={1.8} />
+                <span>Bạn đang đi ngược hướng phòng đích — Hãy quay đầu lại!</span>
+              </div>
+            )}
+
+            {indoorLive.hasArrived && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-300 px-3 py-1.5 text-[11.5px] font-bold text-emerald-800 flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600" strokeWidth={2} />
+                <span>Đã tới trước cửa {selectedRoom.code}!</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-1.5 text-[11px]">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold">
+                  <Footprints className="w-3 h-3" strokeWidth={1.6} />
+                  Còn {remainingMeters}m (~{etaMinutes}p)
+                </span>
+                {indoorLive.isLivePdrActive && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">
+                    PDR: {indoorLive.stepCount} bước
+                  </span>
+                )}
+                {indoorLive.lastAnchoredLabel && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">
+                    Neo: {indoorLive.lastAnchoredLabel}
+                  </span>
+                )}
+              </div>
+
+              {indoorLive.isLivePdrActive && (
+                <button
+                  type="button"
+                  onClick={indoorLive.triggerManualStep}
+                  className="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer shrink-0"
+                  title="Mô phỏng 1 bước chân (+0.68m) khi kiểm thử trên máy tính"
+                >
+                  +1 bước
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPlaying(false);
+                  void indoorLive.toggleLivePdr();
+                }}
+                className={`py-2 px-2 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer ${
+                  indoorLive.isLivePdrActive
+                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
+                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
+                }`}
+                title="Đếm bước chân thực tế + La bàn để chấm xanh chạy theo bạn trong hành lang"
+              >
+                <Footprints className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+                <span className="truncate">
+                  {indoorLive.isLivePdrActive ? 'Đang đếm bước' : 'Bước chân thật'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handlePrimaryNavigationCta}
+                className={`py-2 px-2 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer ${
+                  isPlaying
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200'
+                }`}
+                title="Chạy mô phỏng chấm xanh di chuyển dọc hành lang 2D"
+              >
+                {isPlaying ? (
+                  <>
+                    <Pause className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+                    <span>Tạm dừng</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+                    <span>Đi thử 2D</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowReAnchorPicker((prev) => !prev)}
+                className={`py-2 px-2 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer ${
+                  showReAnchorPicker
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
+                }`}
+                title="Chốt lại vị trí 0m bằng biển phòng bạn vừa đi ngang qua"
+              >
+                <LocateFixed className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+                <span className="truncate">Chốt biển phòng</span>
+              </button>
+            </div>
+
+            {showReAnchorPicker && (
+              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-2.5 space-y-1.5">
+                <div className="text-[10.5px] font-bold text-slate-600">
+                  Chạm biển phòng bạn đang đứng trước mặt để chốt sai số 0m:
+                </div>
+                <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                  {currentPartRooms.map((r) => (
+                    <button
+                      key={`anchor-${r.id}`}
+                      type="button"
+                      onClick={() => {
+                        const pt =
+                          activePart === 'master' ? r.masterCoords.door : r.partCoords.door;
+                        indoorLive.reAnchorToPoint(pt, r.code);
+                        setShowReAnchorPicker(false);
+                      }}
+                      className="px-2 py-1 rounded-lg bg-white hover:bg-blue-600 hover:text-white border border-slate-200 text-[11px] font-bold text-slate-800 transition cursor-pointer"
+                    >
+                      {r.code}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Row 2: Action Buttons (Switch Master <-> Wing Zoom & Search Another Room) */}
           <div className="grid grid-cols-2 gap-2 mt-3.5">

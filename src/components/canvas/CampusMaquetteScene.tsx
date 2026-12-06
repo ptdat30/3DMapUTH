@@ -10,6 +10,7 @@ import { useNavigationStore } from '@/store/useNavigationStore';
 import { useTwinStore } from '@/store/useTwinStore';
 import { useEnvironmentStore, ResolvedTimeOfDay } from '@/store/useEnvironmentStore';
 import { CameraRig } from './CameraRig';
+import { UserLocationBeacon3D } from './UserLocationBeacon3D';
 import { CADBuildingModel } from './CADBuildingModel';
 import { CampusAtmosphere } from './CampusAtmosphere';
 import { CampusUrbanEnvironment } from './CampusUrbanEnvironment';
@@ -824,8 +825,9 @@ export function CampusMaquetteScene({ paused = false }: { paused?: boolean } = {
           </>
         )}
 
-        {/* 2 Điểm QR Vật Lý (QR 1 & QR 2) + Tuyến Đường 3D Ngoài Trời */}
+        {/* 2 Điểm QR Vật Lý (QR 1 & QR 2) + Tuyến Đường 3D Ngoài Trời + Live Beacon */}
         {!isTwinMode && <Cs1QrAndOutdoorRouteLayer timeOfDay={timeOfDay} />}
+        {!isTwinMode && <UserLocationBeacon3D />}
       </Canvas>
     </div>
   );

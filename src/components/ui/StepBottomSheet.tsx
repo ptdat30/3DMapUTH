@@ -11,8 +11,11 @@ import {
   ChevronDown,
   ChevronUp,
   Camera,
+  Navigation,
+  Play,
 } from 'lucide-react';
 import { useNavigationStore } from '@/store/useNavigationStore';
+import { useLiveNavStore } from '@/store/useLiveNavStore';
 import { getIosGlassClass, useEnvironmentStore } from '@/store/useEnvironmentStore';
 
 // Walking pedestrian icon (matching user-provided reference silhouette)
@@ -34,17 +37,22 @@ function WalkingPersonIcon({ className = 'w-7 h-7 text-slate-900' }: { className
 export interface StepBottomSheetProps {
   onConfirmArrivedBuilding?: () => void;
   onOpenArCompass?: () => void;
+  onStartLiveGps?: () => void;
+  onStartLiveDemo?: () => void;
 }
 
 export function StepBottomSheet({
   onConfirmArrivedBuilding,
   onOpenArCompass,
+  onStartLiveGps,
+  onStartLiveDemo,
 }: StepBottomSheetProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
   const isNight = timeOfDay === 'night';
   const glassSheet = getIosGlassClass(timeOfDay, 'sheet');
 
+  const isLiveActive = useLiveNavStore((state) => state.isLiveActive);
   const currentCampusCode = useNavigationStore((state) => state.currentCampusCode);
 
   const activeSteps = useNavigationStore((state) => state.activeSteps);
@@ -55,7 +63,7 @@ export function StepBottomSheet({
   const prevStep = useNavigationStore((state) => state.prevStep);
   const resetNavigation = useNavigationStore((state) => state.resetNavigation);
 
-  if (!activeSteps || activeSteps.length === 0) {
+  if (isLiveActive || !activeSteps || activeSteps.length === 0) {
     return null;
   }
 
@@ -277,25 +285,54 @@ export function StepBottomSheet({
 
           {/* Action Buttons */}
           {totalSteps === 1 && onConfirmArrivedBuilding ? (
-            <div className="flex items-center gap-2">
-              {currentCampusCode === 'cs1' && onOpenArCompass && (
+            <div className="space-y-2">
+              {currentCampusCode === 'cs1' && (onStartLiveGps || onStartLiveDemo) && (
+                <div className="grid grid-cols-2 gap-2">
+                  {onStartLiveGps && (
+                    <button
+                      type="button"
+                      onClick={onStartLiveGps}
+                      className="py-2.5 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/30 active:scale-[0.98]"
+                      title="Bật định vị GPS & La bàn dẫn đường trực tiếp 3D ngoài trời rồi tự chuyển sang 2D khi vào tòa nhà"
+                    >
+                      <Navigation className="w-3.5 h-3.5" strokeWidth={1.8} />
+                      <span>Dẫn đường 3D Live</span>
+                    </button>
+                  )}
+                  {onStartLiveDemo && (
+                    <button
+                      type="button"
+                      onClick={onStartLiveDemo}
+                      className="py-2.5 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white active:scale-[0.98]"
+                      title="Mô phỏng đi bộ liên hoàn 3D ngoài trời → 2D trong nhà (dùng khi kiểm thử hoặc demo trong phòng)"
+                    >
+                      <Play className="w-3.5 h-3.5" strokeWidth={1.8} />
+                      <span>Đi thử 3D → 2D</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                {currentCampusCode === 'cs1' && onOpenArCompass && (
+                  <button
+                    type="button"
+                    onClick={onOpenArCompass}
+                    className="shrink-0 py-2.5 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer bg-slate-900 hover:bg-slate-800 text-sky-300 border border-sky-400/40 active:scale-[0.98]"
+                    title="Bật Camera AR La bàn chỉ đường ngoài sân Cơ sở 1"
+                  >
+                    <Camera className="w-4 h-4" strokeWidth={1.5} />
+                    <span>AR</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={onOpenArCompass}
-                  className="shrink-0 py-3 px-3.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer bg-slate-900 hover:bg-slate-800 text-sky-300 border border-sky-400/40 active:scale-[0.98]"
-                  title="Bật Camera AR La bàn chỉ đường ngoài sân Cơ sở 1"
+                  onClick={onConfirmArrivedBuilding}
+                  className="flex-1 py-2.5 px-3.5 rounded-xl font-bold text-xs sm:text-sm transition-all text-center shadow-sm cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98]"
                 >
-                  <Camera className="w-4 h-4" strokeWidth={1.5} />
-                  <span>Camera AR</span>
+                  ✓ Tôi đã tới {targetRoom?.buildingName ?? 'tòa nhà'} (Mở 2D)
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={onConfirmArrivedBuilding}
-                className="flex-1 py-3 px-4 rounded-xl font-bold text-xs sm:text-sm transition-all text-center shadow-md cursor-pointer bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/30 active:scale-[0.98]"
-              >
-                ✓ Tôi đã tới {targetRoom?.buildingName ?? 'tòa nhà'}
-              </button>
+              </div>
             </div>
           ) : (
             <div className="space-y-2">

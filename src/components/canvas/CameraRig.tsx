@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { useNavigationStore } from '@/store/useNavigationStore';
+import { useLiveNavStore } from '@/store/useLiveNavStore';
 
 interface CameraRigProps {
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
@@ -24,7 +25,14 @@ export function CameraRig({ controlsRef }: CameraRigProps) {
   const cameraTarget = useNavigationStore((state) => state.cameraTarget);
   const setCameraAnimating = useNavigationStore((state) => state.setCameraAnimating);
 
+  const isLiveActive = useLiveNavStore((state) => state.isLiveActive);
+  const livePhase = useLiveNavStore((state) => state.phase);
+  const cameraFollowMode = useLiveNavStore((state) => state.cameraFollowMode);
+  const setCameraFollowMode = useLiveNavStore((state) => state.setCameraFollowMode);
+
   const tweenRef = useRef<gsap.core.Tween | null>(null);
+  const desiredCamPosRef = useRef(new THREE.Vector3());
+  const desiredTargetRef = useRef(new THREE.Vector3());
   const isPortrait = size.width < size.height;
 
   // Mở rộng FOV tự động trên màn hình dọc điện thoại để luôn lấy trọn kiến trúc
@@ -32,7 +40,7 @@ export function CameraRig({ controlsRef }: CameraRigProps) {
     syncPerspectiveFov(camera, isPortrait ? 46 : 34);
   }, [camera, isPortrait]);
 
-  // Dừng chuyển động camera ngay khi người dùng chạm tay xoay/zoom
+  // Dừng chuyển động camera & chuyển về FREE_ORBIT ngay khi người dùng chạm tay xoay/zoom
   useEffect(() => {
     const controls = controlsRef.current;
     if (!controls) return;
@@ -43,17 +51,71 @@ export function CameraRig({ controlsRef }: CameraRigProps) {
         tweenRef.current = null;
         setCameraAnimating(false);
       }
+      if (useLiveNavStore.getState().cameraFollowMode !== 'FREE_ORBIT') {
+        setCameraFollowMode('FREE_ORBIT');
+      }
     };
 
     controls.addEventListener('start', handleUserStart);
     return () => {
       controls.removeEventListener('start', handleUserStart);
     };
-  }, [controlsRef, setCameraAnimating]);
+  }, [controlsRef, setCameraAnimating, setCameraFollowMode]);
+
+  // Live Navigation 60 FPS Camera Follow (FOLLOW_NORTH_UP & FOLLOW_HEADING_UP)
+  useFrame((_, delta) => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    if (!isLiveActive || (livePhase !== 'OUTDOOR_3D' && livePhase !== 'HANDOFF_DOOR')) return;
+    if (cameraFollowMode === 'FREE_ORBIT') return;
+
+    if (tweenRef.current) {
+      tweenRef.current.kill();
+      tweenRef.current = null;
+    }
+
+    const { userWorldX, userWorldZ, userHeadingDeg } = useLiveNavStore.getState();
+    const followDist = isPortrait ? 26 : 22;
+    const followHeight = isPortrait ? 22 : 18;
+    const lookAheadUnits = 4.5;
+
+    if (cameraFollowMode === 'FOLLOW_HEADING_UP') {
+      const headingRad = (userHeadingDeg * Math.PI) / 180;
+      // Forward vector on XZ plane: North (0 deg) => (0, -1), East (90 deg) => (1, 0)
+      const fwdX = Math.sin(headingRad);
+      const fwdZ = -Math.cos(headingRad);
+
+      desiredCamPosRef.current.set(
+        userWorldX - fwdX * followDist,
+        followHeight,
+        userWorldZ - fwdZ * followDist
+      );
+      desiredTargetRef.current.set(
+        userWorldX + fwdX * lookAheadUnits,
+        1.2,
+        userWorldZ + fwdZ * lookAheadUnits
+      );
+    } else {
+      // FOLLOW_NORTH_UP: fixed south-looking-north isometric drone follow
+      desiredCamPosRef.current.set(userWorldX, followHeight + 6, userWorldZ + followDist);
+      desiredTargetRef.current.set(userWorldX, 1.0, userWorldZ - 2.0);
+    }
+
+    const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 4.5);
+    camera.position.lerp(desiredCamPosRef.current, alpha);
+    controls.target.lerp(desiredTargetRef.current, alpha);
+    controls.update();
+  });
 
   // Chuyển động bay vòng cung điện ảnh (Cinematic Drone Arc) tránh cắt ngang mái nhà
   useEffect(() => {
     if (!controlsRef.current) return;
+    if (
+      useLiveNavStore.getState().isLiveActive &&
+      useLiveNavStore.getState().cameraFollowMode !== 'FREE_ORBIT'
+    ) {
+      return;
+    }
 
     if (tweenRef.current) {
       tweenRef.current.kill();
