@@ -30,6 +30,7 @@ import {
 export interface BuildingA2DNavigatorProps {
   onClose?: () => void;
   initialRoomCode?: string;
+  initialRoomName?: string;
 }
 
 type ViewMode = 'vector' | 'image';
@@ -42,10 +43,11 @@ type ViewMode = 'vector' | 'image';
 export function BuildingA2DNavigator({
   onClose,
   initialRoomCode = 'A001A',
+  initialRoomName,
 }: BuildingA2DNavigatorProps) {
   const initialRoom = useMemo<RoomAInfo>(() => {
-    return getRoomAByCode(initialRoomCode) ?? TOA_A_ROOMS['a_001a'];
-  }, [initialRoomCode]);
+    return getRoomAByCode(initialRoomCode, initialRoomName) ?? TOA_A_ROOMS['a_001a'];
+  }, [initialRoomCode, initialRoomName]);
 
   const [selectedRoomId, setSelectedRoomId] = useState<string>(initialRoom.id);
   const [currentFloor, setCurrentFloor] = useState<BuildingAFloor>(initialRoom.floor);

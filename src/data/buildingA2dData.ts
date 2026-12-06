@@ -154,6 +154,18 @@ export const TOA_A_ROOMS: Record<string, RoomAInfo> = {
     nearestAccess: 'Cổng 1 / Cổng 2',
     coords: { x: 492, y: 50, width: 136, height: 96 },
   },
+  a_0_ttdh: {
+    id: 'a_0_ttdh',
+    code: 'P.TTĐH',
+    name: 'Trung tâm điều hành',
+    shortBadge: 'TT Điều hành',
+    floor: 'ground',
+    floorLabel: 'Tầng Trệt',
+    category: 'office',
+    description: 'Trung tâm điều hành tại khu vực Sảnh chính Tầng Trệt Tòa A',
+    nearestAccess: 'Cổng 1 / Cổng 2',
+    coords: { x: 472, y: 164, width: 176, height: 86 },
+  },
   a_0_ct5: {
     id: 'a_0_ct5',
     code: 'CT5',
@@ -350,6 +362,15 @@ export const TOA_A_ROOMS: Record<string, RoomAInfo> = {
   },
 };
 
+function stripDiacriticsA(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
 export function normalizeBuildingARoomCode(rawCode: string): string {
   const cleaned = rawCode.trim().toUpperCase().replace(/\./g, '');
   if (cleaned === 'A001A' || cleaned === 'A001') return 'A001A';
@@ -357,29 +378,44 @@ export function normalizeBuildingARoomCode(rawCode: string): string {
   return rawCode.trim();
 }
 
-export function getRoomAByCode(code: string): RoomAInfo | undefined {
+export function getRoomAByCode(code: string, fallbackName?: string): RoomAInfo | undefined {
   const rawLow = code.trim().toLowerCase();
-  const compact = rawLow.replace(/\./g, '');
+  const compact = stripDiacriticsA(rawLow).replace(/\./g, '');
 
   const exact = Object.values(TOA_A_ROOMS).find(
-    (r) => r.code.toLowerCase().replace(/\./g, '') === compact
+    (r) => stripDiacriticsA(r.code).replace(/\./g, '') === compact
   );
   if (exact) return exact;
 
-  if (rawLow.includes('hỗ trợ') || rawLow.includes('ho tro') || rawLow.includes('khu a')) {
-    return TOA_A_ROOMS['a_0_htsv'];
-  }
-  if (rawLow.includes('hội trường') || rawLow.includes('hoi truong')) {
+  // Check specific room name/keyword patterns BEFORE generic "khu a" fallback
+  const combined = stripDiacriticsA(`${code} ${fallbackName ?? ''}`);
+
+  if (combined.includes('hoi truong')) {
     return TOA_A_ROOMS['a_1_hoitruong'];
   }
-  if (rawLow.includes('đào tạo') || rawLow.includes('dao tao') || rawLow.includes('tt-tv')) {
+  if (combined.includes('dao tao') || combined.includes('tt-tv')) {
     return TOA_A_ROOMS['a_1_daotao'];
   }
-  if (rawLow.includes('đường sắt') || rawLow.includes('mô phỏng')) {
+  if (combined.includes('duong sat') || combined.includes('mo phong') || combined.includes('dstdc')) {
     return TOA_A_ROOMS['a_0_dstdc'];
   }
-  if (rawLow.includes('thường trực')) {
+  if (combined.includes('dieu hanh') || combined.includes('ttdh')) {
+    return TOA_A_ROOMS['a_0_ttdh'];
+  }
+  if (combined.includes('thuong truc')) {
     return TOA_A_ROOMS['a_0_truc'];
+  }
+  if (combined.includes('ho tro') || combined.includes('htsv')) {
+    return TOA_A_ROOMS['a_0_htsv'];
+  }
+  if (combined.includes('tuyen sinh') || combined.includes('tu van') || combined.includes('a001')) {
+    return TOA_A_ROOMS['a_001a'];
+  }
+  if (combined.includes('wc-t1') || (combined.includes('wc') && combined.includes('t1'))) {
+    return TOA_A_ROOMS['a_1_wc'];
+  }
+  if (combined.includes('khu a')) {
+    return TOA_A_ROOMS['a_001a'];
   }
   return undefined;
 }
@@ -387,14 +423,15 @@ export function getRoomAByCode(code: string): RoomAInfo | undefined {
 export function searchRoomsA(query: string): RoomAInfo[] {
   const q = query.trim().toLowerCase();
   if (!q) return Object.values(TOA_A_ROOMS);
-  const compact = q.replace(/\./g, '');
+  const qAscii = stripDiacriticsA(q);
+  const compact = qAscii.replace(/\./g, '');
   return Object.values(TOA_A_ROOMS).filter((r) => {
-    const codeNorm = r.code.toLowerCase().replace(/\./g, '');
+    const codeNorm = stripDiacriticsA(r.code).replace(/\./g, '');
     return (
       codeNorm.includes(compact) ||
-      r.name.toLowerCase().includes(q) ||
-      r.description.toLowerCase().includes(q) ||
-      r.floorLabel.toLowerCase().includes(q)
+      stripDiacriticsA(r.name).includes(qAscii) ||
+      stripDiacriticsA(r.description).includes(qAscii) ||
+      stripDiacriticsA(r.floorLabel).includes(qAscii)
     );
   });
 }

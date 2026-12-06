@@ -147,15 +147,16 @@ export const TOA_D_ROOMS: Record<string, RoomDInfo> = {
   // ==========================================================================
   d_1_vp_pht: {
     id: 'd_1_vp_pht',
-    code: 'PHT',
-    name: 'Phòng Phó Hiệu trưởng',
-    shortBadge: 'PHT',
+    code: 'D.103',
+    name: 'D.103 – Phòng Phó Hiệu trưởng',
+    shortBadge: 'D.103',
     floor: 'floor1',
     floorLabel: 'Tầng 1',
     category: 'office',
-    description: 'Phòng Phó Hiệu trưởng tại góc trên trái Tầng 1 Tòa D',
+    description: 'Phòng Phó Hiệu trưởng D.103 tại góc trên trái Tầng 1 Tòa D',
     nearestAccess: 'CT1',
-    coords: { x: 24, y: 24, width: 176, height: 222, lines: ['Phòng Phó', 'Hiệu trưởng'] },
+    aliases: ['PHT', 'D103'],
+    coords: { x: 24, y: 24, width: 176, height: 222, lines: ['D.103', 'Phòng Phó', 'Hiệu trưởng'] },
   },
   d_1_ct1: {
     id: 'd_1_ct1',
@@ -207,15 +208,16 @@ export const TOA_D_ROOMS: Record<string, RoomDInfo> = {
   },
   d_1_office: {
     id: 'd_1_office',
-    code: 'VP',
-    name: 'Văn phòng (Tầng 1)',
-    shortBadge: 'VP',
+    code: 'D.104',
+    name: 'D.104 – Văn phòng',
+    shortBadge: 'D.104',
     floor: 'floor1',
     floorLabel: 'Tầng 1',
     category: 'office',
-    description: 'Văn phòng hành chính tại góc trên phải Tầng 1 Tòa D',
+    description: 'Văn phòng hành chính D.104 tại góc trên phải Tầng 1 Tòa D',
     nearestAccess: 'CT2 / Thang máy',
-    coords: { x: 600, y: 24, width: 176, height: 222, lines: ['Văn phòng'] },
+    aliases: ['VP', 'D104'],
+    coords: { x: 600, y: 24, width: 176, height: 222, lines: ['D.104', 'Văn phòng'] },
   },
   d_1_ct2: {
     id: 'd_1_ct2',
@@ -403,7 +405,7 @@ export const TOA_D_ROOMS: Record<string, RoomDInfo> = {
     category: 'classroom',
     description: 'Phòng hội thảo Seminar Room D.303 trung tâm Tầng 3 Tòa D',
     nearestAccess: 'Thang máy / CT2',
-    aliases: ['D300', 'SEMINAR'],
+    aliases: ['D300', 'SEMINAR', 'SEMIAR'],
     coords: { x: 186, y: 24, width: 400, height: 492, lines: ['D.303', 'Seminar Room'] },
   },
   d_304: {
@@ -528,7 +530,7 @@ export const TOA_D_ROOMS: Record<string, RoomDInfo> = {
     category: 'library',
     description: 'Trung tâm Thư viện ĐH GTVT TP.HCM tại khu trung tâm Tầng 4 Tòa D',
     nearestAccess: 'Thang máy / CT1 / CT2',
-    aliases: ['D403', 'D404', 'THU VIEN'],
+    aliases: ['THU VIEN', 'THƯ VIỆN'],
     coords: { x: 214, y: 24, width: 372, height: 512, lines: ['Trung tâm', 'Thư viện'] },
   },
   d_4_classroom: {
@@ -660,20 +662,20 @@ export const TOA_D_ROOMS: Record<string, RoomDInfo> = {
   d_501: {
     id: 'd_501',
     code: 'D.501',
-    name: 'D.501 – Active Learning & Seminar Room',
+    name: 'D.501 – Active Learning Room & Seminar Room',
     shortBadge: 'D.501',
     floor: 'floor5',
     floorLabel: 'Tầng 5',
     category: 'classroom',
-    description: 'Phòng Active Learning & Seminar Room D.501 (IEC) Tầng 5 Tòa D',
+    description: 'Phòng Active Learning Room & Seminar Room D.501 (IEC) Tầng 5 Tòa D',
     nearestAccess: 'Thang máy / CT1',
-    aliases: ['IEC', 'ACTIVE LEARNING'],
+    aliases: ['IEC', 'ACTIVE LEARNING', 'SEMINAR'],
     coords: {
       x: 174,
       y: 570,
       width: 422,
       height: 126,
-      lines: ['D.501', 'Active Learning / Seminar'],
+      lines: ['D.501', 'Active Learning & Seminar Room'],
     },
   },
   d_5_ct1: {
@@ -886,6 +888,15 @@ export const TOA_D_ROOMS: Record<string, RoomDInfo> = {
   },
 };
 
+function stripDiacriticsD(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
 export function normalizeBuildingDRoomCode(rawCode: string): string {
   const cleaned = rawCode.trim().toUpperCase();
   if (cleaned.includes('.') || cleaned.includes('&')) return cleaned;
@@ -902,21 +913,25 @@ export function getRoomDByCode(rawCode: string): RoomDInfo | undefined {
     (room) =>
       room.code.toUpperCase() === normalized ||
       room.code.toUpperCase() === cleaned ||
-      room.aliases?.some((a) => a.toUpperCase() === cleaned)
+      room.aliases?.some((a) => a.toUpperCase() === cleaned || a.toUpperCase() === normalized)
   );
 }
 
 export function searchRoomsD(query: string): RoomDInfo[] {
   const q = query.trim().toLowerCase();
   if (!q) return Object.values(TOA_D_ROOMS).filter((r) => r.category !== 'void');
-  const normalizedQ = q.replace(/^d(\d)/, 'd.$1');
+  const qAscii = stripDiacriticsD(q);
+  const qCompact = qAscii.replace(/\./g, '');
+  const normalizedQ = qAscii.replace(/^d(\d)/, 'd.$1');
   return Object.values(TOA_D_ROOMS).filter(
     (room) =>
       room.category !== 'void' &&
-      (room.code.toLowerCase().includes(q) ||
-        room.code.toLowerCase().includes(normalizedQ) ||
-        room.name.toLowerCase().includes(q) ||
-        room.floorLabel.toLowerCase().includes(q) ||
-        room.aliases?.some((a) => a.toLowerCase().includes(q)))
+      (stripDiacriticsD(room.code).includes(qAscii) ||
+        stripDiacriticsD(room.code).replace(/\./g, '').includes(qCompact) ||
+        stripDiacriticsD(room.code).includes(normalizedQ) ||
+        stripDiacriticsD(room.name).includes(qAscii) ||
+        stripDiacriticsD(room.description).includes(qAscii) ||
+        stripDiacriticsD(room.floorLabel).includes(qAscii) ||
+        room.aliases?.some((a) => stripDiacriticsD(a).includes(qAscii)))
   );
 }

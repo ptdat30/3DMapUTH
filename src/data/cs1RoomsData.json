@@ -49,14 +49,14 @@
   },
   {
     "id": "room_cs1_toa_a_khu_a_2",
-    "code": "Khu A",
+    "code": "P.HTSV",
     "name": "Phòng hỗ trợ sinh viên",
     "roomType": "OFFICE",
     "buildingCode": "toa_a",
     "buildingName": "Tòa Nhà A",
     "floorLevel": 0,
     "floorName": "Trệt",
-    "searchKeywords": "khu a, phòng hỗ trợ sinh viên, phong ho tro sinh vien, tòa nhà a, toa nha a, toa a, trệt, tret, cs1, co so 1",
+    "searchKeywords": "p.htsv, htsv, khu a, phòng hỗ trợ sinh viên, phong ho tro sinh vien, ctsv, tòa nhà a, toa nha a, toa a, trệt, tret, cs1, co so 1",
     "doorCoordinates": [
       2,
       0.4,
@@ -65,14 +65,14 @@
   },
   {
     "id": "room_cs1_toa_a_khu_a_3",
-    "code": "Khu A",
+    "code": "P.ĐSTĐC",
     "name": "Phòng mô phỏng điều khiển và khai thác đường sắt tốc độ cao",
     "roomType": "FACILITY",
     "buildingCode": "toa_a",
     "buildingName": "Tòa Nhà A",
     "floorLevel": 0,
     "floorName": "Trệt",
-    "searchKeywords": "khu a, phòng mô phỏng điều khiển và khai thác đường sắt tốc độ cao, phong mo phong dieu khien va khai thac duong sat toc do cao, tòa nhà a, toa nha a, toa a, trệt, tret, cs1, co so 1",
+    "searchKeywords": "p.đstđc, p.dstdc, dstdc, khu a, phòng mô phỏng điều khiển và khai thác đường sắt tốc độ cao, phong mo phong dieu khien va khai thac duong sat toc do cao, đường sắt, duong sat, mô phỏng, mo phong, tòa nhà a, toa nha a, toa a, trệt, tret, cs1, co so 1",
     "doorCoordinates": [
       9.12,
       0.4,
@@ -81,14 +81,14 @@
   },
   {
     "id": "room_cs1_toa_a_khu_a_new1",
-    "code": "Khu A",
+    "code": "P.TTĐH",
     "name": "Trung tâm điều hành",
     "roomType": "OFFICE",
     "buildingCode": "toa_a",
     "buildingName": "Tòa Nhà A",
     "floorLevel": 0,
     "floorName": "Trệt",
-    "searchKeywords": "khu a, trung tâm điều hành, trung tam dieu hanh, tòa nhà a, toa nha a, toa a, trệt, tret, cs1, co so 1",
+    "searchKeywords": "p.ttđh, p.ttdh, ttdh, khu a, trung tâm điều hành, trung tam dieu hanh, điều hành, dieu hanh, tòa nhà a, toa nha a, toa a, trệt, tret, cs1, co so 1",
     "doorCoordinates": [
       16.24,
       0.4,
@@ -161,14 +161,14 @@
   },
   {
     "id": "room_cs1_toa_a_khu_a_8",
-    "code": "Khu A",
+    "code": "P.ĐT",
     "name": "Phòng đào tạo, Trung tâm TT-TV",
     "roomType": "LIBRARY",
     "buildingCode": "toa_a",
     "buildingName": "Tòa Nhà A",
     "floorLevel": 1,
     "floorName": "Tầng 1",
-    "searchKeywords": "khu a, phòng đào tạo, trung tâm tt-tv, phong dao tao, trung tam tt-tv, tòa nhà a, toa nha a, toa a, tầng 1, tang 1, cs1, co so 1",
+    "searchKeywords": "p.đt, p.dt, khu a, phòng đào tạo, trung tâm tt-tv, phong dao tao, trung tam tt-tv, đào tạo, dao tao, tòa nhà a, toa nha a, toa a, tầng 1, tang 1, cs1, co so 1",
     "doorCoordinates": [
       10.54,
       2.1,
@@ -193,14 +193,14 @@
   },
   {
     "id": "room_cs1_toa_a_khu_a_10",
-    "code": "Khu A",
+    "code": "Hội trường",
     "name": "Hội trường Khu A",
     "roomType": "HALL",
     "buildingCode": "toa_a",
     "buildingName": "Tòa Nhà A",
     "floorLevel": 1,
     "floorName": "Tầng 1",
-    "searchKeywords": "khu a, hội trường khu a, hoi truong khu a, tòa nhà a, toa nha a, toa a, tầng 1, tang 1, cs1, co so 1",
+    "searchKeywords": "hội trường, hoi truong, khu a, hội trường khu a, hoi truong khu a, hội trường lớn, hoi truong lon, tòa nhà a, toa nha a, toa a, tầng 1, tang 1, cs1, co so 1",
     "doorCoordinates": [
       2,
       3.8,
@@ -1498,7 +1498,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 1,
     "floorName": "Tầng 1",
-    "searchKeywords": "d101, phòng học d101, phong hoc d101, tòa nhà d, toa nha d, toa d, tầng 1, tang 1, cs1, co so 1",
+    "searchKeywords": "d101, d.101, phòng học d101, phong hoc d101, tòa nhà d, toa nha d, toa d, tầng 1, tang 1, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       2.1,
@@ -1514,11 +1514,43 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 1,
     "floorName": "Tầng 1",
-    "searchKeywords": "d102, phòng học d102, phong hoc d102, tòa nhà d, toa nha d, toa d, tầng 1, tang 1, cs1, co so 1",
+    "searchKeywords": "d102, d.102, phòng học d102, phong hoc d102, tòa nhà d, toa nha d, toa d, tầng 1, tang 1, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       2.1,
       -15.38
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_d103_new",
+    "code": "D103",
+    "name": "Phòng Phó Hiệu trưởng (D103)",
+    "roomType": "OFFICE",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 1,
+    "floorName": "Tầng 1",
+    "searchKeywords": "d103, d.103, phòng phó hiệu trưởng, phong pho hieu truong, phó hiệu trưởng, pho hieu truong, pht, tòa nhà d, toa nha d, toa d, tầng 1, tang 1, cs1, co so 1",
+    "doorCoordinates": [
+      -3.6,
+      2.1,
+      -24.56
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_d104_new",
+    "code": "D104",
+    "name": "Văn phòng (D104)",
+    "roomType": "OFFICE",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 1,
+    "floorName": "Tầng 1",
+    "searchKeywords": "d104, d.104, văn phòng, van phong, vp, văn phòng tầng 1, van phong tang 1, tòa nhà d, toa nha d, toa d, tầng 1, tang 1, cs1, co so 1",
+    "doorCoordinates": [
+      -3.6,
+      2.1,
+      -18.44
     ]
   },
   {
@@ -1530,7 +1562,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 2,
     "floorName": "Tầng 2",
-    "searchKeywords": "d201, phòng học d201, phong hoc d201, tòa nhà d, toa nha d, toa d, tầng 2, tang 2, cs1, co so 1",
+    "searchKeywords": "d201, d.201, phòng học d201, phong hoc d201, tòa nhà d, toa nha d, toa d, tầng 2, tang 2, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       3.8,
@@ -1546,11 +1578,43 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 2,
     "floorName": "Tầng 2",
-    "searchKeywords": "d202, phòng học d202, phong hoc d202, tòa nhà d, toa nha d, toa d, tầng 2, tang 2, cs1, co so 1",
+    "searchKeywords": "d202, d.202, phòng học d202, phong hoc d202, tòa nhà d, toa nha d, toa d, tầng 2, tang 2, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       3.8,
       -15.38
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_d203_new",
+    "code": "D203",
+    "name": "Phòng Kế toán (D203)",
+    "roomType": "OFFICE",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 2,
+    "floorName": "Tầng 2",
+    "searchKeywords": "d203, d.203, phòng kế toán, phong ke toan, kế toán, ke toan, tài chính, tai chinh, tòa nhà d, toa nha d, toa d, tầng 2, tang 2, cs1, co so 1",
+    "doorCoordinates": [
+      -3.6,
+      3.8,
+      -24.56
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_d204_new",
+    "code": "D204",
+    "name": "Phòng Viện trưởng (D204)",
+    "roomType": "OFFICE",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 2,
+    "floorName": "Tầng 2",
+    "searchKeywords": "d204, d.204, phòng viện trưởng, phong vien truong, viện trưởng, vien truong, tòa nhà d, toa nha d, toa d, tầng 2, tang 2, cs1, co so 1",
+    "doorCoordinates": [
+      -3.6,
+      3.8,
+      -18.44
     ]
   },
   {
@@ -1562,7 +1626,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 3,
     "floorName": "Tầng 3",
-    "searchKeywords": "d300, phòng học d300, phong hoc d300, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
+    "searchKeywords": "d300, d.300, phòng học d300, phong hoc d300, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       5.5,
@@ -1578,7 +1642,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 3,
     "floorName": "Tầng 3",
-    "searchKeywords": "d301, phòng học d301, phong hoc d301, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
+    "searchKeywords": "d301, d.301, phòng học d301, phong hoc d301, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       5.5,
@@ -1594,7 +1658,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 3,
     "floorName": "Tầng 3",
-    "searchKeywords": "d302, phòng học d302, phong hoc d302, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
+    "searchKeywords": "d302, d.302, phòng học d302, phong hoc d302, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       5.5,
@@ -1604,13 +1668,13 @@
   {
     "id": "room_cs1_toa_d_d303_97",
     "code": "D303",
-    "name": "Phòng học D303",
+    "name": "D303 - Seminar Room",
     "roomType": "CLASSROOM",
     "buildingCode": "toa_d",
     "buildingName": "Tòa Nhà D",
     "floorLevel": 3,
     "floorName": "Tầng 3",
-    "searchKeywords": "d303, phòng học d303, phong hoc d303, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
+    "searchKeywords": "d303, d.303, seminar room, semiar room, phòng seminar, phong seminar, phòng hội thảo, phong hoi thao, phòng học d303, phong hoc d303, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       5.5,
@@ -1626,7 +1690,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 3,
     "floorName": "Tầng 3",
-    "searchKeywords": "d304, phòng học d304, phong hoc d304, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
+    "searchKeywords": "d304, d.304, phòng học d304, phong hoc d304, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       5.5,
@@ -1642,7 +1706,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 4,
     "floorName": "Tầng 4",
-    "searchKeywords": "d401, phòng học d401, phong hoc d401, tòa nhà d, toa nha d, toa d, tầng 4, tang 4, cs1, co so 1",
+    "searchKeywords": "d401, d.401, phòng học d401, phong hoc d401, tòa nhà d, toa nha d, toa d, tầng 4, tang 4, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       7.2,
@@ -1658,7 +1722,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 4,
     "floorName": "Tầng 4",
-    "searchKeywords": "d402, phòng học d402, phong hoc d402, tòa nhà d, toa nha d, toa d, tầng 4, tang 4, cs1, co so 1",
+    "searchKeywords": "d402, d.402, phòng học d402, phong hoc d402, tòa nhà d, toa nha d, toa d, tầng 4, tang 4, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       7.2,
@@ -1666,47 +1730,15 @@
     ]
   },
   {
-    "id": "room_cs1_toa_d_d403_101",
-    "code": "D403",
-    "name": "Phòng học D403",
-    "roomType": "CLASSROOM",
-    "buildingCode": "toa_d",
-    "buildingName": "Tòa Nhà D",
-    "floorLevel": 4,
-    "floorName": "Tầng 4",
-    "searchKeywords": "d403, phòng học d403, phong hoc d403, tòa nhà d, toa nha d, toa d, tầng 4, tang 4, cs1, co so 1",
-    "doorCoordinates": [
-      -3.6,
-      7.2,
-      -19.46
-    ]
-  },
-  {
-    "id": "room_cs1_toa_d_d404_102",
-    "code": "D404",
-    "name": "Phòng học D404",
-    "roomType": "CLASSROOM",
-    "buildingCode": "toa_d",
-    "buildingName": "Tòa Nhà D",
-    "floorLevel": 4,
-    "floorName": "Tầng 4",
-    "searchKeywords": "d404, phòng học d404, phong hoc d404, tòa nhà d, toa nha d, toa d, tầng 4, tang 4, cs1, co so 1",
-    "doorCoordinates": [
-      -3.6,
-      7.2,
-      -15.38
-    ]
-  },
-  {
     "id": "room_cs1_toa_d_d501_103",
     "code": "D501",
-    "name": "Phòng học D501",
+    "name": "D501 - Active Learning Room & Seminar Room",
     "roomType": "CLASSROOM",
     "buildingCode": "toa_d",
     "buildingName": "Tòa Nhà D",
     "floorLevel": 5,
     "floorName": "Tầng 5",
-    "searchKeywords": "d501, phòng học d501, phong hoc d501, tòa nhà d, toa nha d, toa d, tầng 5, tang 5, cs1, co so 1",
+    "searchKeywords": "d501, d.501, active learning room, seminar room, active learning, iec, phòng học d501, phong hoc d501, tòa nhà d, toa nha d, toa d, tầng 5, tang 5, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       8.9,
@@ -1722,7 +1754,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 5,
     "floorName": "Tầng 5",
-    "searchKeywords": "d502, phòng học d502, phong hoc d502, tòa nhà d, toa nha d, toa d, tầng 5, tang 5, cs1, co so 1",
+    "searchKeywords": "d502, d.502, phòng học d502, phong hoc d502, tòa nhà d, toa nha d, toa d, tầng 5, tang 5, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       8.9,
@@ -1730,19 +1762,51 @@
     ]
   },
   {
-    "id": "room_cs1_toa_d_d503_504_105",
-    "code": "D503&504",
-    "name": "Phòng học D503&504",
+    "id": "room_cs1_toa_d_d503_new",
+    "code": "D503",
+    "name": "Phòng học D503",
     "roomType": "CLASSROOM",
     "buildingCode": "toa_d",
     "buildingName": "Tòa Nhà D",
     "floorLevel": 5,
     "floorName": "Tầng 5",
-    "searchKeywords": "d503&504, phòng học d503&504, phong hoc d503&504, tòa nhà d, toa nha d, toa d, tầng 5, tang 5, cs1, co so 1",
+    "searchKeywords": "d503, d.503, phòng học d503, phong hoc d503, tòa nhà d, toa nha d, toa d, tầng 5, tang 5, cs1, co so 1",
+    "doorCoordinates": [
+      -3.6,
+      8.9,
+      -18.44
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_d504_new",
+    "code": "D504",
+    "name": "Phòng học D504",
+    "roomType": "CLASSROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 5,
+    "floorName": "Tầng 5",
+    "searchKeywords": "d504, d.504, phòng học d504, phong hoc d504, tòa nhà d, toa nha d, toa d, tầng 5, tang 5, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       8.9,
       -15.38
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_d505_new",
+    "code": "D505",
+    "name": "Phòng học D505",
+    "roomType": "CLASSROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 5,
+    "floorName": "Tầng 5",
+    "searchKeywords": "d505, d.505, phòng học d505, phong hoc d505, tòa nhà d, toa nha d, toa d, tầng 5, tang 5, cs1, co so 1",
+    "doorCoordinates": [
+      -3.6,
+      8.9,
+      -12.8
     ]
   },
   {
@@ -1754,7 +1818,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 6,
     "floorName": "Tầng 6",
-    "searchKeywords": "d601, phòng học d601, phong hoc d601, tòa nhà d, toa nha d, toa d, tầng 6, tang 6, cs1, co so 1",
+    "searchKeywords": "d601, d.601, phòng học d601, phong hoc d601, tòa nhà d, toa nha d, toa d, tầng 6, tang 6, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       10.6,
@@ -1770,7 +1834,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 6,
     "floorName": "Tầng 6",
-    "searchKeywords": "d602, phòng học d602, phong hoc d602, tòa nhà d, toa nha d, toa d, tầng 6, tang 6, cs1, co so 1",
+    "searchKeywords": "d602, d.602, phòng học d602, phong hoc d602, tòa nhà d, toa nha d, toa d, tầng 6, tang 6, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       10.6,
@@ -1786,7 +1850,7 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 6,
     "floorName": "Tầng 6",
-    "searchKeywords": "d603, phòng học d603, phong hoc d603, tòa nhà d, toa nha d, toa d, tầng 6, tang 6, cs1, co so 1",
+    "searchKeywords": "d603, d.603, phòng học d603, phong hoc d603, tòa nhà d, toa nha d, toa d, tầng 6, tang 6, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       10.6,
@@ -1802,11 +1866,27 @@
     "buildingName": "Tòa Nhà D",
     "floorLevel": 6,
     "floorName": "Tầng 6",
-    "searchKeywords": "d604, phòng học d604, phong hoc d604, tòa nhà d, toa nha d, toa d, tầng 6, tang 6, cs1, co so 1",
+    "searchKeywords": "d604, d.604, phòng học d604, phong hoc d604, tòa nhà d, toa nha d, toa d, tầng 6, tang 6, cs1, co so 1",
     "doorCoordinates": [
       -3.6,
       10.6,
       -15.38
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_d605_new",
+    "code": "D605",
+    "name": "Phòng học D605",
+    "roomType": "CLASSROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 6,
+    "floorName": "Tầng 6",
+    "searchKeywords": "d605, d.605, phòng học d605, phong hoc d605, tòa nhà d, toa nha d, toa d, tầng 6, tang 6, cs1, co so 1",
+    "doorCoordinates": [
+      -3.6,
+      10.6,
+      -12.8
     ]
   },
   {
