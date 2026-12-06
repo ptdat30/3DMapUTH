@@ -10,7 +10,19 @@
  * - Chiều dọc (Trục Z): Bắc (-) -> Nam (+) [Mặt tiền Cổng chính đường Võ Oanh nằm ở phía Nam: Z > 0]
  */
 
+import type { BuildingBGateId } from '@/data/buildingB2dData';
+
 export type CS1BuildingCategory = 'ADMIN' | 'CLASSROOM' | 'LAB' | 'HALL' | 'PARKING' | 'FACILITY';
+
+export interface BuildingEntrancePoint {
+  id: string;
+  name: string;
+  shortLabel: string;
+  x: number;
+  z: number;
+  coordinates: [number, number, number];
+  buildingBGate?: BuildingBGateId;
+}
 
 export interface CS1BuildingPart {
   name: string;
@@ -25,7 +37,8 @@ export interface CS1BuildingConfig {
   shortName: string;
   subTitle: string;
   modelUrl?: string;
-  position: [number, number, number]; // [X, Y, Z]
+  position: [number, number, number]; // [X, Y, Z] Tâm tòa nhà (chỉ dùng cho label/icon & camera focus)
+  entrances: BuildingEntrancePoint[]; // Danh sách tọa độ các cổng/cửa vào thực tế (tách biệt với tâm)
   rotation: [number, number, number]; // [Euler X, Y, Z] radian
   scale: [number, number, number];    // [ScaleX, ScaleY, ScaleZ]
   plotSize: [number, number];         // [Kích thước X, Kích thước Z] của khối đế móng
@@ -64,6 +77,24 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
     subTitle: 'Khu Trung Tâm Hành Chính, Hiệu Bộ, Hội Trường & Phòng Đào Tạo',
     modelUrl: '/models/cs1/toa_a.glb',
     position: [2.0, 4.3, 18.2],
+    entrances: [
+      {
+        id: 'toa_a_south',
+        name: 'Cổng Nam Tòa A (Mặt tiền Võ Oanh)',
+        shortLabel: 'Cổng Nam (Võ Oanh)',
+        x: 2.0,
+        z: 23.2,
+        coordinates: [2.0, 0.35, 23.2],
+      },
+      {
+        id: 'toa_a_north',
+        name: 'Cổng Bắc Tòa A (Sảnh hướng sân trường)',
+        shortLabel: 'Cổng Bắc (Sân trường)',
+        x: 2.0,
+        z: 13.1,
+        coordinates: [2.0, 0.35, 13.1],
+      },
+    ],
     rotation: [0, 0, 0],
     scale: [18.7, 13.2, 8.5],
     plotSize: [35.6, 8.3],
@@ -88,6 +119,35 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
     subTitle: 'Giảng Đường B, Trung Tâm Đào Tạo AI & Hệ Thống Lab Máy Tính',
     modelUrl: '/models/cs1/toa_b.glb',
     position: [-18.9, 4.25, 8.0],
+    entrances: [
+      {
+        id: 'toa_b_gate1',
+        name: 'Cổng 1 Tòa B (Sảnh mái xanh Nam • Gần QR 1)',
+        shortLabel: 'Cổng 1 (Nam)',
+        x: -20.0,
+        z: 18.2,
+        coordinates: [-20.0, 0.35, 18.2],
+        buildingBGate: 'gate1_parking',
+      },
+      {
+        id: 'toa_b_gate2',
+        name: 'Cổng 2 Tòa B (Khối sảnh giữa nhánh dọc)',
+        shortLabel: 'Cổng 2 (Giữa)',
+        x: -20.0,
+        z: 7.0,
+        coordinates: [-20.0, 0.35, 7.0],
+        buildingBGate: 'gate2_north_south',
+      },
+      {
+        id: 'toa_b_gate3',
+        name: 'Cổng 3 Tòa B (Sảnh mái xanh góc chữ L)',
+        shortLabel: 'Cổng 3 (Góc chữ L)',
+        x: -19.5,
+        z: -4.5,
+        coordinates: [-19.5, 0.35, -4.5],
+        buildingBGate: 'gate3_north_east',
+      },
+    ],
     rotation: [0, Math.PI / 2, 0], // Xoay 90 độ để góc chữ L nằm ở Tây Bắc, nhánh dọc chạy dọc mép Tây
     scale: [23.0, 20.0, 22.0],
     plotSize: [24.7, 42.0],
@@ -124,6 +184,32 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
     subTitle: 'Khu Giảng Đường Đa Ngành C1 - C5',
     modelUrl: '/models/cs1/toa_c.glb',
     position: [11.9, 4.05, -2],
+    entrances: [
+      {
+        id: 'toa_c_west',
+        name: 'Cổng 1 Tòa C (Sảnh cánh Bắc • Đầu Tây hướng Tòa D)',
+        shortLabel: 'Cổng 1 (Đầu Tây)',
+        x: 4.8,
+        z: -6.5,
+        coordinates: [4.8, 0.35, -6.5],
+      },
+      {
+        id: 'toa_c_corner',
+        name: 'Cổng 2 Tòa C (Sảnh mái xanh góc trong chữ L)',
+        shortLabel: 'Cổng 2 (Góc chữ L)',
+        x: 11.6,
+        z: -6.5,
+        coordinates: [11.6, 0.35, -6.5],
+      },
+      {
+        id: 'toa_c_south',
+        name: 'Cổng 3 Tòa C (Sảnh cánh Đông • Đầu Nam gần QR 2)',
+        shortLabel: 'Cổng 3 (Đầu Nam)',
+        x: 11.8,
+        z: 9.2,
+        coordinates: [11.8, 0.35, 9.2],
+      },
+    ],
     rotation: [0, -Math.PI / 2, 0], // Xoay -90 độ để góc chữ L ở Đông Bắc, nhánh dọc ở mép Đông
     scale: [15.0, 15.0, 14.0],
     plotSize: [22.3, 26.6],
@@ -160,6 +246,16 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
     subTitle: 'Khu Giảng Đường Chuyên Đề & Phòng Thí Nghiệm',
     modelUrl: '/models/cs1/toa_d.glb',
     position: [-3.6, 4.0, -21.5],
+    entrances: [
+      {
+        id: 'toa_d_main',
+        name: 'Sảnh chính tầng trệt Tòa D (Hướng hành lang B–C)',
+        shortLabel: 'Sảnh chính Tòa D',
+        x: -3.6,
+        z: -12.9,
+        coordinates: [-3.6, 0.35, -12.9],
+      },
+    ],
     rotation: [0, 0, 0],
     scale: [7.0, 4.2, 8.0],
     plotSize: [9.6, 15.3],
@@ -184,6 +280,16 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
     subTitle: 'Khu Phòng Học Chuyên Ngành & Nghiên Cứu Sau Đại Học',
     modelUrl: '/models/cs1/toa_f.glb',
     position: [-19.9, 3.5, -17.3],
+    entrances: [
+      {
+        id: 'toa_f_main',
+        name: 'Cổng chân Tháp đồng hồ Tòa F (Phía Đông gần Tòa D)',
+        shortLabel: 'Cổng Tháp đồng hồ',
+        x: -9.1,
+        z: -14.2,
+        coordinates: [-9.1, 0.35, -14.2],
+      },
+    ],
     rotation: [0, 0, 0],
     scale: [10.5, 6.0, 9.0],
     plotSize: [20.5, 8.3],
@@ -208,6 +314,24 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
     subTitle: 'Viện Đào Tạo Quốc Tế & Khu Văn Phòng Khoa',
     modelUrl: '/models/cs1/toa_e.glb',
     position: [27.9, 4.25, 12.7],
+    entrances: [
+      {
+        id: 'toa_e_north',
+        name: 'Cổng Bắc Tòa E (Mặt Tây gần hướng Tòa C)',
+        shortLabel: 'Cổng Bắc',
+        x: 22.7,
+        z: 2.5,
+        coordinates: [22.7, 0.35, 2.5],
+      },
+      {
+        id: 'toa_e_south',
+        name: 'Cổng Nam Tòa E (Mặt Tây gần sảnh A–E)',
+        shortLabel: 'Cổng Nam',
+        x: 22.7,
+        z: 20.5,
+        coordinates: [22.7, 0.35, 20.5],
+      },
+    ],
     rotation: [0, -Math.PI / 2, 0], // Xoay 180 độ so với góc ban đầu để mặt tiền/hành lang hướng chuẩn vào sân trường
     scale: [15.2, 13.5, 11.4],
     plotSize: [8.3, 28.9],

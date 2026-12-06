@@ -1,20 +1,20 @@
 // ============================================================================
-// CS1 OUTDOOR WALKABLE NAVIGATION GRAPH (IMDF + IndoorGML-Inspired) & A* ROUTER
+// CS1 OUTDOOR WALKABLE NAVIGATION GRAPH (IMDF + IndoorGML) & NEAREST ENTRANCE A*
 // Trường ĐH Giao thông Vận tải TP.HCM (UTH) - Cơ sở 1 (Số 2 Võ Oanh)
 //
 // Logic plan:
-// 1. Separate physical 3D geometry (cs1Layout.ts) from logical Node-Relation Graph
-//    (IndoorGML) & Venue/Opening hierarchy (IMDF).
-// 2. Every node sits on verified obstacle-free paved walkways avoiding all 6 .glb
-//    building footprints (Tòa A, B, C, D, E, F).
-// 3. Support projecting ANY live 3D user coordinate (X, Z) onto the nearest walkable
-//    graph edge (virtual start node) so A* routes cleanly from anywhere on campus.
-// 4. Support dynamic edge weights (preferCovered for rainy weather, accessible for
-//    step-free routing, blockedEdgeIds from Admin CMS).
+// 1. All 12 real building entrances are derived from CS1_BUILDINGS_LAYOUT.entrances
+//    (verified against actual .glb world bounding boxes & user entrance photos).
+// 2. Every junction & edge runs strictly along obstacle-free paved walkways with
+//    ZERO intersection against all 6 .glb building footprints (Tòa A..F).
+// 3. Nearest Entrance Routing: when routing to a building, run A* from the user's
+//    live position to ALL entrances of that building and pick the shortest graph path.
+//    (For Building B room search with a known preferred gate, honor that room's gate.)
 // ============================================================================
 
 import type { Vector3Tuple } from '@/types/navigation';
 import type { BuildingBGateId } from '@/data/buildingB2dData';
+import { CS1_BUILDINGS_LAYOUT } from '@/data/cs1Layout';
 import { DEFAULT_METERS_PER_3D_UNIT } from '@/lib/geo/cs1Calibration';
 
 export type OutdoorNodeKind = 'GATE' | 'QR_ANCHOR' | 'JUNCTION' | 'BUILDING_ENTRANCE';
@@ -52,89 +52,106 @@ export interface OutdoorAStarResult {
   estimatedMinutes: number;
   targetNode: OutdoorNavNode;
   snappedStart: { x: number; z: number };
+  evaluatedEntrancesCount: number;
 }
 
-export const CS1_OUTDOOR_NODES: OutdoorNavNode[] = [
-  // Front Võ Oanh Gate & Southern Perimeter Walkways (Z > 22)
+// Build all 12 verified building entrance nodes directly from CS1_BUILDINGS_LAYOUT (Single Source of Truth)
+const ENTRANCE_NODES_FROM_LAYOUT: OutdoorNavNode[] = CS1_BUILDINGS_LAYOUT.flatMap((b) =>
+  b.entrances.map((e) => ({
+    id: `ent_${e.id}`,
+    label: e.name,
+    kind: 'BUILDING_ENTRANCE' as const,
+    x: e.x,
+    z: e.z,
+    buildingCode: b.code as OutdoorNavNode['buildingCode'],
+    buildingBGate: e.buildingBGate,
+  }))
+);
+
+const WALKWAY_JUNCTION_NODES: OutdoorNavNode[] = [
+  // Southern front perimeter along Võ Oanh (Z = 25.0 clears Tòa A Z max = 22.34 & fence Z = 29.0)
   { id: 'gate_vo_oanh', label: 'Cổng chính đường Võ Oanh', kind: 'GATE', x: 2.0, z: 29.0 },
-  { id: 'j_front_west', label: 'Lối rẽ Tây trước Tòa A', kind: 'JUNCTION', x: -17.5, z: 27.5 },
-  { id: 'j_front_east', label: 'Lối rẽ Đông trước Tòa A – E', kind: 'JUNCTION', x: 21.2, z: 27.5 },
+  { id: 'j_front_center', label: 'Sân trước mặt tiền Tòa A', kind: 'JUNCTION', x: 2.0, z: 25.0 },
+  { id: 'j_front_west', label: 'Lối rẽ Tây trước Tòa A', kind: 'JUNCTION', x: -18.2, z: 25.0 },
+  { id: 'j_front_east', label: 'Lối rẽ Đông trước Tòa A – E', kind: 'JUNCTION', x: 22.65, z: 25.0 },
 
-  // Western Corridor (between Tòa B vertical wing & Tòa A / Courtyard)
+  // Western Corridor between Tòa B (X max vertical = -21.2) and Tòa A (X min = -15.78)
+  { id: 'j_west_b1', label: 'Trước Cổng 1 Tòa B', kind: 'JUNCTION', x: -18.2, z: 18.2 },
   { id: 'qr_1', label: 'QR 1 • Lối vào Tòa A – B', kind: 'QR_ANCHOR', x: -17.5, z: 16.2, qrCode: 'cs1_qr_1' },
-  { id: 'ent_toa_b_g1', label: 'Cổng 1 Tòa B (Sảnh mái xanh)', kind: 'BUILDING_ENTRANCE', x: -20.2, z: 13.8, buildingCode: 'toa_b', buildingBGate: 'gate1_parking' },
-  { id: 'j_sw_court', label: 'Góc Tây Nam sân trung tâm', kind: 'JUNCTION', x: -17.5, z: 12.2 },
-  { id: 'j_west_mid', label: 'Dọc hành lang ngoài Tòa B', kind: 'JUNCTION', x: -18.5, z: 4.5 },
-  { id: 'ent_toa_b_g2', label: 'Cổng 2 Tòa B (Nối Khối Bắc – Nam)', kind: 'BUILDING_ENTRANCE', x: -20.6, z: 4.5, buildingCode: 'toa_b', buildingBGate: 'gate2_north_south' },
-  { id: 'j_nw_court', label: 'Góc Tây Bắc sân (giáp cánh ngang Tòa B)', kind: 'JUNCTION', x: -17.5, z: -3.2 },
-  { id: 'ent_toa_b_g3', label: 'Cổng 3 Tòa B (Góc chữ L hướng Tòa D)', kind: 'BUILDING_ENTRANCE', x: -16.8, z: -3.8, buildingCode: 'toa_b', buildingBGate: 'gate3_north_east' },
+  { id: 'j_sw_court', label: 'Góc Tây Nam sân trung tâm', kind: 'JUNCTION', x: -18.2, z: 13.1 },
+  { id: 'j_west_mid', label: 'Dọc hành lang ngoài Tòa B', kind: 'JUNCTION', x: -18.2, z: 7.0 },
+  { id: 'j_nw_court', label: 'Góc Tây Bắc sân (trước Cổng 3 Tòa B)', kind: 'JUNCTION', x: -18.2, z: -4.5 },
 
-  // Central South Courtyard Walkway (in front of Tòa A north facade)
-  { id: 'j_south_center_west', label: 'Sân trước Tòa A (hướng Tòa D)', kind: 'JUNCTION', x: -3.8, z: 12.2 },
-  { id: 'ent_toa_a', label: 'Sảnh chính Tòa Nhà A', kind: 'BUILDING_ENTRANCE', x: 2.0, z: 13.2, buildingCode: 'toa_a' },
-  { id: 'j_south_center_east', label: 'Sân trước Tòa A (hướng Tòa C)', kind: 'JUNCTION', x: 10.2, z: 12.2 },
+  // South Courtyard Spine along Z = 13.1 (clears Tòa A Z min = 13.99 & Tòa C Z max = 12.26)
+  { id: 'j_south_spine', label: 'Sân trước Tòa A (hướng Tòa D)', kind: 'JUNCTION', x: -3.6, z: 13.1 },
+  { id: 'j_south_c', label: 'Góc sân trước Tòa A – C', kind: 'JUNCTION', x: 11.8, z: 13.1 },
+  { id: 'qr_2', label: 'QR 2 • Sảnh Tòa A – E', kind: 'QR_ANCHOR', x: 17.2, z: 13.1, qrCode: 'cs1_qr_2' },
+  { id: 'j_se_court', label: 'Ngã ba hành lang Đông (Tòa A – C – E)', kind: 'JUNCTION', x: 22.65, z: 13.1 },
 
-  // Eastern Corridor (between Tòa A/C and Tòa E)
-  { id: 'qr_2', label: 'QR 2 • Sảnh Tòa A – E', kind: 'QR_ANCHOR', x: 17.2, z: 13.5, qrCode: 'cs1_qr_2' },
-  { id: 'j_se_court', label: 'Góc Đông Nam (lối vào Tòa E)', kind: 'JUNCTION', x: 21.2, z: 13.5 },
-  { id: 'ent_toa_e', label: 'Sảnh bậc tam cấp Tòa Nhà E', kind: 'BUILDING_ENTRANCE', x: 22.0, z: 13.5, buildingCode: 'toa_e' },
-  { id: 'j_east_north', label: 'Hành lang phía Đông Tòa C – E', kind: 'JUNCTION', x: 21.2, z: 2.2 },
+  // Central Courtyard & Inner Tòa C Courtyard Walkways
+  { id: 'j_center_plaza', label: 'Giữa sân trung tâm CS1', kind: 'JUNCTION', x: -3.6, z: 2.5 },
+  { id: 'j_east_c_mid', label: 'Sân trước cánh Đông Tòa C', kind: 'JUNCTION', x: 11.6, z: 2.5 },
+  { id: 'j_north_entry', label: 'Đầu lối rẽ hành lang Tòa B – C', kind: 'JUNCTION', x: -3.6, z: -4.5 },
+  { id: 'j_north_spine', label: 'Cửa ngõ lối đi giữa Tòa B – C', kind: 'JUNCTION', x: -3.6, z: -6.5 },
+  { id: 'j_d_west_pass', label: 'Lối rẽ Tây trước Tòa D', kind: 'JUNCTION', x: -8.0, z: -13.895 },
+  { id: 'j_f_east_pass', label: 'Hành lang nối Tòa D – Tháp đồng hồ Tòa F', kind: 'JUNCTION', x: -8.55, z: -13.895 },
+];
 
-  // Central Courtyard Spine & Tòa C / Tòa D / Tòa F Approaches
-  { id: 'j_center_plaza', label: 'Giữa sân trung tâm CS1', kind: 'JUNCTION', x: -3.8, z: 2.2 },
-  { id: 'j_east_c', label: 'Sân trước cánh Đông Tòa C', kind: 'JUNCTION', x: 10.2, z: 2.2 },
-  { id: 'ent_toa_c', label: 'Sảnh vào Cánh Đông Tòa Nhà C', kind: 'BUILDING_ENTRANCE', x: 10.8, z: 2.2, buildingCode: 'toa_c' },
-  { id: 'j_north_spine', label: 'Cửa ngõ lối đi giữa Tòa B – C', kind: 'JUNCTION', x: -3.8, z: -3.2 },
-  { id: 'j_north_east_c', label: 'Góc Đông Bắc sân (trước Tòa C)', kind: 'JUNCTION', x: 10.2, z: -3.2 },
-  { id: 'j_breezeway_north', label: 'Cuối hành lang thông gió B – C', kind: 'JUNCTION', x: -3.8, z: -13.0 },
-  { id: 'ent_toa_d', label: 'Lối vào sảnh giữa Tòa Nhà D', kind: 'BUILDING_ENTRANCE', x: -3.6, z: -13.6, buildingCode: 'toa_d' },
-  { id: 'ent_toa_f', label: 'Lối vào góc Tây Bắc Tòa Nhà F', kind: 'BUILDING_ENTRANCE', x: -15.5, z: -13.0, buildingCode: 'toa_f' },
+export const CS1_OUTDOOR_NODES: OutdoorNavNode[] = [
+  ...WALKWAY_JUNCTION_NODES,
+  ...ENTRANCE_NODES_FROM_LAYOUT,
 ];
 
 export const CS1_OUTDOOR_EDGES: OutdoorNavEdge[] = [
-  // Front Võ Oanh perimeter
-  { id: 'e_gate_fw', from: 'gate_vo_oanh', to: 'j_front_west', isAccessible: true },
-  { id: 'e_gate_fe', from: 'gate_vo_oanh', to: 'j_front_east', isAccessible: true },
-  { id: 'e_fw_qr1', from: 'j_front_west', to: 'qr_1', isAccessible: true },
-  { id: 'e_fe_se', from: 'j_front_east', to: 'j_se_court', isAccessible: true },
+  // Front Võ Oanh perimeter & Tòa A South entrance
+  { id: 'e_gate_fc', from: 'gate_vo_oanh', to: 'j_front_center', isAccessible: true },
+  { id: 'e_fc_a_south', from: 'j_front_center', to: 'ent_toa_a_south', isAccessible: true, isCovered: true },
+  { id: 'e_fc_fw', from: 'j_front_center', to: 'j_front_west', isAccessible: true },
+  { id: 'e_fc_fe', from: 'j_front_center', to: 'j_front_east', isAccessible: true },
 
-  // West spine along Tòa B
+  // West Corridor & 3 Building B entrances
+  { id: 'e_fw_wb1', from: 'j_front_west', to: 'j_west_b1', isAccessible: true },
+  { id: 'e_wb1_bg1', from: 'j_west_b1', to: 'ent_toa_b_gate1', isAccessible: true, isCovered: true },
+  { id: 'e_wb1_qr1', from: 'j_west_b1', to: 'qr_1', isAccessible: true, isCovered: true },
   { id: 'e_qr1_sw', from: 'qr_1', to: 'j_sw_court', isAccessible: true, isCovered: true },
-  { id: 'e_qr1_bg1', from: 'qr_1', to: 'ent_toa_b_g1', isAccessible: true, isCovered: true },
-  { id: 'e_sw_bg1', from: 'j_sw_court', to: 'ent_toa_b_g1', isAccessible: true, isCovered: true },
   { id: 'e_sw_wmid', from: 'j_sw_court', to: 'j_west_mid', isAccessible: true, isCovered: true },
-  { id: 'e_wmid_bg2', from: 'j_west_mid', to: 'ent_toa_b_g2', isAccessible: true, isCovered: true },
+  { id: 'e_wmid_bg2', from: 'j_west_mid', to: 'ent_toa_b_gate2', isAccessible: true, isCovered: true },
   { id: 'e_wmid_nw', from: 'j_west_mid', to: 'j_nw_court', isAccessible: true, isCovered: true },
-  { id: 'e_nw_bg3', from: 'j_nw_court', to: 'ent_toa_b_g3', isAccessible: true, isCovered: true },
+  { id: 'e_nw_bg3', from: 'j_nw_court', to: 'ent_toa_b_gate3', isAccessible: true, isCovered: true },
 
-  // South courtyard walkway (along Tòa A facade)
-  { id: 'e_sw_scw', from: 'j_sw_court', to: 'j_south_center_west', isAccessible: true, isCovered: true },
-  { id: 'e_scw_a', from: 'j_south_center_west', to: 'ent_toa_a', isAccessible: true, isCovered: true },
-  { id: 'e_a_sce', from: 'ent_toa_a', to: 'j_south_center_east', isAccessible: true, isCovered: true },
-  { id: 'e_sce_qr2', from: 'j_south_center_east', to: 'qr_2', isAccessible: true, isCovered: true },
+  // East Corridor (X = 22.65 between Tòa C and Tòa E) & 2 Building E entrances
+  { id: 'e_fe_esouth', from: 'j_front_east', to: 'ent_toa_e_south', isAccessible: true },
+  { id: 'e_esouth_se', from: 'ent_toa_e_south', to: 'j_se_court', isAccessible: true },
+  { id: 'e_se_enorth', from: 'j_se_court', to: 'ent_toa_e_north', isAccessible: true },
+
+  // South Courtyard Spine (Z = 13.1) & Tòa A North entrance
+  { id: 'e_sw_ss', from: 'j_sw_court', to: 'j_south_spine', isAccessible: true, isCovered: true },
+  { id: 'e_ss_anorth', from: 'j_south_spine', to: 'ent_toa_a_north', isAccessible: true, isCovered: true },
+  { id: 'e_anorth_sc', from: 'ent_toa_a_north', to: 'j_south_c', isAccessible: true, isCovered: true },
+  { id: 'e_sc_qr2', from: 'j_south_c', to: 'qr_2', isAccessible: true, isCovered: true },
   { id: 'e_qr2_se', from: 'qr_2', to: 'j_se_court', isAccessible: true },
-  { id: 'e_se_e', from: 'j_se_court', to: 'ent_toa_e', isAccessible: false },
-  { id: 'e_se_en', from: 'j_se_court', to: 'j_east_north', isAccessible: true },
 
-  // Central plaza & Tòa C connections
-  { id: 'e_scw_center', from: 'j_south_center_west', to: 'j_center_plaza', isAccessible: true },
+  // Central Plaza & 3 Building C courtyard entrances
+  { id: 'e_ss_center', from: 'j_south_spine', to: 'j_center_plaza', isAccessible: true },
   { id: 'e_wmid_center', from: 'j_west_mid', to: 'j_center_plaza', isAccessible: true },
-  { id: 'e_center_ec', from: 'j_center_plaza', to: 'j_east_c', isAccessible: true },
-  { id: 'e_sce_ec', from: 'j_south_center_east', to: 'j_east_c', isAccessible: true },
-  { id: 'e_ec_c', from: 'j_east_c', to: 'ent_toa_c', isAccessible: true, isCovered: true },
-  { id: 'e_ec_nec', from: 'j_east_c', to: 'j_north_east_c', isAccessible: true },
-  { id: 'e_en_ec', from: 'j_east_north', to: 'j_east_c', isAccessible: true },
+  { id: 'e_center_ecmid', from: 'j_center_plaza', to: 'j_east_c_mid', isAccessible: true },
+  { id: 'e_sc_csouth', from: 'j_south_c', to: 'ent_toa_c_south', isAccessible: true, isCovered: true },
+  { id: 'e_csouth_ecmid', from: 'ent_toa_c_south', to: 'j_east_c_mid', isAccessible: true, isCovered: true },
+  { id: 'e_ecmid_ccorner', from: 'j_east_c_mid', to: 'ent_toa_c_corner', isAccessible: true, isCovered: true },
+  { id: 'e_ccorner_cwest', from: 'ent_toa_c_corner', to: 'ent_toa_c_west', isAccessible: true, isCovered: true },
+  { id: 'e_cwest_nspine', from: 'ent_toa_c_west', to: 'j_north_spine', isAccessible: true, isCovered: true },
 
-  // North courtyard & Breezeway to Tòa D & Tòa F
-  { id: 'e_nw_nspine', from: 'j_nw_court', to: 'j_north_spine', isAccessible: true, isCovered: true },
-  { id: 'e_center_nspine', from: 'j_center_plaza', to: 'j_north_spine', isAccessible: true },
-  { id: 'e_nspine_nec', from: 'j_north_spine', to: 'j_north_east_c', isAccessible: true, isCovered: true },
-  { id: 'e_nspine_breeze', from: 'j_north_spine', to: 'j_breezeway_north', isAccessible: true, isCovered: true },
-  { id: 'e_breeze_d', from: 'j_breezeway_north', to: 'ent_toa_d', isAccessible: true },
-  { id: 'e_breeze_f', from: 'j_breezeway_north', to: 'ent_toa_f', isAccessible: true },
+  // North Courtyard & Breezeway to Tòa D & Tòa F (Clock Tower East entrance)
+  { id: 'e_nw_nentry', from: 'j_nw_court', to: 'j_north_entry', isAccessible: true, isCovered: true },
+  { id: 'e_center_nentry', from: 'j_center_plaza', to: 'j_north_entry', isAccessible: true },
+  { id: 'e_nentry_nspine', from: 'j_north_entry', to: 'j_north_spine', isAccessible: true, isCovered: true },
+  { id: 'e_nspine_dmain', from: 'j_north_spine', to: 'ent_toa_d_main', isAccessible: true, isCovered: true },
+  { id: 'e_dmain_dpass', from: 'ent_toa_d_main', to: 'j_d_west_pass', isAccessible: true },
+  { id: 'e_dpass_fpass', from: 'j_d_west_pass', to: 'j_f_east_pass', isAccessible: true },
+  { id: 'e_fpass_fmain', from: 'j_f_east_pass', to: 'ent_toa_f_main', isAccessible: true },
 ];
 
-// Simple AABB obstacle footprints (building cores) so off-graph clamping never drops a dot inside a building
+// Measured exact .glb building core footprints (AABB obstacles for validation & clamping)
 export interface ObstacleRect {
   code: string;
   minX: number;
@@ -144,14 +161,14 @@ export interface ObstacleRect {
 }
 
 export const CS1_BUILDING_OBSTACLES: ObstacleRect[] = [
-  { code: 'toa_a', minX: -15.5, maxX: 19.5, minZ: 14.3, maxZ: 22.2 },
-  { code: 'toa_b_west', minX: -30.0, maxX: -22.0, minZ: -12.5, maxZ: 29.0 },
-  { code: 'toa_b_north', minX: -30.0, maxX: -5.8, minZ: -12.5, maxZ: -4.8 },
-  { code: 'toa_c_east', minX: 11.8, maxX: 19.5, minZ: -4.5, maxZ: 9.0 },
-  { code: 'toa_c_north', minX: -2.0, maxX: 19.5, minZ: -12.5, maxZ: -4.8 },
-  { code: 'toa_d', minX: -8.2, maxX: 1.0, minZ: -29.0, maxZ: -14.2 },
-  { code: 'toa_f', minX: -30.0, maxX: -10.0, minZ: -21.2, maxZ: -13.6 },
-  { code: 'toa_e', minX: 24.0, maxX: 32.0, minZ: -1.5, maxZ: 27.0 },
+  { code: 'toa_a', minX: -15.78, maxX: 19.77, minZ: 13.99, maxZ: 22.34 },
+  { code: 'toa_b_west', minX: -29.59, maxX: -21.2, minZ: -13.88, maxZ: 29.89 },
+  { code: 'toa_b_north', minX: -29.59, maxX: -8.19, minZ: -13.88, maxZ: -5.5 },
+  { code: 'toa_c_east', minX: 13.2, maxX: 21.61, minZ: -16.28, maxZ: 12.26 },
+  { code: 'toa_c_north', minX: 2.19, maxX: 21.61, minZ: -16.28, maxZ: -8.0 },
+  { code: 'toa_d', minX: -8.47, maxX: 1.21, minZ: -29.1, maxZ: -13.91 },
+  { code: 'toa_f', minX: -29.88, maxX: -9.91, minZ: -21.42, maxZ: -13.23 },
+  { code: 'toa_e', minX: 23.73, maxX: 32.06, minZ: -1.75, maxZ: 27.14 },
 ];
 
 const NODE_BY_ID = new Map<string, OutdoorNavNode>(
@@ -216,96 +233,53 @@ export function snapPointToWalkableGraph(
 }
 
 /**
- * Resolve the best entrance node ID for a target building (and optional Building B gate).
+ * Resolve all candidate entrance nodes for a target building.
+ * For Building B with a known room gate (`preferredBuildingBGate`), returns that exact gate.
+ * For all other cases, returns ALL entrances of that building so A* picks the Nearest Entrance.
  */
-export function resolveTargetEntranceNode(
+export function resolveCandidateEntranceNodes(
   buildingCode: string,
   preferredBuildingBGate?: BuildingBGateId
-): OutdoorNavNode {
-  if (buildingCode === 'toa_b') {
-    if (preferredBuildingBGate) {
-      const exactGate = CS1_OUTDOOR_NODES.find(
-        (n) => n.buildingCode === 'toa_b' && n.buildingBGate === preferredBuildingBGate
-      );
-      if (exactGate) return exactGate;
-    }
-    return NODE_BY_ID.get('ent_toa_b_g1') ?? CS1_OUTDOOR_NODES[0];
+): OutdoorNavNode[] {
+  if (buildingCode === 'toa_b' && preferredBuildingBGate) {
+    const exactGate = CS1_OUTDOOR_NODES.find(
+      (n) =>
+        n.kind === 'BUILDING_ENTRANCE' &&
+        n.buildingCode === 'toa_b' &&
+        n.buildingBGate === preferredBuildingBGate
+    );
+    if (exactGate) return [exactGate];
   }
 
-  const found = CS1_OUTDOOR_NODES.find(
+  const allDoors = CS1_OUTDOOR_NODES.filter(
     (n) => n.kind === 'BUILDING_ENTRANCE' && n.buildingCode === buildingCode
   );
-  return found ?? NODE_BY_ID.get('ent_toa_a') ?? CS1_OUTDOOR_NODES[0];
+  if (allDoors.length > 0) return allDoors;
+
+  return [NODE_BY_ID.get('ent_toa_a_south') ?? CS1_OUTDOOR_NODES[0]];
 }
 
-/**
- * Compute optimal obstacle-free 3D outdoor path from arbitrary live coordinate (startX, startZ)
- * to a target building entrance using A* search over CS1_OUTDOOR_NODES / CS1_OUTDOOR_EDGES.
- */
-export function computeOutdoorRouteAStar(
-  startX: number,
-  startZ: number,
-  targetBuildingCode: string,
-  preferredBuildingBGate?: BuildingBGateId,
-  options: OutdoorRouteOptions = {}
-): OutdoorAStarResult {
-  const metersPerUnit = options.metersPerUnit ?? DEFAULT_METERS_PER_3D_UNIT;
-  const blockedSet = new Set(options.blockedEdgeIds ?? []);
-  const targetNode = resolveTargetEntranceNode(targetBuildingCode, preferredBuildingBGate);
+interface SingleTargetAStarRun {
+  points: Vector3Tuple[];
+  nodeLabels: string[];
+  totalUnits: number;
+  weightedCost: number;
+  targetNode: OutdoorNavNode;
+}
 
-  const snapped = snapPointToWalkableGraph(startX, startZ, options.blockedEdgeIds);
-  const VIRTUAL_START_ID = '__live_start__';
-
-  // Build adjacency list including virtual start node spliced onto nearest walkable edge
-  const adjacency = new Map<string, Array<{ to: string; cost: number }>>();
-  const nodeCoords = new Map<string, { x: number; z: number; label: string }>();
-
-  for (const n of CS1_OUTDOOR_NODES) {
-    nodeCoords.set(n.id, { x: n.x, z: n.z, label: n.label });
-    adjacency.set(n.id, []);
-  }
-  nodeCoords.set(VIRTUAL_START_ID, {
-    x: snapped.x,
-    z: snapped.z,
-    label: 'Vị trí hiện tại',
-  });
-  adjacency.set(VIRTUAL_START_ID, []);
-
-  const addBidirectional = (
-    u: string,
-    v: string,
-    isCovered?: boolean,
-    isAccessible?: boolean
-  ) => {
-    const cu = nodeCoords.get(u);
-    const cv = nodeCoords.get(v);
-    if (!cu || !cv) return;
-    if (options.accessibleOnly && isAccessible === false) return;
-
-    let weight = Math.hypot(cv.x - cu.x, cv.z - cu.z);
-    if (options.preferCovered && isCovered) {
-      weight *= 0.82; // Prefer shaded/covered corridors
-    }
-    adjacency.get(u)?.push({ to: v, cost: weight });
-    adjacency.get(v)?.push({ to: u, cost: weight });
-  };
-
-  for (const edge of CS1_OUTDOOR_EDGES) {
-    if (blockedSet.has(edge.id)) continue;
-    addBidirectional(edge.from, edge.to, edge.isCovered, edge.isAccessible);
-  }
-
-  // Connect virtual start node to both endpoints of its snapped edge
-  addBidirectional(VIRTUAL_START_ID, snapped.edge.from, snapped.edge.isCovered, snapped.edge.isAccessible);
-  addBidirectional(VIRTUAL_START_ID, snapped.edge.to, snapped.edge.isCovered, snapped.edge.isAccessible);
-
-  // Standard A* with Euclidean heuristic
-  const openSet = new Set<string>([VIRTUAL_START_ID]);
+function runAStarSingleTarget(
+  virtualStartId: string,
+  snapped: { x: number; z: number },
+  targetNode: OutdoorNavNode,
+  adjacency: Map<string, Array<{ to: string; cost: number }>>,
+  nodeCoords: Map<string, { x: number; z: number; label: string }>
+): SingleTargetAStarRun {
+  const openSet = new Set<string>([virtualStartId]);
   const cameFrom = new Map<string, string>();
-  const gScore = new Map<string, number>([[VIRTUAL_START_ID, 0]]);
+  const gScore = new Map<string, number>([[virtualStartId, 0]]);
   const fScore = new Map<string, number>([
     [
-      VIRTUAL_START_ID,
+      virtualStartId,
       Math.hypot(targetNode.x - snapped.x, targetNode.z - snapped.z),
     ],
   ]);
@@ -342,7 +316,6 @@ export function computeOutdoorRouteAStar(
     }
   }
 
-  // Reconstruct path
   const pathIds: string[] = [];
   let cursor: string | undefined = targetNode.id;
   while (cursor) {
@@ -351,34 +324,27 @@ export function computeOutdoorRouteAStar(
   }
   pathIds.reverse();
 
-  // Fallback straight line if graph disconnected (e.g., all edges blocked)
-  if (pathIds[0] !== VIRTUAL_START_ID) {
-    const fallbackPoints: Vector3Tuple[] = [
-      [snapped.x, 0.35, snapped.z],
-      [targetNode.x, 0.35, targetNode.z],
-    ];
-    const distM = Math.max(
-      5,
-      Math.round(Math.hypot(targetNode.x - snapped.x, targetNode.z - snapped.z) * metersPerUnit)
-    );
+  if (pathIds[0] !== virtualStartId) {
+    const directUnits = Math.hypot(targetNode.x - snapped.x, targetNode.z - snapped.z);
     return {
-      points: fallbackPoints,
+      points: [
+        [Number(snapped.x.toFixed(2)), 0.35, Number(snapped.z.toFixed(2))],
+        [Number(targetNode.x.toFixed(2)), 0.35, Number(targetNode.z.toFixed(2))],
+      ],
       nodeLabels: ['Vị trí hiện tại', targetNode.label],
-      totalMeters: distM,
-      estimatedMinutes: Math.max(1, Math.ceil(distM / 75)),
+      totalUnits: directUnits,
+      weightedCost: Number.POSITIVE_INFINITY,
       targetNode,
-      snappedStart: { x: snapped.x, z: snapped.z },
     };
   }
 
-  // Deduplicate near-identical consecutive points (< 0.4 units)
   const points: Vector3Tuple[] = [];
   const nodeLabels: string[] = [];
   for (const id of pathIds) {
     const c = nodeCoords.get(id);
     if (!c) continue;
     const prev = points[points.length - 1];
-    if (prev && Math.hypot(c.x - prev[0], c.z - prev[2]) < 0.4 && id !== targetNode.id) {
+    if (prev && Math.hypot(c.x - prev[0], c.z - prev[2]) < 0.35 && id !== targetNode.id) {
       continue;
     }
     points.push([Number(c.x.toFixed(2)), 0.35, Number(c.z.toFixed(2))]);
@@ -392,14 +358,114 @@ export function computeOutdoorRouteAStar(
       points[i + 1][2] - points[i][2]
     );
   }
-  const totalMeters = Math.max(2, Math.round(totalUnits * metersPerUnit));
 
   return {
     points,
     nodeLabels,
+    totalUnits,
+    weightedCost: gScore.get(targetNode.id) ?? totalUnits,
+    targetNode,
+  };
+}
+
+/**
+ * Nearest Entrance A* Routing:
+ * Evaluates shortest graph paths from (startX, startZ) to ALL candidate entrances
+ * of `targetBuildingCode` and automatically selects the closest reachable entrance.
+ */
+export function computeOutdoorRouteAStar(
+  startX: number,
+  startZ: number,
+  targetBuildingCode: string,
+  preferredBuildingBGate?: BuildingBGateId,
+  options: OutdoorRouteOptions = {}
+): OutdoorAStarResult {
+  const metersPerUnit = options.metersPerUnit ?? DEFAULT_METERS_PER_3D_UNIT;
+  const blockedSet = new Set(options.blockedEdgeIds ?? []);
+  const candidateTargets = resolveCandidateEntranceNodes(
+    targetBuildingCode,
+    preferredBuildingBGate
+  );
+
+  const snapped = snapPointToWalkableGraph(startX, startZ, options.blockedEdgeIds);
+  const VIRTUAL_START_ID = '__live_start__';
+
+  const adjacency = new Map<string, Array<{ to: string; cost: number }>>();
+  const nodeCoords = new Map<string, { x: number; z: number; label: string }>();
+
+  for (const n of CS1_OUTDOOR_NODES) {
+    nodeCoords.set(n.id, { x: n.x, z: n.z, label: n.label });
+    adjacency.set(n.id, []);
+  }
+  nodeCoords.set(VIRTUAL_START_ID, {
+    x: snapped.x,
+    z: snapped.z,
+    label: 'Vị trí hiện tại',
+  });
+  adjacency.set(VIRTUAL_START_ID, []);
+
+  const addBidirectional = (
+    u: string,
+    v: string,
+    isCovered?: boolean,
+    isAccessible?: boolean
+  ) => {
+    const cu = nodeCoords.get(u);
+    const cv = nodeCoords.get(v);
+    if (!cu || !cv) return;
+    if (options.accessibleOnly && isAccessible === false) return;
+
+    let weight = Math.hypot(cv.x - cu.x, cv.z - cu.z);
+    if (options.preferCovered && isCovered) {
+      weight *= 0.82;
+    }
+    adjacency.get(u)?.push({ to: v, cost: weight });
+    adjacency.get(v)?.push({ to: u, cost: weight });
+  };
+
+  for (const edge of CS1_OUTDOOR_EDGES) {
+    if (blockedSet.has(edge.id)) continue;
+    addBidirectional(edge.from, edge.to, edge.isCovered, edge.isAccessible);
+  }
+
+  addBidirectional(
+    VIRTUAL_START_ID,
+    snapped.edge.from,
+    snapped.edge.isCovered,
+    snapped.edge.isAccessible
+  );
+  addBidirectional(
+    VIRTUAL_START_ID,
+    snapped.edge.to,
+    snapped.edge.isCovered,
+    snapped.edge.isAccessible
+  );
+
+  // Run A* to EVERY candidate entrance of target building & pick shortest actual graph path
+  let bestRun: SingleTargetAStarRun | null = null;
+  for (const candidate of candidateTargets) {
+    const run = runAStarSingleTarget(
+      VIRTUAL_START_ID,
+      snapped,
+      candidate,
+      adjacency,
+      nodeCoords
+    );
+    if (!bestRun || run.weightedCost < bestRun.weightedCost) {
+      bestRun = run;
+    }
+  }
+
+  const chosen = bestRun!;
+  const totalMeters = Math.max(2, Math.round(chosen.totalUnits * metersPerUnit));
+
+  return {
+    points: chosen.points,
+    nodeLabels: chosen.nodeLabels,
     totalMeters,
     estimatedMinutes: Math.max(1, Math.ceil(totalMeters / 75)),
-    targetNode,
+    targetNode: chosen.targetNode,
     snappedStart: { x: snapped.x, z: snapped.z },
+    evaluatedEntrancesCount: candidateTargets.length,
   };
 }

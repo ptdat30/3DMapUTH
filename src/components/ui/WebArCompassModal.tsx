@@ -13,7 +13,15 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { QrNodeData, RoomData, Vector3Tuple } from '@/types/navigation';
-import { CS1_BUILDING_ENTRANCES } from '@/data/cs1OutdoorRouting';
+import {
+  CS1_BUILDING_ENTRANCES,
+  selectBestBuildingEntrance,
+} from '@/data/cs1OutdoorRouting';
+import {
+  getRecommendedGateForPart,
+  getRoomByCode,
+  type BuildingBGateId,
+} from '@/data/buildingB2dData';
 
 // ============================================================================
 // WebAR Compass Arrow — La bàn AR chỉ đường ngoài sân Cơ sở 1 UTH
@@ -154,13 +162,30 @@ export function WebArCompassModal({
     return Number.isFinite(saved) ? saved : 0;
   });
 
-  // Tính khoảng cách (m) và góc phương vị mục tiêu từ tọa độ 3D CS1
+  // Tính khoảng cách (m) và góc phương vị mục tiêu tới đúng cổng vào gần nhất (Nearest Entrance)
   const navVector = useMemo(() => {
     const originCoord: Vector3Tuple = originQr?.coordinates ?? [-16.2, 0.25, 16.2];
     const bldCode = targetRoom?.buildingCode ?? 'toa_b';
     const entranceInfo = CS1_BUILDING_ENTRANCES[bldCode];
+
+    let preferredGateB: BuildingBGateId | undefined;
+    if (bldCode === 'toa_b' && targetRoom?.code) {
+      const matchedB = getRoomByCode(targetRoom.code);
+      if (matchedB) {
+        preferredGateB = getRecommendedGateForPart(matchedB.part);
+      }
+    }
+
+    const bestDoor = selectBestBuildingEntrance(
+      originCoord[0],
+      originCoord[2],
+      bldCode,
+      preferredGateB
+    );
     const targetCoord: Vector3Tuple =
-      entranceInfo?.coordinates ?? targetRoom?.doorCoordinates ?? [-20.4, 0.35, 13.8];
+      bestDoor?.coordinates ??
+      entranceInfo?.coordinates ??
+      targetRoom?.doorCoordinates ?? [-20.0, 0.35, 18.2];
 
     const dx = targetCoord[0] - originCoord[0];
     const dz = targetCoord[2] - originCoord[2];
@@ -171,7 +196,11 @@ export function WebArCompassModal({
     return {
       distanceMeters,
       mapBearingDeg,
-      buildingName: entranceInfo?.buildingName ?? targetRoom?.buildingName ?? 'Tòa nhà đích',
+      buildingName:
+        bestDoor?.name ??
+        entranceInfo?.buildingName ??
+        targetRoom?.buildingName ??
+        'Tòa nhà đích',
     };
   }, [originQr, targetRoom]);
 

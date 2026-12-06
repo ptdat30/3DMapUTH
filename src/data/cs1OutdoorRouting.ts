@@ -1,9 +1,14 @@
 import { NavigationStep, QrNodeData, RoomData, Vector3Tuple } from '@/types/navigation';
 import {
   BUILDING_B_GATES,
+  BuildingBGateId,
   getRecommendedGateForPart,
   getRoomByCode,
 } from '@/data/buildingB2dData';
+import {
+  BuildingEntrancePoint,
+  CS1_BUILDINGS_LAYOUT,
+} from '@/data/cs1Layout';
 
 /**
  * ============================================================================
@@ -19,8 +24,13 @@ export interface BuildingEntranceInfo {
   buildingName: string;
   entranceName: string;
   coordinates: Vector3Tuple;
+  entrances: BuildingEntrancePoint[];
   cameraPos: Vector3Tuple;
   has2DMap: boolean;
+}
+
+function getLayoutEntrances(code: string): BuildingEntrancePoint[] {
+  return CS1_BUILDINGS_LAYOUT.find((b) => b.code === code)?.entrances ?? [];
 }
 
 export const CS1_QR_STATIONS: QrNodeData[] = [
@@ -52,52 +62,89 @@ export const CS1_BUILDING_ENTRANCES: Record<string, BuildingEntranceInfo> = {
   toa_a: {
     buildingCode: 'toa_a',
     buildingName: 'Tòa Nhà A',
-    entranceName: 'Sảnh chính Tòa Nhà A (hướng sân trường)',
-    coordinates: [2.0, 0.35, 13.4],
+    entranceName: 'Cổng Nam / Bắc Tòa Nhà A',
+    coordinates: getLayoutEntrances('toa_a')[1]?.coordinates ?? [2.0, 0.35, 13.1],
+    entrances: getLayoutEntrances('toa_a'),
     cameraPos: [2, 20, 28],
     has2DMap: true,
   },
   toa_b: {
     buildingCode: 'toa_b',
     buildingName: 'Tòa Nhà B',
-    entranceName: 'Cửa vào Sảnh mái xanh Tòa Nhà B',
-    coordinates: [-20.4, 0.35, 13.8],
+    entranceName: 'Cổng 1 Tòa B (Sảnh mái xanh Nam • Gần QR 1)',
+    coordinates: getLayoutEntrances('toa_b')[0]?.coordinates ?? [-20.0, 0.35, 18.2],
+    entrances: getLayoutEntrances('toa_b'),
     cameraPos: [-6, 22, 28],
     has2DMap: true,
   },
   toa_c: {
     buildingCode: 'toa_c',
     buildingName: 'Tòa Nhà C',
-    entranceName: 'Sảnh vào Cánh Đông Tòa Nhà C',
-    coordinates: [11.0, 0.35, 2.2],
+    entranceName: 'Cổng 3 Tòa C (Sảnh cánh Đông • Đầu Nam)',
+    coordinates: getLayoutEntrances('toa_c')[2]?.coordinates ?? [11.8, 0.35, 9.2],
+    entrances: getLayoutEntrances('toa_c'),
     cameraPos: [22, 22, 18],
     has2DMap: true,
   },
   toa_d: {
     buildingCode: 'toa_d',
     buildingName: 'Tòa Nhà D',
-    entranceName: 'Lối vào sảnh giữa Tòa Nhà D',
-    coordinates: [-3.6, 0.35, -14.2],
+    entranceName: 'Sảnh chính tầng trệt Tòa Nhà D',
+    coordinates: getLayoutEntrances('toa_d')[0]?.coordinates ?? [-3.6, 0.35, -12.9],
+    entrances: getLayoutEntrances('toa_d'),
     cameraPos: [10, 26, 8],
     has2DMap: true,
   },
   toa_e: {
     buildingCode: 'toa_e',
     buildingName: 'Tòa Nhà E',
-    entranceName: 'Sảnh bậc tam cấp Tòa Nhà E',
-    coordinates: [20.6, 0.35, 14.2],
+    entranceName: 'Cổng Nam Tòa Nhà E (Mặt Tây gần sảnh A–E)',
+    coordinates: getLayoutEntrances('toa_e')[1]?.coordinates ?? [22.7, 0.35, 20.5],
+    entrances: getLayoutEntrances('toa_e'),
     cameraPos: [30, 20, 26],
     has2DMap: true,
   },
   toa_f: {
     buildingCode: 'toa_f',
     buildingName: 'Tòa Nhà F',
-    entranceName: 'Lối vào góc Tây Bắc Tòa Nhà F',
-    coordinates: [-16.4, 0.35, -12.4],
+    entranceName: 'Cổng chân Tháp đồng hồ Tòa F (Phía Đông gần Tòa D)',
+    coordinates: getLayoutEntrances('toa_f')[0]?.coordinates ?? [-9.1, 0.35, -14.2],
+    entrances: getLayoutEntrances('toa_f'),
     cameraPos: [-4, 26, 8],
     has2DMap: true,
   },
 };
+
+/**
+ * Pick the nearest real entrance of a target building from an origin (X, Z) point.
+ * For Building B with a known target room gate, honors the room's closest gate first.
+ */
+export function selectBestBuildingEntrance(
+  originX: number,
+  originZ: number,
+  buildingCode: string,
+  preferredBuildingBGate?: BuildingBGateId
+): BuildingEntrancePoint | null {
+  const info = CS1_BUILDING_ENTRANCES[buildingCode];
+  if (!info || info.entrances.length === 0) return null;
+
+  if (buildingCode === 'toa_b' && preferredBuildingBGate) {
+    const matchedGate = info.entrances.find((e) => e.buildingBGate === preferredBuildingBGate);
+    if (matchedGate) return matchedGate;
+  }
+
+  let best = info.entrances[0];
+  let bestDist = Math.hypot(best.x - originX, best.z - originZ);
+  for (let i = 1; i < info.entrances.length; i++) {
+    const candidate = info.entrances[i];
+    const d = Math.hypot(candidate.x - originX, candidate.z - originZ);
+    if (d < bestDist) {
+      bestDist = d;
+      best = candidate;
+    }
+  }
+  return best;
+}
 
 // Normalize room codes between CS1 search data ("B301", "B003") and BuildingB2DNavigator ("B.301", "B.003")
 export function normalizeBuildingBRoomCode(rawCode: string): string {
@@ -158,7 +205,7 @@ function buildWalkwayPoints(origin: Vector3Tuple, entrance: Vector3Tuple, target
  * confirms arrival, then confirms going up to the target floor (if floor > 0) before opening 2D map.
  */
 export function buildCs1OutdoorRoute(
-  _originQr: QrNodeData | null,
+  originQr: QrNodeData | null,
   targetRoom: RoomData
 ): NavigationStep[] {
   const buildingCode = targetRoom.buildingCode ?? 'toa_b';
@@ -169,20 +216,27 @@ export function buildCs1OutdoorRoute(
       : `Tầng ${targetRoom.floorLevel}`;
 
   let gateHint = '';
+  let preferredGateB: BuildingBGateId | undefined;
   if (buildingCode === 'toa_b') {
     const matchedRoomB = getRoomByCode(targetRoom.code);
     if (matchedRoomB) {
-      const recGate = BUILDING_B_GATES[getRecommendedGateForPart(matchedRoomB.part)];
+      preferredGateB = getRecommendedGateForPart(matchedRoomB.part);
+      const recGate = BUILDING_B_GATES[preferredGateB];
       gateHint = ` • Thuộc ${matchedRoomB.partLabel}, gần ${recGate.name}`;
     }
   }
+
+  const originX = originQr?.coordinates[0] ?? 2.0;
+  const originZ = originQr?.coordinates[2] ?? 29.0;
+  const bestDoor = selectBestBuildingEntrance(originX, originZ, buildingCode, preferredGateB);
+  const doorCoord: Vector3Tuple = bestDoor?.coordinates ?? entrance.coordinates;
 
   return [
     {
       id: `highlight_building_${buildingCode}_${targetRoom.code}`,
       stepOrder: 1,
       stage: 'OUTDOOR',
-      instruction: `Hãy di chuyển tới ${entrance.buildingName}`,
+      instruction: `Hãy di chuyển tới ${bestDoor ? bestDoor.name : entrance.buildingName}`,
       subText: `Phòng ${targetRoom.code} nằm ở ${floorLabel}${gateHint}.`,
       directionType: 'ARRIVED',
       viewMode: 'OVERALL_CAMPUS',
@@ -190,7 +244,7 @@ export function buildCs1OutdoorRoute(
       floorLevel: targetRoom.floorLevel,
       pathPoints: [],
       cameraPos: entrance.cameraPos,
-      cameraTarget: entrance.coordinates,
+      cameraTarget: doorCoord,
     },
   ];
 }

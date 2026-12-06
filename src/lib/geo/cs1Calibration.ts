@@ -460,20 +460,9 @@ export function computeCampusGeofenceStatus(
   return { zone: 'OUTSIDE_CAMPUS', distanceFromCenterMeters: dist, googleMapsUrl };
 }
 
-// Building B has 3 physical gates around its L-shaped footprint in CS1
-const BUILDING_B_DOOR_POINTS: Array<{
-  gateId: BuildingBGateId;
-  name: string;
-  x: number;
-  z: number;
-}> = [
-  { gateId: 'gate1_parking', name: 'Cổng 1 Tòa B (Gần Nhà xe • Sảnh mái xanh)', x: -20.4, z: 13.8 },
-  { gateId: 'gate2_north_south', name: 'Cổng 2 Tòa B (Nối Khối Bắc – Nam)', x: -20.8, z: 4.5 },
-  { gateId: 'gate3_north_east', name: 'Cổng 3 Tòa B (Nối Khối Bắc – Cánh Đông)', x: -16.8, z: -4.2 },
-];
-
 /**
- * Detect if user 3D position is within Geofence handoff radius (default 7.5m) of a building entrance.
+ * Detect if user 3D position is within Geofence handoff radius (default 7.5m) of ANY
+ * of the 12 verified building entrances in CS1_BUILDING_ENTRANCES.
  */
 export function detectNearbyBuildingEntrance(
   worldX: number,
@@ -487,40 +476,27 @@ export function detectNearbyBuildingEntrance(
   const buildingKeys = ['toa_a', 'toa_b', 'toa_c', 'toa_d', 'toa_e', 'toa_f'] as const;
 
   for (const code of buildingKeys) {
-    if (code === 'toa_b') {
-      for (const gate of BUILDING_B_DOOR_POINTS) {
-        const distM = Math.hypot(worldX - gate.x, worldZ - gate.z) * matrix.metersPerUnit;
-        if (distM <= radiusMeters) {
-          candidates.push({
-            buildingCode: 'toa_b',
-            buildingName: 'Tòa Nhà B',
-            entranceName: gate.name,
-            distanceMeters: Number(distM.toFixed(1)),
-            suggestedBuildingBGate: gate.gateId,
-          });
-        }
-      }
-      continue;
-    }
-
     const info = CS1_BUILDING_ENTRANCES[code];
     if (!info) continue;
-    const distM =
-      Math.hypot(worldX - info.coordinates[0], worldZ - info.coordinates[2]) *
-      matrix.metersPerUnit;
-    if (distM <= radiusMeters) {
-      candidates.push({
-        buildingCode: code,
-        buildingName: info.buildingName,
-        entranceName: info.entranceName,
-        distanceMeters: Number(distM.toFixed(1)),
-      });
+
+    for (const door of info.entrances) {
+      const distM =
+        Math.hypot(worldX - door.x, worldZ - door.z) * matrix.metersPerUnit;
+      if (distM <= radiusMeters) {
+        candidates.push({
+          buildingCode: code,
+          buildingName: info.buildingName,
+          entranceName: door.name,
+          distanceMeters: Number(distM.toFixed(1)),
+          suggestedBuildingBGate: door.buildingBGate,
+        });
+      }
     }
   }
 
   if (candidates.length === 0) return null;
 
-  // Prioritize the active target building if user is within its door geofence
+  // Prioritize the active target building if user is within one of its door geofences
   if (targetBuildingCode) {
     const targetMatches = candidates
       .filter((c) => c.buildingCode === targetBuildingCode)

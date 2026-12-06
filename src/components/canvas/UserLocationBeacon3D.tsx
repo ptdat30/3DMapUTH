@@ -12,6 +12,7 @@
 
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useLiveNavStore } from '@/store/useLiveNavStore';
 import { DEFAULT_METERS_PER_3D_UNIT } from '@/lib/geo/cs1Calibration';
@@ -19,6 +20,41 @@ import { DEFAULT_METERS_PER_3D_UNIT } from '@/lib/geo/cs1Calibration';
 const DEG_TO_RAD = Math.PI / 180;
 const CHEVRON_SPACING_UNITS = 3.2;
 const MAX_CHEVRONS = 42;
+
+// Silky smooth radial pulse glow shader (replaces chunky ringGeometry donuts)
+const DEST_PULSE_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const DEST_PULSE_FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  uniform vec3 uColor;
+  varying vec2 vUv;
+
+  void main() {
+    float dist = length(vUv - vec2(0.5)) * 2.0; // 0 at center, 1 at edge
+    if (dist > 1.0) discard;
+
+    // Soft ambient radial core glow
+    float coreGlow = smoothstep(0.65, 0.0, dist) * 0.28;
+
+    // Two thin, smooth expanding pulse waves (hairline crisp, never fat donuts)
+    float p1 = fract(uTime * 0.55);
+    float p2 = fract(uTime * 0.55 + 0.5);
+    float r1 = mix(0.18, 0.96, p1);
+    float r2 = mix(0.18, 0.96, p2);
+
+    float w1 = exp(-pow((dist - r1) * 26.0, 2.0)) * (1.0 - p1) * 0.72;
+    float w2 = exp(-pow((dist - r2) * 26.0, 2.0)) * (1.0 - p2) * 0.72;
+
+    float alpha = clamp(coreGlow + w1 + w2, 0.0, 0.85) * smoothstep(1.0, 0.85, dist);
+    gl_FragColor = vec4(uColor, alpha);
+  }
+`;
 
 /**
  * Sample a smooth horizontal polyline from 3D waypoints, keeping corner turns crisp
@@ -194,13 +230,21 @@ export function UserLocationBeacon3D() {
   const userHeadingDeg = useLiveNavStore((s) => s.userHeadingDeg);
   const accuracyMeters = useLiveNavStore((s) => s.accuracyMeters);
   const signalQuality = useLiveNavStore((s) => s.signalQuality);
-  const completedPoints3D = useLiveNavStore((s) => s.completedPoints3D);
   const remainingPoints3D = useLiveNavStore((s) => s.remainingPoints3D);
 
   const beaconGroupRef = useRef<THREE.Group>(null);
   const headingGroupRef = useRef<THREE.Group>(null);
   const pulseRingRef = useRef<THREE.Mesh>(null);
+  const destPulseMatRef = useRef<THREE.ShaderMaterial>(null);
   const chevronMeshRef = useRef<THREE.InstancedMesh>(null);
+
+  const destPulseUniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color('#3b82f6') },
+    }),
+    []
+  );
 
   const smoothPosRef = useRef(new THREE.Vector3(userWorldX, 0.24, userWorldZ));
   const smoothHeadingRadRef = useRef(0);
@@ -235,17 +279,6 @@ export function UserLocationBeacon3D() {
     };
   }, [remainingPoints3D]);
 
-  const completedRibbon = useMemo(() => {
-    const pts = buildSmoothHorizontalPoints(completedPoints3D, 0.19);
-    if (pts.length < 2) {
-      return { casingGeom: null, coreGeom: null };
-    }
-    return {
-      casingGeom: createFlatRibbonGeometry(pts, 1.15, 0.18),
-      coreGeom: createFlatRibbonGeometry(pts, 0.82, 0.19),
-    };
-  }, [completedPoints3D]);
-
   const chevronGeom = useMemo(() => createChevronGeometry(), []);
   const navArrowGeom = useMemo(() => createNavArrowGeometry(), []);
 
@@ -256,13 +289,6 @@ export function UserLocationBeacon3D() {
       remainingRibbon.coreGeom?.dispose();
     };
   }, [remainingRibbon]);
-
-  useEffect(() => {
-    return () => {
-      completedRibbon.casingGeom?.dispose();
-      completedRibbon.coreGeom?.dispose();
-    };
-  }, [completedRibbon]);
 
   useEffect(() => {
     return () => {
@@ -315,13 +341,18 @@ export function UserLocationBeacon3D() {
       headingGroupRef.current.rotation.y = smoothHeadingRadRef.current;
     }
 
-    // Subtle Google Maps breathing pulse ring
+    // Subtle Google Maps breathing pulse ring on user puck
     if (pulseRingRef.current) {
       const t = (clock.getElapsedTime() * 0.75) % 1;
       const scale = 1 + t * 1.25;
       pulseRingRef.current.scale.set(scale, scale, 1);
       const mat = pulseRingRef.current.material as THREE.MeshBasicMaterial;
       mat.opacity = (1 - t) * 0.42;
+    }
+
+    // Drive smooth GLSL radial wave at destination entrance
+    if (destPulseMatRef.current) {
+      destPulseMatRef.current.uniforms.uTime.value = clock.getElapsedTime();
     }
 
     // Animate flat white chevron arrows flowing smoothly along the Google Blue ribbon
@@ -368,52 +399,62 @@ export function UserLocationBeacon3D() {
 
   return (
     <group name="google-maps-live-navigation-3d">
-      {/* 1. Completed trail behind user (muted slate flat ribbon) */}
-      {completedRibbon.casingGeom && completedRibbon.coreGeom && (
-        <group>
-          <mesh geometry={completedRibbon.casingGeom} renderOrder={2}>
-            <meshBasicMaterial
-              color="#64748b"
-              transparent
-              opacity={0.35}
-              depthWrite={false}
-            />
-          </mesh>
-          <mesh geometry={completedRibbon.coreGeom} renderOrder={3}>
-            <meshBasicMaterial
-              color="#cbd5e1"
-              transparent
-              opacity={0.55}
-              depthWrite={false}
-            />
-          </mesh>
-        </group>
-      )}
-
-      {/* 2. Active Google Maps Flat Ground Ribbon (#174EA6 border + #4285F4 fill) */}
+      {/* 1. Active Google Maps Flat Ground Ribbon (#174EA6 border + #4285F4 fill with true rounded caps) */}
       {remainingRibbon.casingGeom && remainingRibbon.coreGeom && (
         <group>
           {/* Dark Blue Outer Casing */}
           <mesh geometry={remainingRibbon.casingGeom} renderOrder={4}>
-            <meshBasicMaterial
-              color="#174ea6"
-              side={THREE.DoubleSide}
-              polygonOffset
-              polygonOffsetFactor={-2}
-              polygonOffsetUnits={-2}
-            />
+            <meshBasicMaterial color="#174ea6" side={THREE.DoubleSide} depthWrite={false} />
           </mesh>
+
+          {/* Rounded Dark Blue Casing End Caps */}
+          {remainingRibbon.pts.length >= 2 && (
+            <>
+              <mesh
+                position={[remainingRibbon.pts[0].x, 0.2, remainingRibbon.pts[0].z]}
+                rotation={[-Math.PI / 2, 0, 0]}
+                renderOrder={4}
+              >
+                <circleGeometry args={[0.74, 28]} />
+                <meshBasicMaterial color="#174ea6" depthWrite={false} />
+              </mesh>
+              <mesh
+                position={[remainingRibbon.endPoint!.x, 0.2, remainingRibbon.endPoint!.z]}
+                rotation={[-Math.PI / 2, 0, 0]}
+                renderOrder={4}
+              >
+                <circleGeometry args={[0.74, 28]} />
+                <meshBasicMaterial color="#174ea6" depthWrite={false} />
+              </mesh>
+            </>
+          )}
 
           {/* Vibrant Google Blue Core Strip */}
           <mesh geometry={remainingRibbon.coreGeom} renderOrder={5}>
-            <meshBasicMaterial
-              color="#4285f4"
-              side={THREE.DoubleSide}
-              polygonOffset
-              polygonOffsetFactor={-3}
-              polygonOffsetUnits={-3}
-            />
+            <meshBasicMaterial color="#4285f4" side={THREE.DoubleSide} depthWrite={false} />
           </mesh>
+
+          {/* Rounded Google Blue Core End Caps (eliminates any slanted ribbon cut!) */}
+          {remainingRibbon.pts.length >= 2 && (
+            <>
+              <mesh
+                position={[remainingRibbon.pts[0].x, 0.22, remainingRibbon.pts[0].z]}
+                rotation={[-Math.PI / 2, 0, 0]}
+                renderOrder={5}
+              >
+                <circleGeometry args={[0.53, 28]} />
+                <meshBasicMaterial color="#4285f4" depthWrite={false} />
+              </mesh>
+              <mesh
+                position={[remainingRibbon.endPoint!.x, 0.22, remainingRibbon.endPoint!.z]}
+                rotation={[-Math.PI / 2, 0, 0]}
+                renderOrder={5}
+              >
+                <circleGeometry args={[0.53, 28]} />
+                <meshBasicMaterial color="#4285f4" depthWrite={false} />
+              </mesh>
+            </>
+          )}
 
           {/* Smooth Flowing White Chevron Arrows */}
           <instancedMesh
@@ -430,68 +471,77 @@ export function UserLocationBeacon3D() {
               depthWrite={false}
             />
           </instancedMesh>
-
-          {/* Rounded Start & End Caps */}
-          {remainingRibbon.pts.length >= 2 && (
-            <>
-              <mesh
-                position={[remainingRibbon.pts[0].x, 0.22, remainingRibbon.pts[0].z]}
-                rotation={[-Math.PI / 2, 0, 0]}
-                renderOrder={5}
-              >
-                <circleGeometry args={[0.74, 24]} />
-                <meshBasicMaterial color="#174ea6" />
-              </mesh>
-              <mesh
-                position={[
-                  remainingRibbon.endPoint!.x,
-                  0.22,
-                  remainingRibbon.endPoint!.z,
-                ]}
-                rotation={[-Math.PI / 2, 0, 0]}
-                renderOrder={5}
-              >
-                <circleGeometry args={[0.74, 24]} />
-                <meshBasicMaterial color="#174ea6" />
-              </mesh>
-            </>
-          )}
         </group>
       )}
 
-      {/* 3. Classic Google Maps Red Destination Pin at Target Entrance */}
+      {/* 3. Ultra-Clean Destination Marker: Silky GLSL Pulse Glow + Crisp Anchor Dot + Anchored 2D Pin */}
       {remainingRibbon.endPoint && (
         <group
           position={[
             remainingRibbon.endPoint.x,
-            0.22,
+            0.24,
             remainingRibbon.endPoint.z,
           ]}
         >
-          {/* Ground shadow dot */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-            <circleGeometry args={[0.9, 24]} />
-            <meshBasicMaterial color="#0f172a" transparent opacity={0.25} depthWrite={false} />
+          {/* Silky Smooth Hairline Pulse Shader on Ground */}
+          <mesh
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, -0.045, 0]}
+            renderOrder={3}
+          >
+            <planeGeometry args={[5.4, 5.4]} />
+            <shaderMaterial
+              ref={destPulseMatRef}
+              vertexShader={DEST_PULSE_VERTEX}
+              fragmentShader={DEST_PULSE_FRAGMENT}
+              uniforms={destPulseUniforms}
+              transparent
+              depthWrite={false}
+              side={THREE.DoubleSide}
+            />
           </mesh>
-          {/* Pin tail */}
-          <mesh position={[0, 0.72, 0]} rotation={[Math.PI, 0, 0]}>
-            <coneGeometry args={[0.62, 1.35, 24]} />
-            <meshStandardMaterial color="#ea4335" roughness={0.35} />
+
+          {/* Crisp Small White-Rimmed Endpoint Dot sitting cleanly ON TOP of rounded ribbon end */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} renderOrder={7}>
+            <circleGeometry args={[0.56, 28]} />
+            <meshBasicMaterial color="#ffffff" depthWrite={false} />
           </mesh>
-          {/* Pin head */}
-          <mesh position={[0, 1.55, 0]}>
-            <sphereGeometry args={[0.74, 24, 24]} />
-            <meshStandardMaterial color="#ea4335" roughness={0.3} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, 0]} renderOrder={8}>
+            <circleGeometry args={[0.32, 28]} />
+            <meshBasicMaterial color="#ea4335" depthWrite={false} />
           </mesh>
-          {/* Inner white dot */}
-          <mesh position={[0, 1.55, 0.56]}>
-            <sphereGeometry args={[0.26, 16, 16]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
-          <mesh position={[0, 1.55, -0.56]}>
-            <sphereGeometry args={[0.26, 16, 16]} />
-            <meshBasicMaterial color="#ffffff" />
-          </mesh>
+
+          {/* Crisp 2D Google Maps SVG Pin whose bottom tip touches the exact endpoint center */}
+          <Html
+            position={[0, 0.08, 0]}
+            zIndexRange={[110, 0]}
+            style={{
+              pointerEvents: 'none',
+              transform: 'translate(-50%, -100%)',
+            }}
+          >
+            <div className="flex flex-col items-center select-none pointer-events-none pb-0.5">
+              <div className="px-2 py-0.5 mb-1 rounded-full bg-slate-900/90 backdrop-blur-md text-white text-[10px] font-bold tracking-wide shadow-md border border-white/25 whitespace-nowrap">
+                Cổng vào
+              </div>
+              <svg
+                width="28"
+                height="36"
+                viewBox="0 0 36 46"
+                fill="none"
+                className="drop-shadow-[0_3px_6px_rgba(15,23,42,0.45)]"
+                aria-hidden="true"
+              >
+                <path
+                  d="M18 2C9.716 2 3 8.716 3 17C3 28.25 18 43 18 43C18 43 33 28.25 33 17C33 8.716 26.284 2 18 2Z"
+                  fill="#EA4335"
+                  stroke="#FFFFFF"
+                  strokeWidth="2.5"
+                />
+                <circle cx="18" cy="17" r="5.5" fill="#FFFFFF" />
+              </svg>
+            </div>
+          </Html>
         </group>
       )}
 
