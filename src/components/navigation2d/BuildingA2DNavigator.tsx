@@ -348,6 +348,19 @@ export function BuildingA2DNavigator({
                             strokeLinejoin="round"
                           />
                         </g>
+                      ) : room.id === 'a_0_truc' ? (
+                        <text
+                          x={x + width / 2}
+                          y={y + height / 2 - 2}
+                          fill={isSelected ? '#1E3A8A' : '#0F172A'}
+                          fontSize="10"
+                          fontWeight="800"
+                          textAnchor="middle"
+                        >
+                          <tspan x={x + width / 2} dy="0">Phòng</tspan>
+                          <tspan x={x + width / 2} dy="12">thường</tspan>
+                          <tspan x={x + width / 2} dy="12">trực</tspan>
+                        </text>
                       ) : (
                         <text
                           x={x + width / 2}
