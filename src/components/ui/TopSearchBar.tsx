@@ -298,6 +298,7 @@ export function TopSearchBar({
       {/* Floating Top Search Bar + AI Spatial Co-Pilot & Schedule Scanner Triggers (Real-Time Adaptive Theme) */}
       <div className="w-full max-w-md pointer-events-auto flex items-center gap-1.5">
         <div
+          data-swarm-target="search-bar"
           onClick={() => setIsSearchOpen(true)}
           className={`flex-1 min-w-0 rounded-2xl px-3.5 py-2.5 flex items-center gap-2 cursor-pointer transition-all duration-200 active:scale-[0.99] ${glassPill}`}
         >
@@ -362,6 +363,7 @@ export function TopSearchBar({
           <div className="relative shrink-0">
             <motion.button
               type="button"
+              data-swarm-target="ai-copilot-trigger"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.94 }}
               onClick={() => {
@@ -411,6 +413,7 @@ export function TopSearchBar({
         {onOpenScheduleScanner && (
           <button
             type="button"
+            data-swarm-target="schedule-scanner-trigger"
             onClick={onOpenScheduleScanner}
             className={`shrink-0 h-11 px-2.5 rounded-2xl flex items-center gap-1 text-xs font-bold transition-all duration-200 active:scale-95 cursor-pointer ${glassPill} ${
               isNight ? 'text-sky-300' : isSunset ? 'text-amber-700' : 'text-indigo-600'

@@ -58,12 +58,12 @@ async function main() {
   console.log('✔ Campuses created: CS1, CS2, CS3');
 
   // 3. Create Buildings in CS1
-  await prisma.building.create({
+  const bldA = await prisma.building.create({
     data: {
       code: 'toa_a',
       name: 'Tòa Nhà A (Hiệu Bộ & Đào Tạo)',
       campusId: cs1.id,
-      hubCoordinates: [-15, 0, 5],
+      hubCoordinates: [2.0, 0, 18.2],
     },
   });
 
@@ -72,16 +72,43 @@ async function main() {
       code: 'toa_b',
       name: 'Tòa Nhà B (Khoa CNTT & Lab)',
       campusId: cs1.id,
-      hubCoordinates: [12, 0, -8],
+      hubCoordinates: [-17.8, 0, -8.7],
     },
   });
 
-  await prisma.building.create({
+  const bldC = await prisma.building.create({
     data: {
       code: 'toa_c',
       name: 'Tòa Nhà C (Giảng Đường Tổng Hợp)',
       campusId: cs1.id,
-      hubCoordinates: [0, 0, -25],
+      hubCoordinates: [8.7, 0, -8.7],
+    },
+  });
+
+  const bldD = await prisma.building.create({
+    data: {
+      code: 'toa_d',
+      name: 'Tòa Nhà D (Giảng Đường Chuyên Đề)',
+      campusId: cs1.id,
+      hubCoordinates: [-3.6, 0, -21.5],
+    },
+  });
+
+  const bldE = await prisma.building.create({
+    data: {
+      code: 'toa_e',
+      name: 'Tòa Nhà E (Viện Đào Tạo Quốc Tế)',
+      campusId: cs1.id,
+      hubCoordinates: [25.9, 0, 14.7],
+    },
+  });
+
+  const bldF = await prisma.building.create({
+    data: {
+      code: 'toa_f',
+      name: 'Tòa Nhà F (Khu Giảng Đường Tây Bắc)',
+      campusId: cs1.id,
+      hubCoordinates: [-19.9, 0, -17.3],
     },
   });
 
@@ -161,7 +188,30 @@ async function main() {
   console.log('✔ Buildings created for CS1 & CS3 (including Tòa H, Tòa I Lớn, Tòa K, Tòa I Nhỏ)');
 
   // 5. Create Floors
-  // CS1 - Tòa B
+  // CS1 - Tòa A, B, C, D, E, F
+  const cs1FloorMaps = new Map<string, string>();
+  const ensureCs1Floors = async (buildingId: string, buildingCode: string, levels: number[]) => {
+    for (const lvl of levels) {
+      const name = lvl === 0 ? 'Trệt' : `Tầng ${lvl}`;
+      const flr = await prisma.floor.create({
+        data: {
+          level: lvl,
+          name,
+          modelUrl: `/models/cs1/${buildingCode}_t${lvl + 1}.glb`,
+          buildingId,
+        },
+      });
+      cs1FloorMaps.set(`${buildingCode}:${lvl}`, flr.id);
+    }
+  };
+
+  await ensureCs1Floors(bldA.id, 'toa_a', [0, 1, 2]);
+
+  const flrB0 = await prisma.floor.create({
+    data: { level: 0, name: 'Trệt', modelUrl: '/models/cs1/toa_b_t1.glb', buildingId: bldB.id },
+  });
+  cs1FloorMaps.set('toa_b:0', flrB0.id);
+
   const flrB1 = await prisma.floor.create({
     data: {
       level: 1,
@@ -170,6 +220,7 @@ async function main() {
       buildingId: bldB.id,
     },
   });
+  cs1FloorMaps.set('toa_b:1', flrB1.id);
 
   const flrB2 = await prisma.floor.create({
     data: {
@@ -179,6 +230,7 @@ async function main() {
       buildingId: bldB.id,
     },
   });
+  cs1FloorMaps.set('toa_b:2', flrB2.id);
 
   const flrB3 = await prisma.floor.create({
     data: {
@@ -188,6 +240,12 @@ async function main() {
       buildingId: bldB.id,
     },
   });
+  cs1FloorMaps.set('toa_b:3', flrB3.id);
+
+  await ensureCs1Floors(bldC.id, 'toa_c', [0, 1, 2, 3]);
+  await ensureCs1Floors(bldD.id, 'toa_d', [1, 2, 3, 4, 5, 6]);
+  await ensureCs1Floors(bldE.id, 'toa_e', [0, 1, 2, 3]);
+  await ensureCs1Floors(bldF.id, 'toa_f', [0, 1, 2, 3, 4, 5, 6]);
 
   // CS3 - Tòa H (7 tầng: Trệt level 0, Tầng 1-6 level 1-6)
   const floorMapH = new Map<number, string>();
@@ -391,6 +449,30 @@ async function main() {
     },
   });
 
+  // CS1 - Load and Seed ALL Rooms from cs1RoomsData.json (A..F, C*10 & WCs included)
+  const cs1RoomsJsonPath = path.resolve('src/data/cs1RoomsData.json');
+  const cs1Rooms: RealRoomJson[] = JSON.parse(fs.readFileSync(cs1RoomsJsonPath, 'utf-8'));
+  const seededCs1Codes = new Set<string>(['B302', 'B301', 'B201', 'B.201A', 'B.301A', 'B101']);
+  let insertedCs1Count = 6;
+  for (const r of cs1Rooms) {
+    if (seededCs1Codes.has(r.code.toUpperCase())) continue;
+    const fId = cs1FloorMaps.get(`${r.buildingCode}:${r.floorLevel}`);
+    if (!fId) continue;
+    await prisma.room.create({
+      data: {
+        code: r.code,
+        name: r.name,
+        roomType: r.roomType || 'CLASSROOM',
+        notes: r.notes || null,
+        searchKeywords: r.searchKeywords,
+        floorId: fId,
+        doorCoordinates: r.doorCoordinates,
+      },
+    });
+    seededCs1Codes.add(r.code.toUpperCase());
+    insertedCs1Count++;
+  }
+
   // CS3 - Load and Seed ALL 108 Real Rooms
   const realRoomsJsonPath = path.resolve('src/data/realRoomsData.json');
   const realRooms: RealRoomJson[] = JSON.parse(
@@ -442,7 +524,7 @@ async function main() {
     },
   });
 
-  console.log(`✔ Real Rooms seeded: ${insertedCount} CS3 rooms + CS1 rooms successfully!`);
+  console.log(`✔ Real Rooms seeded: ${insertedCount} CS3 rooms + ${insertedCs1Count} CS1 rooms successfully!`);
 
   // 8. Create Route Segments
   // Route 1: CS1 Outdoor (Cổng Chính -> Sảnh Tòa B)

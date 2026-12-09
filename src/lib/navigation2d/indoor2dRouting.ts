@@ -1,0 +1,596 @@
+// ============================================================================
+// SHARED INDOOR 2D WAYFINDING ENGINE & WARM MINIMALIST DESIGN TOKENS
+// Provides unified polyline routing, entrance gates, turn-by-turn steps,
+// and Warm Minimalist color tokens (chuẩn Tòa K) for CS1 Buildings A, C, D, E, F.
+// ============================================================================
+
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export interface IndoorGateOption {
+  id: string;
+  shortLabel: string;
+  name: string;
+  /** Corridor entry anchor on ground floor (SVG coords) */
+  groundPoint: Point2D;
+  /** Nearest staircase anchor when routing on upper floors (SVG coords) */
+  upperPoint: Point2D;
+  stairsHint: string;
+}
+
+export interface ComputedIndoorRoute {
+  waypoints: Point2D[];
+  pathD: string;
+  distanceMeters: number;
+  etaMinutes: number;
+  instructions: string[];
+  arrowMarkers: Array<{ x: number; y: number; angleDeg: number }>;
+}
+
+/**
+ * Chuẩn màu Kiến trúc Tối giản Tông ấm (Warm Minimalist Palette - UTH Design System).
+ */
+export const UTH_2D_TOKENS = {
+  bgCanvas: '#FAF7F2',
+  bgCorridor: '#F3EFEA',
+  borderWall: '#4A4540',
+  roomPrimary: '#FAF2E6',
+  roomSecondary: '#C8BEB3',
+  roomOffice: '#CDB07A',
+  roomActive: '#FDE6C4',
+  stairBg: '#605B55',
+  stairStripe: '#48443F',
+  wcBg: '#B5C2C9',
+  routeTeal: '#0F4C5C',
+  routeSub: '#E8F2F4',
+  textDark: '#1A1817',
+  textLight: '#FFFFFF',
+  doorArc: '#7A736B',
+  gateGreen: '#0F766E',
+} as const;
+
+/**
+ * Collapse consecutive duplicate or collinear points and build SVG path `M x y L ...`.
+ */
+export function buildSvgPathD(points: Point2D[]): string {
+  if (points.length === 0) return '';
+  const deduped: Point2D[] = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const prev = deduped[deduped.length - 1];
+    const curr = points[i];
+    if (Math.hypot(curr.x - prev.x, curr.y - prev.y) > 2) {
+      deduped.push(curr);
+    }
+  }
+  return deduped
+    .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${Math.round(p.x)} ${Math.round(p.y)}`)
+    .join(' ');
+}
+
+/**
+ * Compute physical length in meters from SVG polyline coordinates.
+ */
+export function computeRouteMeters(points: Point2D[], pxPerMeter = 18): number {
+  let totalPx = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    totalPx += Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
+  }
+  return Math.max(4, Math.round(totalPx / pxPerMeter));
+}
+
+/**
+ * Generate directional arrowheads along longer segments of an SVG route.
+ */
+export function buildRouteArrows(
+  points: Point2D[]
+): Array<{ x: number; y: number; angleDeg: number }> {
+  const arrows: Array<{ x: number; y: number; angleDeg: number }> = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 48) continue;
+    const angleDeg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+    arrows.push({
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+      angleDeg,
+    });
+  }
+  return arrows;
+}
+
+/**
+ * Interpolate a point along a polyline for `progress` in [0, 1].
+ */
+export function interpolatePolylinePoint(
+  points: Point2D[],
+  progress: number
+): { x: number; y: number; angleDeg: number } {
+  if (points.length === 0) return { x: 0, y: 0, angleDeg: 0 };
+  if (points.length === 1) return { x: points[0].x, y: points[0].y, angleDeg: 0 };
+
+  const clamped = Math.max(0, Math.min(1, progress));
+  const segLens: number[] = [];
+  let total = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    const d = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
+    segLens.push(d);
+    total += d;
+  }
+  if (total === 0) return { x: points[0].x, y: points[0].y, angleDeg: 0 };
+
+  let targetDist = clamped * total;
+  for (let i = 0; i < segLens.length; i++) {
+    const segLen = segLens[i];
+    if (targetDist <= segLen || i === segLens.length - 1) {
+      const t = segLen > 0 ? Math.min(1, Math.max(0, targetDist / segLen)) : 0;
+      const a = points[i];
+      const b = points[i + 1];
+      const angleDeg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      return {
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        angleDeg,
+      };
+    }
+    targetDist -= segLen;
+  }
+  const last = points[points.length - 1];
+  return { x: last.x, y: last.y, angleDeg: 0 };
+}
+
+// ============================================================================
+// PER-BUILDING GATE DEFINITIONS & INDOOR CORRIDOR ROUTING
+// ============================================================================
+
+export const BUILDING_A_GATES: IndoorGateOption[] = [
+  {
+    id: 'a_gate_1',
+    shortLabel: 'Cổng 1',
+    name: 'Cổng 1 • Bắc Trái (Sảnh chính)',
+    groundPoint: { x: 462, y: 58 },
+    upperPoint: { x: 350, y: 248 },
+    stairsHint: 'CT3',
+  },
+  {
+    id: 'a_gate_2',
+    shortLabel: 'Cổng 2',
+    name: 'Cổng 2 • Bắc Phải (Sảnh chính)',
+    groundPoint: { x: 658, y: 58 },
+    upperPoint: { x: 720, y: 248 },
+    stairsHint: 'CT4',
+  },
+  {
+    id: 'a_gate_3',
+    shortLabel: 'Cổng 3',
+    name: 'Cổng 3 • Nam Trái (Gần đường Võ Oanh)',
+    groundPoint: { x: 468, y: 444 },
+    upperPoint: { x: 350, y: 248 },
+    stairsHint: 'CT3',
+  },
+  {
+    id: 'a_gate_4',
+    shortLabel: 'Cổng 4',
+    name: 'Cổng 4 • Nam Phải (Gần đường Võ Oanh)',
+    groundPoint: { x: 652, y: 444 },
+    upperPoint: { x: 720, y: 248 },
+    stairsHint: 'CT4',
+  },
+];
+
+export const BUILDING_C_GATES: IndoorGateOption[] = [
+  {
+    id: 'c_gate_1',
+    shortLabel: 'Cổng 1',
+    name: 'Cổng 1 • Đầu Nam (Gần CT1)',
+    groundPoint: { x: 158, y: 562 },
+    upperPoint: { x: 158, y: 562 },
+    stairsHint: 'CT1',
+  },
+  {
+    id: 'c_gate_2',
+    shortLabel: 'Cổng 2',
+    name: 'Cổng 2 • Góc L Chính',
+    groundPoint: { x: 194, y: 176 },
+    upperPoint: { x: 158, y: 146 },
+    stairsHint: 'CT1 / Góc L',
+  },
+  {
+    id: 'c_gate_3',
+    shortLabel: 'Cổng 3',
+    name: 'Cổng 3 • Cánh Đông (Gần CT2)',
+    groundPoint: { x: 1064, y: 146 },
+    upperPoint: { x: 1064, y: 146 },
+    stairsHint: 'CT2',
+  },
+];
+
+export const BUILDING_D_GATES: IndoorGateOption[] = [
+  {
+    id: 'd_gate_1',
+    shortLabel: 'Cổng 1',
+    name: 'Cổng 1 • Lối Bắc (Gần CT1)',
+    groundPoint: { x: 400, y: 38 },
+    upperPoint: { x: 198, y: 120 },
+    stairsHint: 'CT1',
+  },
+  {
+    id: 'd_gate_2',
+    shortLabel: 'Cổng 2',
+    name: 'Cổng 2 • Sảnh Chính Nam (Gần Thang máy)',
+    groundPoint: { x: 400, y: 682 },
+    upperPoint: { x: 616, y: 340 },
+    stairsHint: 'CT2 / Thang máy',
+  },
+];
+
+export const BUILDING_E_GATES: IndoorGateOption[] = [
+  {
+    id: 'e_gate_1',
+    shortLabel: 'Cổng 1',
+    name: 'Cổng 1 • Cánh Tây (Gần sảnh A–E / CT1)',
+    groundPoint: { x: 129, y: 274 },
+    upperPoint: { x: 129, y: 266 },
+    stairsHint: 'CT1',
+  },
+  {
+    id: 'e_gate_2',
+    shortLabel: 'Cổng 2',
+    name: 'Cổng 2 • Cánh Đông (Gần CT2)',
+    groundPoint: { x: 943, y: 274 },
+    upperPoint: { x: 943, y: 266 },
+    stairsHint: 'CT2',
+  },
+];
+
+export const BUILDING_F_GATES: IndoorGateOption[] = [
+  {
+    id: 'f_gate_1',
+    shortLabel: 'Cổng Đông',
+    name: 'Cổng Chân Tháp • Cánh Đông (Gần Tòa D)',
+    groundPoint: { x: 920, y: 436 },
+    upperPoint: { x: 910, y: 294 },
+    stairsHint: 'CT2 / Thang máy',
+  },
+  {
+    id: 'f_gate_2',
+    shortLabel: 'Cổng Tây',
+    name: 'Cổng 1 • Hành lang Tây (Gần CT1)',
+    groundPoint: { x: 34, y: 441 },
+    upperPoint: { x: 160, y: 294 },
+    stairsHint: 'CT1',
+  },
+];
+
+function finalizeRoute(
+  waypoints: Point2D[],
+  instructions: string[],
+  floorLevel: number,
+  pxPerMeter = 18
+): ComputedIndoorRoute {
+  const pathD = buildSvgPathD(waypoints);
+  const horizontalMeters = computeRouteMeters(waypoints, pxPerMeter);
+  const floorPenalty = floorLevel > 0 ? floorLevel * 12 : 0;
+  const distanceMeters = horizontalMeters + floorPenalty;
+  const etaMinutes = Math.max(1, Math.ceil(distanceMeters / 55));
+  return {
+    waypoints,
+    pathD,
+    distanceMeters,
+    etaMinutes,
+    instructions,
+    arrowMarkers: buildRouteArrows(waypoints),
+  };
+}
+
+/**
+ * Building A corridor route (viewBox 1140x520, symmetrical 3 wings, main corridor y=248).
+ */
+export function computeRouteBuildingA(
+  gate: IndoorGateOption,
+  room: { code: string; name: string; floor: 'ground' | 'floor1'; coords: { x: number; y: number; width: number; height: number } }
+): ComputedIndoorRoute {
+  const isGround = room.floor === 'ground';
+  const start = isGround ? gate.groundPoint : gate.upperPoint;
+  const cx = room.coords.x + room.coords.width / 2;
+  const cy = room.coords.y + room.coords.height / 2;
+
+  // Target door point facing main corridor (y=248 or central lobby x=380..740)
+  const inCentralLobby = cx >= 380 && cx <= 740;
+  const doorX = cx;
+  let doorY = cy;
+  if (!inCentralLobby) {
+    doorY = cy < 248 ? room.coords.y + room.coords.height : room.coords.y;
+  } else if (room.coords.y + room.coords.height < 210) {
+    doorY = room.coords.y + room.coords.height;
+  } else if (room.coords.y > 260) {
+    doorY = room.coords.y;
+  }
+
+  const corridorY = 248;
+  const waypoints: Point2D[] = [start];
+
+  if (isGround && inCentralLobby && Math.abs(start.y - doorY) < 120 && room.code !== 'A001A') {
+    waypoints.push({ x: doorX, y: start.y }, { x: doorX, y: doorY });
+  } else {
+    waypoints.push({ x: start.x, y: corridorY });
+    waypoints.push({ x: doorX, y: corridorY });
+    waypoints.push({ x: doorX, y: doorY });
+  }
+
+  const wingText =
+    cx < 380 ? 'rẽ sang hành lang Cánh Trái' : cx > 740 ? 'rẽ sang hành lang Cánh Phải' : 'đi qua Sảnh Chính Tòa A';
+
+  const instructions = isGround
+    ? [
+        `Đi vào từ ${gate.shortLabel} tại Sảnh Chính Tầng Trệt Tòa A.`,
+        `Di chuyển dọc trục hành lang và ${wingText}.`,
+        `Tới cửa ${room.name} (${room.code}).`,
+      ]
+    : [
+        `Từ ${gate.shortLabel}, lên cầu thang bộ ${gate.stairsHint} tới Tầng 1.`,
+        `Bước ra hành lang Tầng 1 và ${wingText}.`,
+        `Đi tới trước cửa ${room.name} (${room.code}).`,
+      ];
+
+  return finalizeRoute(waypoints, instructions, isGround ? 0 : 1, 20);
+}
+
+/**
+ * Building C corridor route (viewBox 1140x640, Inverted-L backbone: x=158 & y=148).
+ */
+export function computeRouteBuildingC(
+  gate: IndoorGateOption,
+  room: {
+    code: string;
+    name: string;
+    floor: 'ground' | 'floor1' | 'floor2' | 'floor3';
+    floorLabel: string;
+    coords: { x: number; y: number; width: number; height: number; doors?: Array<{ x: number; y: number; side: 'bottom' | 'right' }> };
+  }
+): ComputedIndoorRoute {
+  const isGround = room.floor === 'ground';
+  const isFloor3 = room.floor === 'floor3';
+  const spineX = isFloor3 ? 222 : 158;
+  const spineY = isFloor3 ? 206 : 146;
+
+  const rawStart = isGround ? gate.groundPoint : gate.upperPoint;
+  const start: Point2D =
+    isFloor3 && rawStart.x < 222 ? { x: spineX, y: Math.min(540, rawStart.y) } : rawStart;
+
+  const door = room.coords.doors?.[0] ?? {
+    x: room.coords.x + room.coords.width / 2,
+    y: room.coords.y + room.coords.height / 2,
+    side: room.coords.x < 210 ? ('right' as const) : ('bottom' as const),
+  };
+
+  const waypoints: Point2D[] = [start];
+
+  // Snap start onto L-spine first
+  if (Math.abs(start.x - spineX) <= Math.abs(start.y - spineY)) {
+    waypoints.push({ x: spineX, y: start.y });
+  } else {
+    waypoints.push({ x: start.x, y: spineY });
+  }
+
+  const last = waypoints[waypoints.length - 1];
+  const targetOnVerticalWing = door.x <= 240 && door.y > 175;
+
+  if (targetOnVerticalWing) {
+    if (Math.abs(last.y - spineY) < 6 && Math.abs(last.x - spineX) > 6) {
+      waypoints.push({ x: spineX, y: spineY });
+    }
+    waypoints.push({ x: spineX, y: door.y }, { x: door.x, y: door.y });
+  } else {
+    if (Math.abs(last.x - spineX) < 6 && Math.abs(last.y - spineY) > 6) {
+      waypoints.push({ x: spineX, y: spineY });
+    }
+    waypoints.push({ x: door.x, y: spineY }, { x: door.x, y: door.y });
+  }
+
+  const level =
+    room.floor === 'ground' ? 0 : room.floor === 'floor1' ? 1 : room.floor === 'floor2' ? 2 : 3;
+
+  const wingHint = targetOnVerticalWing ? 'theo nhánh hành lang dọc (C*01 – C*03)' : 'theo nhánh hành lang ngang (C*04 – C*10)';
+  const instructions =
+    level === 0
+      ? [
+          `Bước vào từ ${gate.shortLabel} Tòa C (Tầng Trệt).`,
+          `Đi dọc ${wingHint}.`,
+          `Dừng tại cửa ${room.name}.`,
+        ]
+      : [
+          `Từ ${gate.shortLabel}, đi theo cầu thang ${gate.stairsHint} lên ${room.floorLabel}.`,
+          `Rẽ ${wingHint}.`,
+          `Tới trước cửa ${room.name}.`,
+        ];
+
+  return finalizeRoute(waypoints, instructions, level, 19);
+}
+
+/**
+ * Building D corridor route (viewBox 800x720, rectangular central corridor loop).
+ */
+export function computeRouteBuildingD(
+  gate: IndoorGateOption,
+  room: {
+    code: string;
+    name: string;
+    floor: string;
+    floorLabel: string;
+    coords: { x: number; y: number; width: number; height: number };
+  }
+): ComputedIndoorRoute {
+  const isGround = room.floor === 'ground';
+  const start = isGround ? gate.groundPoint : gate.upperPoint;
+  const cx = room.coords.x + room.coords.width / 2;
+  const cy = room.coords.y + room.coords.height / 2;
+
+  // Inner corridor ring around atrium: x in [210, 588], y in [205, 495]
+  const ringLeft = 212;
+  const ringRight = 588;
+  const ringTop = 208;
+  const ringBottom = 492;
+
+  let doorX = cx;
+  let doorY = cy;
+  let corridorX = cx;
+  let corridorY = cy;
+
+  if (cx < 260) {
+    doorX = room.coords.x + room.coords.width;
+    corridorX = ringLeft;
+    corridorY = Math.max(ringTop, Math.min(ringBottom, cy));
+  } else if (cx > 540) {
+    doorX = room.coords.x;
+    corridorX = ringRight;
+    corridorY = Math.max(ringTop, Math.min(ringBottom, cy));
+  } else if (cy < 260) {
+    doorY = room.coords.y + room.coords.height;
+    corridorY = ringTop;
+    corridorX = Math.max(ringLeft, Math.min(ringRight, cx));
+  } else {
+    doorY = room.coords.y;
+    corridorY = ringBottom;
+    corridorX = Math.max(ringLeft, Math.min(ringRight, cx));
+  }
+
+  const waypoints: Point2D[] = [start];
+  if (isGround) {
+    waypoints.push({ x: 400, y: start.y });
+    waypoints.push({ x: 400, y: corridorY });
+    waypoints.push({ x: corridorX, y: corridorY });
+    waypoints.push({ x: doorX, y: doorY });
+  } else {
+    const startRingX = start.x < 400 ? ringLeft : ringRight;
+    const startRingY = Math.max(ringTop, Math.min(ringBottom, start.y));
+    waypoints.push({ x: startRingX, y: startRingY });
+    if (corridorX !== startRingX && corridorY !== startRingY) {
+      const viaY = Math.abs(startRingY - ringTop) < Math.abs(startRingY - ringBottom) ? ringTop : ringBottom;
+      waypoints.push({ x: startRingX, y: viaY }, { x: corridorX, y: viaY });
+    } else if (corridorX !== startRingX) {
+      waypoints.push({ x: corridorX, y: startRingY });
+    }
+    waypoints.push({ x: corridorX, y: corridorY }, { x: doorX, y: doorY });
+  }
+
+  const levelMatch = /\d+/.exec(room.floor);
+  const level = levelMatch ? Number(levelMatch[0]) : 0;
+
+  const instructions =
+    level === 0
+      ? [
+          `Đi vào Tòa D qua ${gate.shortLabel} (Tầng Trệt).`,
+          `Tiến dọc lối đi sảnh trung tâm về phía cánh chứa ${room.code}.`,
+          `Tới đúng vị trí ${room.name}.`,
+        ]
+      : [
+          `Từ ${gate.shortLabel}, lên thang bộ / thang máy (${gate.stairsHint}) tới ${room.floorLabel}.`,
+          `Đi dọc hành lang bao quanh giếng trời hướng tới ${room.code}.`,
+          `Bạn đã tới cửa ${room.name}.`,
+        ];
+
+  return finalizeRoute(waypoints, instructions, level, 16);
+}
+
+/**
+ * Building E corridor route (viewBox 1120x320, bottom linear corridor y=264).
+ */
+export function computeRouteBuildingE(
+  gate: IndoorGateOption,
+  room: {
+    code: string;
+    name: string;
+    floor: 'ground' | 'floor1' | 'floor2' | 'floor3';
+    floorLabel: string;
+    coords: { x: number; y: number; width: number; height: number; doors?: Array<{ x: number; y: number; side: 'bottom' | 'left' | 'right' }> };
+  }
+): ComputedIndoorRoute {
+  const isGround = room.floor === 'ground';
+  const start = isGround ? gate.groundPoint : gate.upperPoint;
+  const corridorY = 264;
+  const door = room.coords.doors?.[0] ?? {
+    x: room.coords.x + room.coords.width / 2,
+    y: room.coords.y + room.coords.height,
+    side: 'bottom' as const,
+  };
+
+  const targetX = door.side === 'left' ? door.x - 16 : door.side === 'right' ? door.x + 16 : door.x;
+  const waypoints: Point2D[] = [
+    start,
+    { x: start.x, y: corridorY },
+    { x: targetX, y: corridorY },
+    { x: door.x, y: door.y },
+  ];
+
+  const level =
+    room.floor === 'ground' ? 0 : room.floor === 'floor1' ? 1 : room.floor === 'floor2' ? 2 : 3;
+
+  const dirWord = door.x >= start.x ? 'rẽ phải dọc hành lang về phía Đông' : 'rẽ trái dọc hành lang về phía Tây';
+  const instructions =
+    level === 0
+      ? [
+          `Vào Tòa E qua ${gate.shortLabel} (Tầng Trệt).`,
+          `Đi ngang dọc mặt tiền sân trước đến cửa ${room.name}.`,
+        ]
+      : [
+          `Từ ${gate.shortLabel}, đi cầu thang ${gate.stairsHint} lên ${room.floorLabel}.`,
+          `Bước ra hành lang, ${dirWord}.`,
+          `Tới cửa ${room.name} (${room.code}).`,
+        ];
+
+  return finalizeRoute(waypoints, instructions, level, 20);
+}
+
+/**
+ * Building F corridor route (Ground viewBox -110 0 1280 540, Upper 0 0 1080 430).
+ */
+export function computeRouteBuildingF(
+  gate: IndoorGateOption,
+  room: {
+    code: string;
+    name: string;
+    floor: string;
+    floorLabel: string;
+    coords: { x: number; y: number; width: number; height: number; doors?: Array<{ x: number; y: number; side: 'top' | 'bottom' | 'left' }> };
+  }
+): ComputedIndoorRoute {
+  const isGround = room.floor === 'ground';
+  const start = isGround ? gate.groundPoint : gate.upperPoint;
+  const corridorY = isGround ? 436 : 294;
+
+  const door = room.coords.doors?.[0] ?? {
+    x: room.coords.x + room.coords.width / 2,
+    y: room.coords.y + room.coords.height,
+    side: 'bottom' as const,
+  };
+
+  const waypoints: Point2D[] = [
+    start,
+    { x: start.x, y: corridorY },
+    { x: door.x, y: corridorY },
+    { x: door.x, y: Math.min(corridorY, door.y) },
+  ];
+
+  const levelMatch = /\d+/.exec(room.floor);
+  const level = levelMatch ? Number(levelMatch[0]) : 0;
+
+  const dirWord = door.x >= start.x ? 'đi về hướng Đông (Thang máy)' : 'đi về hướng Tây (CT1)';
+  const instructions =
+    level === 0
+      ? [
+          `Vào Tòa F từ ${gate.shortLabel} tại Tầng Trệt.`,
+          `Đi dọc hành lang chính, ${dirWord}.`,
+          `Đến khu vực ${room.name}.`,
+        ]
+      : [
+          `Từ ${gate.shortLabel}, lên thang ${gate.stairsHint} tới ${room.floorLabel}.`,
+          `Ra hành lang ${room.floorLabel} và ${dirWord}.`,
+          `Dừng tại cửa ${room.name}.`,
+        ];
+
+  return finalizeRoute(waypoints, instructions, level, 18);
+}

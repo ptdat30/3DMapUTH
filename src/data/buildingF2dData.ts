@@ -327,6 +327,11 @@ export function normalizeBuildingFRoomCode(rawCode: string): string {
 
 export function getRoomFByCode(rawCode: string): RoomFInfo | undefined {
   const cleaned = rawCode.trim().toUpperCase();
+  const wcMatch = /^WC-F-T([0-6])$/.exec(cleaned);
+  if (wcMatch) {
+    const id = wcMatch[1] === '0' ? 'f_tret_wc' : `f_${wcMatch[1]}_wc`;
+    if (TOA_F_ROOMS[id]) return TOA_F_ROOMS[id];
+  }
   const normalized = normalizeBuildingFRoomCode(cleaned);
   return Object.values(TOA_F_ROOMS).find(
     (room) => room.code.toUpperCase() === normalized || room.code.toUpperCase() === cleaned

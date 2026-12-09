@@ -8,13 +8,27 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "qa:standup": "tsx .qa-office/orchestrator/scheduler.ts standup",
+    "qa:cycle": "tsx .qa-office/orchestrator/scheduler.ts cycle",
+    "qa:checkout": "tsx .qa-office/orchestrator/scheduler.ts checkout",
+    "qa:run-now": "tsx .qa-office/orchestrator/scheduler.ts --run-now",
+    "qa:dry-run": "tsx .qa-office/orchestrator/scheduler.ts --run-now --dry-run",
+    "qa:daemon": "tsx .qa-office/orchestrator/scheduler.ts daemon",
     "db:seed": "prisma db seed",
     "cad:status": "cadgen +0.8.4 status",
     "cad:export": "cadgen +0.8.4 run cad_models/exports.py",
     "cad:build:h": "cadgen +0.8.4 run cad_models/building_h.py",
     "models:optimize": "node scripts/optimize-models.mjs",
     "viz:codecharta": "node scripts/generate-codecharta.mjs",
-    "viz:gource": "powershell -ExecutionPolicy Bypass -File scripts/render-gource.ps1"
+    "viz:gource": "powershell -ExecutionPolicy Bypass -File scripts/render-gource.ps1",
+    "slides": "npm --prefix presentation run dev",
+    "slides:build": "npm --prefix presentation run build",
+    "slides:export": "npm --prefix presentation run export"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -45,16 +59,19 @@
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.186.0",
+    "@vitest/coverage-v8": "^3.2.7",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "prisma": "^6.19.3",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }

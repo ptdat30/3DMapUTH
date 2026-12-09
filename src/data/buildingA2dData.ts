@@ -411,6 +411,12 @@ export function getRoomAByCode(code: string, fallbackName?: string): RoomAInfo |
   if (combined.includes('tuyen sinh') || combined.includes('tu van') || combined.includes('a001')) {
     return TOA_A_ROOMS['a_001a'];
   }
+  if (combined.includes('wc-a-t0-nam') || (combined.includes('wc') && combined.includes('nam') && !combined.includes('t1'))) {
+    return TOA_A_ROOMS['a_0_wcnam'];
+  }
+  if (combined.includes('wc-a-t0-nu') || (combined.includes('wc') && combined.includes('nu') && !combined.includes('t1'))) {
+    return TOA_A_ROOMS['a_0_wcnu'];
+  }
   if (combined.includes('wc-t1') || (combined.includes('wc') && combined.includes('t1'))) {
     return TOA_A_ROOMS['a_1_wc'];
   }

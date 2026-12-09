@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { getIosGlassClass, useEnvironmentStore } from '@/store/useEnvironmentStore';
+import { runTourSwarm, useAiSwarmStore } from '@/store/useAiSwarmStore';
 
 export interface AiGuidedTourBarProps {
   isActive: boolean;
@@ -84,6 +85,7 @@ export function AiGuidedTourBar({ isActive, onClose, onOpen2DMap }: AiGuidedTour
     if (!isActive) return;
     setCampus('cs1');
     setSelectedBuilding(currentStop.buildingCode);
+    runTourSwarm(currentStop.buildingCode, currentStop.title);
   }, [isActive, currentStop, setCampus, setSelectedBuilding]);
 
   // Auto-advance flycam every 7.5 seconds when playing
@@ -96,6 +98,7 @@ export function AiGuidedTourBar({ isActive, onClose, onOpen2DMap }: AiGuidedTour
   }, [isActive, isPlaying]);
 
   const handleClose = () => {
+    useAiSwarmStore.getState().hideAllCursors();
     setStepIdx(0);
     setIsPlaying(true);
     resetNavigation();

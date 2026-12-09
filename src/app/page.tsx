@@ -58,6 +58,10 @@ const AiGuidedTourBar = dynamic(
   () => import('@/components/ui/AiGuidedTourBar').then((m) => m.AiGuidedTourBar),
   { ssr: false }
 );
+const AiSwarmCursorsOverlay = dynamic(
+  () => import('@/components/ui/AiSwarmCursorsOverlay').then((m) => m.AiSwarmCursorsOverlay),
+  { ssr: false }
+);
 const WebArCompassModal = dynamic(
   () => import('@/components/ui/WebArCompassModal').then((m) => m.WebArCompassModal),
   { ssr: false }
@@ -683,6 +687,7 @@ function NavigationAppContent() {
                   <>
                     <button
                       type="button"
+                      data-swarm-target="building-dock-overview"
                       onClick={() => resetNavigation()}
                       className={`relative px-3 h-8 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
                         !selectedBuildingCode
@@ -724,6 +729,7 @@ function NavigationAppContent() {
                         <motion.button
                           key={item.code}
                           type="button"
+                          data-swarm-target={`building-dock-${item.code}`}
                           whileTap={{ scale: 0.88 }}
                           onClick={() => {
                             trackTelemetry({
@@ -823,7 +829,7 @@ function NavigationAppContent() {
       )}
 
       {/* Layer 2: Center 3D Viewport (Mount only active canvas & pause WebGL loop while overlay is open for 60 FPS mobile UI) */}
-      <div className="absolute inset-0 z-0 touch-none">
+      <div data-swarm-target="campus-3d-viewport" className="absolute inset-0 z-0 touch-none">
         {isTwinMode || currentCampusCode === 'cs1' ? (
           <CampusMaquetteScene
             key="cs1-scene"
@@ -933,6 +939,9 @@ function NavigationAppContent() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* AI Swarm Cursors Overlay (Multi-Agent UI Choreography) */}
+      <AiSwarmCursorsOverlay />
     </main>
   );
 }

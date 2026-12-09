@@ -2512,5 +2512,565 @@
       10.6,
       -17.3
     ]
+  },
+  {
+    "id": "room_cs1_toa_c_c010",
+    "code": "C010",
+    "name": "Phòng học C010",
+    "roomType": "CLASSROOM",
+    "buildingCode": "toa_c",
+    "buildingName": "Tòa Nhà C",
+    "floorLevel": 0,
+    "floorName": "Trệt",
+    "searchKeywords": "c010, c.010, phòng học c010, phong hoc c010, tòa nhà c, toa nha c, toa c, trệt, tret, cs1, co so 1",
+    "doorCoordinates": [
+      11.9,
+      0.4,
+      9.8
+    ]
+  },
+  {
+    "id": "room_cs1_toa_c_c110",
+    "code": "C110",
+    "name": "Phòng học C110",
+    "roomType": "CLASSROOM",
+    "buildingCode": "toa_c",
+    "buildingName": "Tòa Nhà C",
+    "floorLevel": 1,
+    "floorName": "Tầng 1",
+    "searchKeywords": "c110, c.110, phòng học c110, phong hoc c110, tòa nhà c, toa nha c, toa c, tầng 1, tang 1, cs1, co so 1",
+    "doorCoordinates": [
+      11.9,
+      2.1,
+      9.8
+    ]
+  },
+  {
+    "id": "room_cs1_toa_c_c210",
+    "code": "C210",
+    "name": "Phòng học C210",
+    "roomType": "CLASSROOM",
+    "buildingCode": "toa_c",
+    "buildingName": "Tòa Nhà C",
+    "floorLevel": 2,
+    "floorName": "Tầng 2",
+    "searchKeywords": "c210, c.210, phòng học c210, phong hoc c210, tòa nhà c, toa nha c, toa c, tầng 2, tang 2, cs1, co so 1",
+    "doorCoordinates": [
+      11.9,
+      3.8,
+      9.8
+    ]
+  },
+  {
+    "id": "room_cs1_toa_a_wc_a_t0_nam",
+    "code": "WC-A-T0-NAM",
+    "name": "Nhà vệ sinh nam Tòa A (Trệt)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_a",
+    "buildingName": "Tòa Nhà A",
+    "floorLevel": 0,
+    "floorName": "Trệt",
+    "searchKeywords": "wc-a-t0-nam, wc nam, nhà vệ sinh nam, nha ve sinh nam, tòa nhà a, toa nha a, toa a, trệt, tret, wc, nhà vệ sinh, nha ve sinh, toilet, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      0.4,
+      17.5
+    ]
+  },
+  {
+    "id": "room_cs1_toa_a_wc_a_t0_nu",
+    "code": "WC-A-T0-NU",
+    "name": "Nhà vệ sinh nữ Tòa A (Trệt)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_a",
+    "buildingName": "Tòa Nhà A",
+    "floorLevel": 0,
+    "floorName": "Trệt",
+    "searchKeywords": "wc-a-t0-nu, wc nu, wc nữ, nhà vệ sinh nữ, nha ve sinh nu, tòa nhà a, toa nha a, toa a, trệt, tret, wc, nhà vệ sinh, nha ve sinh, toilet, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      0.4,
+      19.5
+    ]
+  },
+  {
+    "id": "room_cs1_toa_b_wc_t0",
+    "code": "WC-B-T0",
+    "name": "Nhà vệ sinh nam/nữ Tòa B (Trệt)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_b",
+    "buildingName": "Tòa Nhà B",
+    "floorLevel": 0,
+    "floorName": "Trệt",
+    "searchKeywords": "wc-b-t0, wc b, nhà vệ sinh tòa b, nha ve sinh toa b, nhà vệ sinh, nha ve sinh, wc, toilet, wc nam, wc nu, tòa nhà b, toa nha b, toa b, trệt, tret, cs1, co so 1",
+    "doorCoordinates": [
+      -18.9,
+      0.4,
+      -8.8
+    ]
+  },
+  {
+    "id": "room_cs1_toa_b_wc_t1",
+    "code": "WC-B-T1",
+    "name": "Nhà vệ sinh nam/nữ Tòa B (Tầng 1)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_b",
+    "buildingName": "Tòa Nhà B",
+    "floorLevel": 1,
+    "floorName": "Tầng 1",
+    "searchKeywords": "wc-b-t1, wc b, nhà vệ sinh tòa b, nha ve sinh toa b, nhà vệ sinh, nha ve sinh, wc, toilet, wc nam, wc nu, tòa nhà b, toa nha b, toa b, tầng 1, tang 1, cs1, co so 1",
+    "doorCoordinates": [
+      -18.9,
+      2.1,
+      -8.8
+    ]
+  },
+  {
+    "id": "room_cs1_toa_b_wc_t2",
+    "code": "WC-B-T2",
+    "name": "Nhà vệ sinh nam/nữ Tòa B (Tầng 2)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_b",
+    "buildingName": "Tòa Nhà B",
+    "floorLevel": 2,
+    "floorName": "Tầng 2",
+    "searchKeywords": "wc-b-t2, wc b, nhà vệ sinh tòa b, nha ve sinh toa b, nhà vệ sinh, nha ve sinh, wc, toilet, wc nam, wc nu, tòa nhà b, toa nha b, toa b, tầng 2, tang 2, cs1, co so 1",
+    "doorCoordinates": [
+      -18.9,
+      3.8,
+      -8.8
+    ]
+  },
+  {
+    "id": "room_cs1_toa_b_wc_t3",
+    "code": "WC-B-T3",
+    "name": "Nhà vệ sinh nam/nữ Tòa B (Tầng 3)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_b",
+    "buildingName": "Tòa Nhà B",
+    "floorLevel": 3,
+    "floorName": "Tầng 3",
+    "searchKeywords": "wc-b-t3, wc b, nhà vệ sinh tòa b, nha ve sinh toa b, nhà vệ sinh, nha ve sinh, wc, toilet, wc nam, wc nu, tòa nhà b, toa nha b, toa b, tầng 3, tang 3, cs1, co so 1",
+    "doorCoordinates": [
+      -18.9,
+      5.5,
+      -8.8
+    ]
+  },
+  {
+    "id": "room_cs1_toa_c_wc1_t0",
+    "code": "WC1-C-T0",
+    "name": "Nhà vệ sinh 1 Tòa C (Trệt)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_c",
+    "buildingName": "Tòa Nhà C",
+    "floorLevel": 0,
+    "floorName": "Trệt",
+    "searchKeywords": "wc1-c-t0, wc 1, wc c, nhà vệ sinh 1 tòa c, nha ve sinh toa c, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà c, toa nha c, toa c, trệt, tret, cs1, co so 1",
+    "doorCoordinates": [
+      8.7,
+      0.4,
+      -8.7
+    ]
+  },
+  {
+    "id": "room_cs1_toa_c_wc2_t0",
+    "code": "WC2-C-T0",
+    "name": "Nhà vệ sinh 2 Tòa C (Trệt)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_c",
+    "buildingName": "Tòa Nhà C",
+    "floorLevel": 0,
+    "floorName": "Trệt",
+    "searchKeywords": "wc2-c-t0, wc 2, wc c, nhà vệ sinh 2 tòa c, nha ve sinh toa c, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà c, toa nha c, toa c, trệt, tret, cs1, co so 1",
+    "doorCoordinates": [
+      9.5,
+      0.4,
+      -6.5
+    ]
+  },
+  {
+    "id": "room_cs1_toa_c_wc1_t1",
+    "code": "WC1-C-T1",
+    "name": "Nhà vệ sinh 1 Tòa C (Tầng 1)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_c",
+    "buildingName": "Tòa Nhà C",
+    "floorLevel": 1,
+    "floorName": "Tầng 1",
+    "searchKeywords": "wc1-c-t1, wc 1, wc c, nhà vệ sinh 1 tòa c, nha ve sinh toa c, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà c, toa nha c, toa c, tầng 1, tang 1, cs1, co so 1",
+    "doorCoordinates": [
+      8.7,
+      2.1,
+      -8.7
+    ]
+  },
+  {
+    "id": "room_cs1_toa_c_wc2_t1",
+    "code": "WC2-C-T1",
+    "name": "Nhà vệ sinh 2 Tòa C (Tầng 1)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_c",
+    "buildingName": "Tòa Nhà C",
+    "floorLevel": 1,
+    "floorName": "Tầng 1",
+    "searchKeywords": "wc2-c-t1, wc 2, wc c, nhà vệ sinh 2 tòa c, nha ve sinh toa c, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà c, toa nha c, toa c, tầng 1, tang 1, cs1, co so 1",
+    "doorCoordinates": [
+      9.5,
+      2.1,
+      -6.5
+    ]
+  },
+  {
+    "id": "room_cs1_toa_c_wc1_t2",
+    "code": "WC1-C-T2",
+    "name": "Nhà vệ sinh 1 Tòa C (Tầng 2)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_c",
+    "buildingName": "Tòa Nhà C",
+    "floorLevel": 2,
+    "floorName": "Tầng 2",
+    "searchKeywords": "wc1-c-t2, wc 1, wc c, nhà vệ sinh 1 tòa c, nha ve sinh toa c, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà c, toa nha c, toa c, tầng 2, tang 2, cs1, co so 1",
+    "doorCoordinates": [
+      8.7,
+      3.8,
+      -8.7
+    ]
+  },
+  {
+    "id": "room_cs1_toa_c_wc2_t2",
+    "code": "WC2-C-T2",
+    "name": "Nhà vệ sinh 2 Tòa C (Tầng 2)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_c",
+    "buildingName": "Tòa Nhà C",
+    "floorLevel": 2,
+    "floorName": "Tầng 2",
+    "searchKeywords": "wc2-c-t2, wc 2, wc c, nhà vệ sinh 2 tòa c, nha ve sinh toa c, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà c, toa nha c, toa c, tầng 2, tang 2, cs1, co so 1",
+    "doorCoordinates": [
+      9.5,
+      3.8,
+      -6.5
+    ]
+  },
+  {
+    "id": "room_cs1_toa_c_wc2_t3",
+    "code": "WC2-C-T3",
+    "name": "Nhà vệ sinh 2 Tòa C (Tầng 3)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_c",
+    "buildingName": "Tòa Nhà C",
+    "floorLevel": 3,
+    "floorName": "Tầng 3",
+    "searchKeywords": "wc2-c-t3, wc 2, wc c, nhà vệ sinh 2 tòa c, nha ve sinh toa c, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà c, toa nha c, toa c, tầng 3, tang 3, cs1, co so 1",
+    "doorCoordinates": [
+      8.7,
+      5.5,
+      -8.7
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t1_nam",
+    "code": "WC-D-T1-NAM",
+    "name": "Nhà vệ sinh nam Tòa D (Tầng 1)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 1,
+    "floorName": "Tầng 1",
+    "searchKeywords": "wc-d-t1-nam, wc nam, wc d, nhà vệ sinh nam tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 1, tang 1, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      2.1,
+      -21.5
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t1_nu",
+    "code": "WC-D-T1-NU",
+    "name": "Nhà vệ sinh nữ Tòa D (Tầng 1)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 1,
+    "floorName": "Tầng 1",
+    "searchKeywords": "wc-d-t1-nu, wc nu, wc nữ, wc d, nhà vệ sinh nữ tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 1, tang 1, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      2.1,
+      -23
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t2_nam",
+    "code": "WC-D-T2-NAM",
+    "name": "Nhà vệ sinh nam Tòa D (Tầng 2)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 2,
+    "floorName": "Tầng 2",
+    "searchKeywords": "wc-d-t2-nam, wc nam, wc d, nhà vệ sinh nam tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 2, tang 2, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      3.8,
+      -21.5
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t2_nu",
+    "code": "WC-D-T2-NU",
+    "name": "Nhà vệ sinh nữ Tòa D (Tầng 2)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 2,
+    "floorName": "Tầng 2",
+    "searchKeywords": "wc-d-t2-nu, wc nu, wc nữ, wc d, nhà vệ sinh nữ tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 2, tang 2, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      3.8,
+      -23
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t3_nam",
+    "code": "WC-D-T3-NAM",
+    "name": "Nhà vệ sinh nam Tòa D (Tầng 3)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 3,
+    "floorName": "Tầng 3",
+    "searchKeywords": "wc-d-t3-nam, wc nam, wc d, nhà vệ sinh nam tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      5.5,
+      -21.5
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t3_nu",
+    "code": "WC-D-T3-NU",
+    "name": "Nhà vệ sinh nữ Tòa D (Tầng 3)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 3,
+    "floorName": "Tầng 3",
+    "searchKeywords": "wc-d-t3-nu, wc nu, wc nữ, wc d, nhà vệ sinh nữ tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 3, tang 3, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      5.5,
+      -23
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t4_nam",
+    "code": "WC-D-T4-NAM",
+    "name": "Nhà vệ sinh nam Tòa D (Tầng 4)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 4,
+    "floorName": "Tầng 4",
+    "searchKeywords": "wc-d-t4-nam, wc nam, wc d, nhà vệ sinh nam tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 4, tang 4, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      7.2,
+      -21.5
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t4_nu",
+    "code": "WC-D-T4-NU",
+    "name": "Nhà vệ sinh nữ Tòa D (Tầng 4)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 4,
+    "floorName": "Tầng 4",
+    "searchKeywords": "wc-d-t4-nu, wc nu, wc nữ, wc d, nhà vệ sinh nữ tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 4, tang 4, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      7.2,
+      -23
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t5_nam",
+    "code": "WC-D-T5-NAM",
+    "name": "Nhà vệ sinh nam Tòa D (Tầng 5)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 5,
+    "floorName": "Tầng 5",
+    "searchKeywords": "wc-d-t5-nam, wc nam, wc d, nhà vệ sinh nam tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 5, tang 5, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      8.9,
+      -21.5
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t5_nu",
+    "code": "WC-D-T5-NU",
+    "name": "Nhà vệ sinh nữ Tòa D (Tầng 5)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 5,
+    "floorName": "Tầng 5",
+    "searchKeywords": "wc-d-t5-nu, wc nu, wc nữ, wc d, nhà vệ sinh nữ tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 5, tang 5, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      8.9,
+      -23
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t6_nam",
+    "code": "WC-D-T6-NAM",
+    "name": "Nhà vệ sinh nam Tòa D (Tầng 6)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 6,
+    "floorName": "Tầng 6",
+    "searchKeywords": "wc-d-t6-nam, wc nam, wc d, nhà vệ sinh nam tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 6, tang 6, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      10.6,
+      -21.5
+    ]
+  },
+  {
+    "id": "room_cs1_toa_d_wc_t6_nu",
+    "code": "WC-D-T6-NU",
+    "name": "Nhà vệ sinh nữ Tòa D (Tầng 6)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 6,
+    "floorName": "Tầng 6",
+    "searchKeywords": "wc-d-t6-nu, wc nu, wc nữ, wc d, nhà vệ sinh nữ tòa d, nha ve sinh toa d, nhà vệ sinh, nha ve sinh, wc, toilet, tòa nhà d, toa nha d, toa d, tầng 6, tang 6, cs1, co so 1",
+    "doorCoordinates": [
+      -6,
+      10.6,
+      -23
+    ]
+  },
+  {
+    "id": "room_cs1_toa_f_wc_t0",
+    "code": "WC-F-T0",
+    "name": "Nhà vệ sinh nam/nữ Tòa F (Trệt)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_f",
+    "buildingName": "Tòa Nhà F",
+    "floorLevel": 0,
+    "floorName": "Trệt",
+    "searchKeywords": "wc-f-t0, wc f, nhà vệ sinh tòa f, nha ve sinh toa f, nhà vệ sinh, nha ve sinh, wc, toilet, wc nam, wc nu, tòa nhà f, toa nha f, toa f, trệt, tret, cs1, co so 1",
+    "doorCoordinates": [
+      -22.5,
+      0.4,
+      -17.3
+    ]
+  },
+  {
+    "id": "room_cs1_toa_f_wc_t1",
+    "code": "WC-F-T1",
+    "name": "Nhà vệ sinh nam/nữ Tòa F (Tầng 1)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_f",
+    "buildingName": "Tòa Nhà F",
+    "floorLevel": 1,
+    "floorName": "Tầng 1",
+    "searchKeywords": "wc-f-t1, wc f, nhà vệ sinh tòa f, nha ve sinh toa f, nhà vệ sinh, nha ve sinh, wc, toilet, wc nam, wc nu, tòa nhà f, toa nha f, toa f, tầng 1, tang 1, cs1, co so 1",
+    "doorCoordinates": [
+      -22.5,
+      2.1,
+      -17.3
+    ]
+  },
+  {
+    "id": "room_cs1_toa_f_wc_t2",
+    "code": "WC-F-T2",
+    "name": "Nhà vệ sinh nam/nữ Tòa F (Tầng 2)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_f",
+    "buildingName": "Tòa Nhà F",
+    "floorLevel": 2,
+    "floorName": "Tầng 2",
+    "searchKeywords": "wc-f-t2, wc f, nhà vệ sinh tòa f, nha ve sinh toa f, nhà vệ sinh, nha ve sinh, wc, toilet, wc nam, wc nu, tòa nhà f, toa nha f, toa f, tầng 2, tang 2, cs1, co so 1",
+    "doorCoordinates": [
+      -22.5,
+      3.8,
+      -17.3
+    ]
+  },
+  {
+    "id": "room_cs1_toa_f_wc_t3",
+    "code": "WC-F-T3",
+    "name": "Nhà vệ sinh nam/nữ Tòa F (Tầng 3)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_f",
+    "buildingName": "Tòa Nhà F",
+    "floorLevel": 3,
+    "floorName": "Tầng 3",
+    "searchKeywords": "wc-f-t3, wc f, nhà vệ sinh tòa f, nha ve sinh toa f, nhà vệ sinh, nha ve sinh, wc, toilet, wc nam, wc nu, tòa nhà f, toa nha f, toa f, tầng 3, tang 3, cs1, co so 1",
+    "doorCoordinates": [
+      -22.5,
+      5.5,
+      -17.3
+    ]
+  },
+  {
+    "id": "room_cs1_toa_f_wc_t4",
+    "code": "WC-F-T4",
+    "name": "Nhà vệ sinh nam/nữ Tòa F (Tầng 4)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_f",
+    "buildingName": "Tòa Nhà F",
+    "floorLevel": 4,
+    "floorName": "Tầng 4",
+    "searchKeywords": "wc-f-t4, wc f, nhà vệ sinh tòa f, nha ve sinh toa f, nhà vệ sinh, nha ve sinh, wc, toilet, wc nam, wc nu, tòa nhà f, toa nha f, toa f, tầng 4, tang 4, cs1, co so 1",
+    "doorCoordinates": [
+      -22.5,
+      7.2,
+      -17.3
+    ]
+  },
+  {
+    "id": "room_cs1_toa_f_wc_t5",
+    "code": "WC-F-T5",
+    "name": "Nhà vệ sinh nam/nữ Tòa F (Tầng 5)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_f",
+    "buildingName": "Tòa Nhà F",
+    "floorLevel": 5,
+    "floorName": "Tầng 5",
+    "searchKeywords": "wc-f-t5, wc f, nhà vệ sinh tòa f, nha ve sinh toa f, nhà vệ sinh, nha ve sinh, wc, toilet, wc nam, wc nu, tòa nhà f, toa nha f, toa f, tầng 5, tang 5, cs1, co so 1",
+    "doorCoordinates": [
+      -22.5,
+      8.9,
+      -17.3
+    ]
+  },
+  {
+    "id": "room_cs1_toa_f_wc_t6",
+    "code": "WC-F-T6",
+    "name": "Nhà vệ sinh nam/nữ Tòa F (Tầng 6)",
+    "roomType": "RESTROOM",
+    "buildingCode": "toa_f",
+    "buildingName": "Tòa Nhà F",
+    "floorLevel": 6,
+    "floorName": "Tầng 6",
+    "searchKeywords": "wc-f-t6, wc f, nhà vệ sinh tòa f, nha ve sinh toa f, nhà vệ sinh, nha ve sinh, wc, toilet, wc nam, wc nu, tòa nhà f, toa nha f, toa f, tầng 6, tang 6, cs1, co so 1",
+    "doorCoordinates": [
+      -22.5,
+      10.6,
+      -17.3
+    ]
   }
 ]

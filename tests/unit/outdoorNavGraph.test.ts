@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CS1_BUILDING_OBSTACLES,
+  CS1_OUTDOOR_EDGES,
+  CS1_OUTDOOR_NODES,
+  computeOutdoorRouteAStar,
+  type ObstacleRect,
+} from '@/lib/routing/outdoorNavGraph';
+import { CS1_BUILDINGS_LAYOUT } from '@/data/cs1Layout';
+import { OutdoorMapMatcher } from '@/lib/routing/mapMatcher3D';
+import { computeOutdoorTurnInstruction } from '@/lib/routing/turnByTurnEngine';
+
+function segmentIntersectsRect(
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  r: ObstacleRect
+): boolean {
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  let t0 = 0;
+  let t1 = 1;
+  const checks: Array<[number, number]> = [
+    [-dx, x0 - r.minX],
+    [dx, r.maxX - x0],
+    [-dz, z0 - r.minZ],
+    [dz, r.maxZ - z0],
+  ];
+  for (const [p, q] of checks) {
+    if (Math.abs(p) < 1e-9) {
+      if (q < 0) return false;
+    } else {
+      const t = q / p;
+      if (p < 0) {
+        if (t > t1) return false;
+        if (t > t0) t0 = t;
+      } else {
+        if (t < t0) return false;
+        if (t < t1) t1 = t;
+      }
+    }
+  }
+  return t0 <= t1;
+}
+
+describe('CS1 Outdoor NavGraph & Nearest Entrance A* Routing', () => {
+  it('ensures 0 walkway nodes or edges clip inside any of the 6 .glb building cores', () => {
+    const nodeMap = new Map(CS1_OUTDOOR_NODES.map((n) => [n.id, n]));
+
+    for (const node of CS1_OUTDOOR_NODES) {
+      for (const obs of CS1_BUILDING_OBSTACLES) {
+        const inside =
+          node.x > obs.minX && node.x < obs.maxX && node.z > obs.minZ && node.z < obs.maxZ;
+        expect(inside, `Node ${node.id} clipped ${obs.code}`).toBe(false);
+      }
+    }
+
+    for (const edge of CS1_OUTDOOR_EDGES) {
+      const a = nodeMap.get(edge.from);
+      const b = nodeMap.get(edge.to);
+      expect(a).toBeDefined();
+      expect(b).toBeDefined();
+      for (const obs of CS1_BUILDING_OBSTACLES) {
+        expect(
+          segmentIntersectsRect(a!.x, a!.z, b!.x, b!.z, obs),
+          `Edge ${edge.id} cut ${obs.code}`
+        ).toBe(false);
+      }
+    }
+  });
+
+  it('contains all 12 real building entrances synchronized with CS1_BUILDINGS_LAYOUT', () => {
+    const layoutTotal = CS1_BUILDINGS_LAYOUT.reduce((sum, b) => sum + b.entrances.length, 0);
+    const graphEntrances = CS1_OUTDOOR_NODES.filter((n) => n.kind === 'BUILDING_ENTRANCE');
+    expect(layoutTotal).toBe(12);
+    expect(graphEntrances.length).toBe(12);
+  });
+
+  it('picks the Nearest Entrance dynamically based on user starting position', () => {
+    expect(computeOutdoorRouteAStar(2.0, 29.0, 'toa_a').targetNode.id).toBe('ent_toa_a_south');
+    expect(computeOutdoorRouteAStar(-3.6, 2.5, 'toa_a').targetNode.id).toBe('ent_toa_a_north');
+
+    expect(computeOutdoorRouteAStar(2.0, 29.0, 'toa_c').targetNode.id).toBe('ent_toa_c_south');
+    expect(computeOutdoorRouteAStar(-3.6, -12.9, 'toa_c').targetNode.id).toBe('ent_toa_c_west');
+
+    expect(computeOutdoorRouteAStar(2.0, 29.0, 'toa_e').targetNode.id).toBe('ent_toa_e_south');
+    expect(computeOutdoorRouteAStar(22.65, 5.0, 'toa_e').targetNode.id).toBe('ent_toa_e_north');
+    expect(computeOutdoorRouteAStar(2.0, 29.0, 'toa_f').targetNode.id).toBe('ent_toa_f_main');
+  });
+
+  it('honors room-specific gate preference for Building B', () => {
+    expect(computeOutdoorRouteAStar(2.0, 29.0, 'toa_b', 'gate3_north_east').targetNode.id).toBe(
+      'ent_toa_b_gate3'
+    );
+  });
+
+  it('triggers Auto-Reroute only after 4 seconds of sustained > 10m deviation (Hysteresis)', () => {
+    const route = computeOutdoorRouteAStar(2.0, 29.0, 'toa_d');
+    const matcher = new OutdoorMapMatcher();
+
+    const firstOff = matcher.match(22, 0, route.points, 2000);
+    expect(firstOff.shouldReroute).toBe(false);
+
+    const sustainedOff = matcher.match(22, 0, route.points, 6500);
+    expect(sustainedOff.shouldReroute).toBe(true);
+
+    const cue = computeOutdoorTurnInstruction(route.points, route.targetNode.label);
+    expect(cue.headline.length).toBeGreaterThan(0);
+    expect(cue.remainingTotalMeters).toBeGreaterThan(0);
+  });
+});

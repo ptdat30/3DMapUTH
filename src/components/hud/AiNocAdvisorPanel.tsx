@@ -17,6 +17,7 @@ import { useTwinStore } from '@/store/useTwinStore';
 import { NocAnalystResponse, NocSnapshot } from '@/lib/ai/schemas';
 import { AnimatedUthMascot } from '@/components/ui/AnimatedUthMascot';
 import { buildAiJsonHeaders } from '@/lib/ai/clientKey';
+import { runNocAnalysisSwarm, useAiSwarmStore } from '@/store/useAiSwarmStore';
 
 // ============================================================================
 // MODULE 3: AI WiFi NOC Analyst Panel (Digital Twin HUD)
@@ -118,6 +119,7 @@ export function AiNocAdvisorPanel() {
       setIsExpanded(true);
       setIsAnalyzing(true);
       setErrorMsg(null);
+      runNocAnalysisSwarm('analyzing');
 
       try {
         const res = await fetch('/api/ai-noc-analyst', {
@@ -142,8 +144,14 @@ export function AiNocAdvisorPanel() {
         // Tự động bay camera 3D tới tòa nhà cần kiểm tra qua useTwinStore
         if (result.focusBuildingId || result.focusBuildingCode) {
           focusBuildingFromAi(result.focusBuildingId, result.focusBuildingCode);
+          const rawCode = (result.focusBuildingCode || result.focusBuildingId || 'toa_a').toLowerCase();
+          const normalizedCode = rawCode.startsWith('toa_') ? rawCode : `toa_${rawCode}`;
+          runNocAnalysisSwarm('complete', `Focus ${normalizedCode.replace('toa_', 'Tòa ').toUpperCase()}`);
+        } else {
+          useAiSwarmStore.getState().hideAllCursors();
         }
       } catch (err: unknown) {
+        useAiSwarmStore.getState().hideAllCursors();
         setErrorMsg(err instanceof Error ? err.message : 'Lỗi kết nối AI NOC Analyst.');
       } finally {
         setIsAnalyzing(false);
@@ -160,7 +168,10 @@ export function AiNocAdvisorPanel() {
           : 'bottom-[76px] md:bottom-[104px] w-auto'
       }`}
     >
-      <div className="rounded-2xl bg-slate-950/94 sm:backdrop-blur-xl border border-cyan-500/45 shadow-[0_10px_32px_rgba(6,182,212,0.22)] text-slate-100 overflow-hidden">
+      <div
+        data-swarm-target="noc-advisor-panel"
+        className="rounded-2xl bg-slate-950/94 sm:backdrop-blur-xl border border-cyan-500/45 shadow-[0_10px_32px_rgba(6,182,212,0.22)] text-slate-100 overflow-hidden"
+      >
         {/* Compact Control Bar */}
         <div className="px-2 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 sm:gap-2 bg-gradient-to-r from-cyan-950/80 via-slate-900/90 to-slate-950">
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -184,6 +195,7 @@ export function AiNocAdvisorPanel() {
             </div>
             <button
               type="button"
+              data-swarm-target="noc-analyze-btn"
               onClick={() => void runAnalysis()}
               disabled={isAnalyzing}
               className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:bg-cyan-800 text-slate-950 text-[11px] sm:text-xs font-extrabold transition cursor-pointer shadow-sm whitespace-nowrap"

@@ -2194,6 +2194,11 @@ export function getRoomById(id: string): RoomBInfo | undefined {
 
 export function getRoomByCode(rawCode: string): RoomBInfo | undefined {
   const cleaned = rawCode.trim().toUpperCase();
+  const wcMatch = /^WC-B-T([0-3])$/.exec(cleaned);
+  if (wcMatch) {
+    const lvl = wcMatch[1];
+    return TOA_B_ROOMS[lvl === '0' ? 'b_tret_wc' : `b_${lvl}_wc`];
+  }
   const normalized = !cleaned.includes('.') && /^B\d/.test(cleaned)
     ? `B.${cleaned.slice(1)}`
     : cleaned;

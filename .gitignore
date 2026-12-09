@@ -94,3 +94,14 @@ VietBaoCaoHangTuan/
 
 # local admin ops runtime fallback store
 /.data/
+
+# virtual qa office runtime logs & transient test outputs
+/.qa-office/logs/
+/.qa-office/state.json
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# slidev presentation build output
+/presentation/dist/

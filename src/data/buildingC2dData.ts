@@ -310,6 +310,11 @@ export function normalizeBuildingCRoomCode(rawCode: string): string {
 
 export function getRoomCByCode(rawCode: string): RoomCInfo | undefined {
   const normalized = normalizeBuildingCRoomCode(rawCode);
+  const wcMatch = /^WC([12])-C-T([0-3])$/.exec(normalized);
+  if (wcMatch) {
+    const id = `c_${wcMatch[2]}_wc${wcMatch[1]}`;
+    if (TOA_C_ROOMS[id]) return TOA_C_ROOMS[id];
+  }
   return Object.values(TOA_C_ROOMS).find((r) => r.code.toUpperCase() === normalized);
 }
 

@@ -173,6 +173,7 @@ export function StepBottomSheet({
         /* Expanded Full Bottom Sheet Card (iPhone Liquid Glass) */
         <motion.div
           key={`expanded-card-${step.id}`}
+          data-swarm-target="step-bottom-sheet"
           initial={{ y: 24, opacity: 0.7, scale: 0.98 }}
           animate={{ y: 0, opacity: 1, scale: 1 }}
           transition={{ type: 'spring', stiffness: 380, damping: 32 }}
@@ -302,6 +303,7 @@ export function StepBottomSheet({
                   {onStartLiveDemo && (
                     <button
                       type="button"
+                      data-swarm-target="step-live-demo-btn"
                       onClick={onStartLiveDemo}
                       className="py-2.5 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white active:scale-[0.98]"
                       title="Mô phỏng đi bộ liên hoàn 3D ngoài trời → 2D trong nhà (dùng khi kiểm thử hoặc demo trong phòng)"
@@ -327,6 +329,7 @@ export function StepBottomSheet({
                 )}
                 <button
                   type="button"
+                  data-swarm-target="step-open-2d-btn"
                   onClick={onConfirmArrivedBuilding}
                   className="flex-1 py-2.5 px-3.5 rounded-xl font-bold text-xs sm:text-sm transition-all text-center shadow-sm cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98]"
                 >

@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
     ".archify/**",
     "tools/**",
     "VietBaoCaoHangTuan/**",
+    "presentation/**",
   ]),
 ]);
 

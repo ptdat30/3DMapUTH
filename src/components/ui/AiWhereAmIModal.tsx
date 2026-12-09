@@ -16,6 +16,7 @@ import { buildAiJsonHeaders } from '@/lib/ai/clientKey';
 import { WhereAmIResponse } from '@/lib/ai/schemas';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { getIosGlassClass, useEnvironmentStore } from '@/store/useEnvironmentStore';
+import { runVisionSwarm, useAiSwarmStore } from '@/store/useAiSwarmStore';
 
 export interface AiWhereAmIModalProps {
   isOpen: boolean;
@@ -59,6 +60,7 @@ export function AiWhereAmIModal({ isOpen, onClose }: AiWhereAmIModalProps) {
     setIsLoading(true);
     setErrorMsg(null);
     setResult(null);
+    runVisionSwarm('scanning', 'Quét kiến trúc & biển phòng...');
 
     try {
       const res = await fetch('/api/ai-where-am-i', {
@@ -74,8 +76,14 @@ export function AiWhereAmIModal({ isOpen, onClose }: AiWhereAmIModalProps) {
         const err = data as { error?: string };
         throw new Error(err.error ?? 'Không thể định vị bức ảnh này.');
       }
-      setResult(data as WhereAmIResponse);
+      const parsed = data as WhereAmIResponse;
+      setResult(parsed);
+      runVisionSwarm(
+        'complete',
+        parsed.buildingName ? `Đã xác định: ${parsed.buildingName}` : 'Đã phân tích vị trí xong'
+      );
     } catch (err: unknown) {
+      useAiSwarmStore.getState().hideAllCursors();
       setErrorMsg(err instanceof Error ? err.message : 'Lỗi kết nối AI định vị.');
     } finally {
       setIsLoading(false);
@@ -166,7 +174,10 @@ export function AiWhereAmIModal({ isOpen, onClose }: AiWhereAmIModalProps) {
 
               {/* Photo Picker / Preview */}
               {previewUrl ? (
-                <div className="relative rounded-2xl overflow-hidden border border-white/20 bg-slate-950/30">
+                <div
+                  data-swarm-target="vision-preview-box"
+                  className="relative rounded-2xl overflow-hidden border border-white/20 bg-slate-950/30"
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={previewUrl}
@@ -221,6 +232,7 @@ export function AiWhereAmIModal({ isOpen, onClose }: AiWhereAmIModalProps) {
               {/* Analyze CTA */}
               <button
                 type="button"
+                data-swarm-target="vision-analyze-btn"
                 disabled={!previewUrl || isLoading}
                 onClick={() => void handleAnalyze()}
                 className={`w-full py-3 rounded-2xl text-xs font-extrabold flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-45 ${
@@ -290,6 +302,7 @@ export function AiWhereAmIModal({ isOpen, onClose }: AiWhereAmIModalProps) {
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <button
                         type="button"
+                        data-swarm-target="vision-result-focus-btn"
                         onClick={handleFocus3D}
                         className={`py-2 px-3 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                           isNight

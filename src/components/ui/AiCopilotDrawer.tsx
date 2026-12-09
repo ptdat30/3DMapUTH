@@ -16,10 +16,16 @@ import {
   AlertCircle,
   KeyRound,
   ExternalLink,
+  MousePointer2,
 } from 'lucide-react';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { useTwinStore } from '@/store/useTwinStore';
 import { getIosGlassClass, useEnvironmentStore } from '@/store/useEnvironmentStore';
+import {
+  useAiSwarmStore,
+  startCopilotThinkingSwarm,
+  runCopilotActionsSwarm,
+} from '@/store/useAiSwarmStore';
 import { CopilotAction, CopilotResponse } from '@/lib/ai/schemas';
 import { AnimatedUthMascot, MascotMood } from '@/components/ui/AnimatedUthMascot';
 import {
@@ -110,6 +116,9 @@ export function AiCopilotDrawer({
   const requestAiNavigationFlow = useNavigationStore((state) => state.requestAiNavigationFlow);
   const requestOpen2DMap = useNavigationStore((state) => state.requestOpen2DMap);
 
+  const swarmEnabled = useAiSwarmStore((state) => state.enabled);
+  const setSwarmEnabled = useAiSwarmStore((state) => state.setEnabled);
+
   const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
   const weather = useEnvironmentStore((state) => state.weather);
   const simulationData = useTwinStore((state) => state.simulationData);
@@ -155,31 +164,37 @@ export function AiCopilotDrawer({
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
 
-  // Dispatch hành động không gian thuần túy qua Zustand store (không đụng trực tiếp vào Canvas)
-  const dispatchSpatialActions = useCallback(
-    (actions: CopilotAction[]) => {
-      for (const action of actions) {
-        if (action.type === 'highlightBuilding') {
-          setCampus(action.payload.campus);
-          setSelectedBuilding(action.payload.buildingCode);
-        } else if (action.type === 'openNavigationFlow') {
-          requestAiNavigationFlow({
-            campus: action.payload.campus,
-            buildingCode: action.payload.buildingCode,
-            roomCode: action.payload.roomCode,
-            suggestedGate: action.payload.suggestedGate,
-          });
-        } else if (action.type === 'openBuilding2DMap') {
-          requestOpen2DMap({
-            buildingCode: action.payload.buildingCode,
-            floorLevel: action.payload.floorLevel,
-            highlightRoomCode: action.payload.highlightRoomCode,
-            wing: action.payload.wing,
-          });
-        }
+  // Thực thi 1 hành động không gian đơn lẻ qua Zustand store
+  const executeSingleSpatialAction = useCallback(
+    (action: CopilotAction) => {
+      if (action.type === 'highlightBuilding') {
+        setCampus(action.payload.campus);
+        setSelectedBuilding(action.payload.buildingCode);
+      } else if (action.type === 'openNavigationFlow') {
+        requestAiNavigationFlow({
+          campus: action.payload.campus,
+          buildingCode: action.payload.buildingCode,
+          roomCode: action.payload.roomCode,
+          suggestedGate: action.payload.suggestedGate,
+        });
+      } else if (action.type === 'openBuilding2DMap') {
+        requestOpen2DMap({
+          buildingCode: action.payload.buildingCode,
+          floorLevel: action.payload.floorLevel,
+          highlightRoomCode: action.payload.highlightRoomCode,
+          wing: action.payload.wing,
+        });
       }
     },
     [setCampus, setSelectedBuilding, requestAiNavigationFlow, requestOpen2DMap]
+  );
+
+  // Dispatch danh sách hành động qua AI Swarm Cursors để người dùng quan sát AI tương tác UI
+  const dispatchSpatialActions = useCallback(
+    (actions: CopilotAction[]) => {
+      runCopilotActionsSwarm(actions, executeSingleSpatialAction);
+    },
+    [executeSingleSpatialAction]
   );
 
   const handleSendMessage = useCallback(
@@ -201,6 +216,7 @@ export function AiCopilotDrawer({
       setMessages((prev) => [...prev, userMsg]);
       setInputValue('');
       setIsLoading(true);
+      startCopilotThinkingSwarm(trimmed);
 
       try {
         const weatherText = weather
@@ -266,9 +282,11 @@ export function AiCopilotDrawer({
           dispatchSpatialActions(copilotRes.actions);
         } else {
           triggerReaction('wink', 2200);
+          useAiSwarmStore.getState().hideAllCursors();
         }
       } catch (err: unknown) {
         triggerReaction('alert', 2800);
+        useAiSwarmStore.getState().hideAllCursors();
         const message =
           err instanceof Error ? err.message : 'Đã có lỗi xảy ra khi kết nối trợ lý AI.';
         setMessages((prev) => [
@@ -413,6 +431,27 @@ export function AiCopilotDrawer({
               </div>
 
               <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSwarmEnabled(!swarmEnabled)}
+                  className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                    swarmEnabled
+                      ? isNight
+                        ? 'bg-sky-500/20 border-sky-400/50 text-sky-300'
+                        : 'bg-blue-50 border-blue-200 text-blue-700'
+                      : isNight
+                        ? 'bg-slate-800/80 border-slate-700 text-slate-400'
+                        : 'bg-white/75 border-slate-200/80 text-slate-400'
+                  }`}
+                  title={
+                    swarmEnabled
+                      ? 'Đang bật Con trỏ AI đa tác tử (Swarm Cursors) — bấm để tắt'
+                      : 'Đang tắt Con trỏ AI đa tác tử — bấm để bật'
+                  }
+                >
+                  <MousePointer2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span className="hidden sm:inline">Swarm</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowKeyPanel((prev) => !prev)}
@@ -567,6 +606,11 @@ export function AiCopilotDrawer({
                               <button
                                 key={`${msg.id}_act_${idx}`}
                                 type="button"
+                                data-swarm-target={
+                                  msg.id === messages[messages.length - 1]?.id
+                                    ? `copilot-latest-action-${idx}`
+                                    : undefined
+                                }
                                 onClick={() => {
                                   dispatchSpatialActions([act]);
                                   onClose();
@@ -624,6 +668,7 @@ export function AiCopilotDrawer({
                     <AnimatedUthMascot variant="head" mood="thinking" size="xs" />
                   </div>
                   <div
+                    data-swarm-target="copilot-thinking-card"
                     className={`border rounded-2xl rounded-bl-md px-3.5 py-2.5 text-xs flex items-center gap-2 shadow-xs ${
                       isNight
                         ? 'bg-slate-800/80 border-slate-700 text-slate-200'
@@ -724,6 +769,7 @@ export function AiCopilotDrawer({
 
               <button
                 type="submit"
+                data-swarm-target="copilot-send-btn"
                 disabled={isLoading || !inputValue.trim()}
                 className={`p-2.5 rounded-2xl transition shadow-sm cursor-pointer shrink-0 disabled:opacity-40 ${
                   isNight

@@ -908,6 +908,11 @@ export function normalizeBuildingDRoomCode(rawCode: string): string {
 
 export function getRoomDByCode(rawCode: string): RoomDInfo | undefined {
   const cleaned = rawCode.trim().toUpperCase();
+  const wcMatch = /^WC-D-T([1-6])-(NAM|NU)$/.exec(cleaned);
+  if (wcMatch) {
+    const id = `d_${wcMatch[1]}_wc_${wcMatch[2].toLowerCase()}`;
+    if (TOA_D_ROOMS[id]) return TOA_D_ROOMS[id];
+  }
   const normalized = normalizeBuildingDRoomCode(cleaned);
   return Object.values(TOA_D_ROOMS).find(
     (room) =>

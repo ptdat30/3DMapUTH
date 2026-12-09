@@ -15,6 +15,7 @@ import {
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { MatchedScheduleItem, ScheduleScanResponse } from '@/lib/ai/schemas';
 import { buildAiJsonHeaders } from '@/lib/ai/clientKey';
+import { runVisionSwarm, useAiSwarmStore } from '@/store/useAiSwarmStore';
 
 export interface ScheduleScannerModalProps {
   isOpen: boolean;
@@ -60,6 +61,7 @@ export function ScheduleScannerModal({ isOpen, onClose }: ScheduleScannerModalPr
     if (!previewUrl || isScanning) return;
     setIsScanning(true);
     setErrorMsg(null);
+    runVisionSwarm('scanning', 'Đọc ảnh Thời khóa biểu UTH...', 'schedule-preview-box');
 
     try {
       const res = await fetch('/api/ai-schedule-scan', {
@@ -79,11 +81,20 @@ export function ScheduleScannerModal({ isOpen, onClose }: ScheduleScannerModalPr
       setNotes(parsed.notes);
 
       if (parsed.items.length === 0) {
+        useAiSwarmStore.getState().hideAllCursors();
         setErrorMsg(
           parsed.notes || 'Không tìm thấy phòng học nào trong ảnh. Hãy thử ảnh chụp rõ hơn.'
         );
+      } else {
+        runVisionSwarm(
+          'complete',
+          `Đã trích xuất ${parsed.items.length} tiết học`,
+          'schedule-preview-box',
+          'schedule-attach-btn'
+        );
       }
     } catch (err: unknown) {
+      useAiSwarmStore.getState().hideAllCursors();
       setErrorMsg(err instanceof Error ? err.message : 'Lỗi kết nối Vision AI.');
     } finally {
       setIsScanning(false);
@@ -156,6 +167,7 @@ export function ScheduleScannerModal({ isOpen, onClose }: ScheduleScannerModalPr
 
               <button
                 type="button"
+                data-swarm-target={previewUrl ? 'schedule-preview-box' : undefined}
                 onClick={() => fileInputRef.current?.click()}
                 className="w-full rounded-2xl border-2 border-dashed border-slate-200 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/30 p-4 transition flex flex-col items-center justify-center gap-2 cursor-pointer"
               >
@@ -180,6 +192,7 @@ export function ScheduleScannerModal({ isOpen, onClose }: ScheduleScannerModalPr
               {previewUrl && (
                 <button
                   type="button"
+                  data-swarm-target="schedule-scan-btn"
                   disabled={isScanning}
                   onClick={() => void handleScanSchedule()}
                   className="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md shadow-indigo-500/20 transition cursor-pointer"
@@ -257,6 +270,7 @@ export function ScheduleScannerModal({ isOpen, onClose }: ScheduleScannerModalPr
               <div className="p-4 border-t border-slate-100 bg-slate-50/70">
                 <button
                   type="button"
+                  data-swarm-target="schedule-attach-btn"
                   onClick={handleAttachToMap}
                   className="w-full py-3 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 transition cursor-pointer"
                 >

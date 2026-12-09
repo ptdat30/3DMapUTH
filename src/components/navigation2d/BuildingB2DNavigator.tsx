@@ -15,36 +15,14 @@ import {
   PART_IMAGE_MAP,
   MASTER_FLOOR_IMAGE,
   searchRooms,
+  getRoomByCode,
 } from '@/data/buildingB2dData';
 import { useMapPinchZoom } from '@/hooks/useMapPinchZoom';
 import { useIndoorLiveNavigation } from '@/hooks/useIndoorLiveNavigation';
 import { IndoorLiveTrackingLayer } from '@/components/navigation2d/IndoorLiveTrackingLayer';
-import {
-  Search,
-  X,
-  Layers,
-  ChevronDown,
-  ChevronUp,
-  Crosshair,
-  CornerUpRight,
-  CornerUpLeft,
-  ArrowUp,
-  Clock,
-  Footprints,
-  Navigation,
-  MapPin,
-  Image as ImageIcon,
-  Map as MapIcon,
-  Check,
-  RotateCcw,
-  DoorOpen,
-  Plus,
-  Minus,
-  Play,
-  Pause,
-  AlertTriangle,
-  LocateFixed,
-} from 'lucide-react';
+import { Indoor2DChrome } from '@/components/navigation2d/Indoor2DChrome';
+import type { IndoorGateOption } from '@/lib/navigation2d/indoor2dRouting';
+import { Check, Map as MapIcon } from 'lucide-react';
 
 export interface BuildingB2DNavigatorProps {
   onClose?: () => void;
@@ -55,16 +33,10 @@ export interface BuildingB2DNavigatorProps {
 
 type ViewMode = 'vector' | 'image';
 type ActivePartSelection = BuildingPart | 'master';
-type StartPointOption = 'nearest_stairs' | 'ground_gate';
 
 interface Point {
   x: number;
   y: number;
-}
-
-interface TurnInstruction {
-  direction: 'right' | 'left' | 'straight';
-  actionText: string;
 }
 
 // ============================================================================
@@ -88,10 +60,7 @@ export function BuildingB2DNavigator({
 }: BuildingB2DNavigatorProps) {
   // Resolve initial destination room (defaults to B.003 to match mobile mockup)
   const initialRoom = useMemo<RoomBInfo>(() => {
-    const found = Object.values(TOA_B_ROOMS).find(
-      (r) => r.code.toLowerCase() === initialRoomCode.toLowerCase()
-    );
-    return found || TOA_B_ROOMS['b_003'];
+    return getRoomByCode(initialRoomCode) ?? TOA_B_ROOMS['b_003'];
   }, [initialRoomCode]);
 
   const resolvedInitialGate: BuildingBGateId =
@@ -107,7 +76,6 @@ export function BuildingB2DNavigator({
     startsInDifferentWing ? 'master' : initialRoom.part
   );
   const [viewMode, setViewMode] = useState<ViewMode>('vector');
-  const [startPoint, setStartPoint] = useState<StartPointOption>('nearest_stairs');
 
   // UI overlays & sheet states
   const [isFloorMenuOpen, setIsFloorMenuOpen] = useState<boolean>(false);
@@ -125,7 +93,6 @@ export function BuildingB2DNavigator({
     resetTransform: handleRecenter,
     bindHandlers,
   } = useMapPinchZoom({ minZoom: 0.65, maxZoom: 3.2, initialZoom: 1 });
-  const [isTilted, setIsTilted] = useState<boolean>(false);
 
   // Walking navigation simulation (0 = start puck in corridor, 1 = arrived at door)
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -154,6 +121,19 @@ export function BuildingB2DNavigator({
     return searchRooms(trimmed).slice(0, 16);
   }, [searchQuery, currentFloor]);
 
+  const gateOptions = useMemo<IndoorGateOption[]>(
+    () =>
+      BUILDING_B_GATE_LIST.map((g) => ({
+        id: g.id,
+        shortLabel: g.shortLabel,
+        name: g.name,
+        groundPoint: g.masterPoint,
+        upperPoint: g.masterPoint,
+        stairsHint: g.stairsCode,
+      })),
+    []
+  );
+
   const entryGateInfo = BUILDING_B_GATES[entryGate];
   const isCrossWing = entryGateInfo.primaryPart !== selectedRoom.part;
 
@@ -172,6 +152,14 @@ export function BuildingB2DNavigator({
       setIsPlaying(false);
     },
     [entryGate, handleRecenter]
+  );
+
+  const handleSelectRoomById = useCallback(
+    (roomId: string) => {
+      const target = TOA_B_ROOMS[roomId];
+      if (target) handleSelectRoom(target);
+    },
+    [handleSelectRoom]
   );
 
   // Switch entry gate (Cổng 1 / Cổng 2 / Cổng 3) -> auto-switch between Master L-shape & wing zoom
@@ -276,25 +264,6 @@ export function BuildingB2DNavigator({
     }, '');
   }, [routeWaypoints]);
 
-  // Turn instruction matching corridor direction (supports cross-wing L-shape routing)
-  const turnInstruction: TurnInstruction = useMemo(() => {
-    if (isCrossWing && activePart === 'master') {
-      return {
-        direction: 'straight',
-        actionText: `Từ ${entryGateInfo.shortLabel} đi xuyên hành lang sang ${selectedRoom.partLabel} tới`,
-      };
-    }
-    if (selectedRoom.category === 'stairs') {
-      return { direction: 'straight', actionText: 'Đi thẳng đến' };
-    }
-    const startX = routeWaypoints[0]?.x ?? 0;
-    const doorX = selectedRoom.partCoords.door.x;
-    if (doorX < startX) {
-      return { direction: 'left', actionText: 'Rẽ trái vào' };
-    }
-    return { direction: 'right', actionText: 'Rẽ phải vào' };
-  }, [routeWaypoints, selectedRoom, isCrossWing, activePart, entryGateInfo.shortLabel]);
-
   // Dynamic remaining distance & ETA based on live movement progress (adds cross-wing corridor length)
   const totalRouteMeters = useMemo(() => {
     const crossWingExtra = isCrossWing ? 36 : 0;
@@ -311,8 +280,6 @@ export function BuildingB2DNavigator({
       (selectedRoom.walkingSeconds + crossWingExtraSec) * (1 - simProgress);
     return Math.max(1, Math.ceil(remainingSeconds / 60));
   }, [selectedRoom.walkingSeconds, simProgress, isCrossWing]);
-
-  const [showReAnchorPicker, setShowReAnchorPicker] = useState(false);
 
   // Real-time Indoor 2D PDR (Step Pedometer + Compass + Zero-Drift Room Re-Anchor)
   const indoorLive = useIndoorLiveNavigation({
@@ -393,23 +360,8 @@ export function BuildingB2DNavigator({
     return PART_IMAGE_MAP[currentFloor][activePart];
   }, [activePart, currentFloor]);
 
-  const renderTurnIcon = (className: string) => {
-    if (turnInstruction.direction === 'left') {
-      return <CornerUpLeft className={className} strokeWidth={2.2} />;
-    }
-    if (turnInstruction.direction === 'straight') {
-      return <ArrowUp className={className} strokeWidth={2.2} />;
-    }
-    return <CornerUpRight className={className} strokeWidth={2.2} />;
-  };
-
-  const destinationLabel =
-    selectedRoom.category === 'classroom'
-      ? `Phòng ${selectedRoom.code}`
-      : `${selectedRoom.code} • ${selectedRoom.name}`;
-
   const activeSteps =
-    startPoint === 'ground_gate'
+    entryGateInfo.primaryPart !== selectedRoom.part
       ? selectedRoom.directions.fromGroundGate
       : selectedRoom.directions.fromNearestStairs;
 
@@ -500,24 +452,19 @@ export function BuildingB2DNavigator({
           </g>
         </svg>
 
-        {/* Centered Interactive Floorplan Plane with Zoom, Pan & Compass Tilt */}
+        {/* Centered Interactive Floorplan Plane with Safe Framing Padding */}
         <div
-          className="w-full h-full flex items-center justify-center px-3 pb-16 pt-12"
+          className="w-full h-full flex items-center justify-center pl-3 pr-12 sm:px-14 pt-[108px] pb-[118px]"
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             transition: isDragging ? 'none' : 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
           {viewMode === 'vector' ? (
-            <div
-              className="w-full max-w-[920px] flex items-center justify-center transition-transform duration-300"
-              style={{
-                transform: isTilted && activePart !== 'master' ? 'rotate(-7deg)' : 'rotate(0deg)',
-              }}
-            >
+            <div className="w-full h-full max-w-[920px] flex items-center justify-center transition-transform duration-300">
               <svg
                 viewBox={currentViewBox}
-                className="w-full h-auto max-h-[54vh] overflow-visible"
+                className="w-full h-full max-w-full max-h-full overflow-visible"
                 style={{
                   filter: 'drop-shadow(0 14px 22px rgba(30, 41, 59, 0.22))',
                 }}
@@ -1012,648 +959,167 @@ export function BuildingB2DNavigator({
         </div>
       </div>
 
-      {/* =====================================================================
-          LAYER 1: TOP FLOATING TURN-BY-TURN HEADER CARD (EXACT MOBILE RATIO)
-          ===================================================================== */}
-      <div className="absolute top-3 inset-x-3 sm:max-w-[430px] sm:mx-auto z-30 pointer-events-none flex flex-col gap-2.5">
-        {/* Main Floating Highlighted Room Pill */}
-        <div className="pointer-events-auto bg-white/95 backdrop-blur-md rounded-[28px] shadow-[0_8px_28px_rgba(15,23,42,0.12)] border border-white/90 px-3.5 py-2.5 flex items-center gap-3">
-          {/* Highlighted Room Pin Icon */}
-          <div className="w-10 h-10 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0 text-[#1A63EB]">
-            <MapPin className="w-5 h-5" strokeWidth={1.8} />
-          </div>
-
-          {/* Target Room Name & Location (Tap to Search / Switch Room) */}
-          <button
-            type="button"
-            onClick={() => setIsSearchOpen(true)}
-            className="flex-1 min-w-0 text-left group cursor-pointer"
-            title="Chạm để tìm phòng khác"
-          >
-            <div className="text-[18px] font-extrabold text-slate-900 leading-tight tracking-tight truncate">
-              {destinationLabel}
-            </div>
-            <div className="text-[12.5px] text-slate-600 truncate leading-snug">
-              <span className="font-bold text-[#1A63EB]">{FLOOR_INFO[selectedRoom.floor].label}</span>
-              {' • '}
-              <span>{selectedRoom.partLabel}</span>
-              {' • '}
-              <span>Gần {selectedRoom.nearestStairs}</span>
-            </div>
-          </button>
-
-          {/* Circular Close Button */}
-          <button
-            type="button"
-            onClick={() => {
-              if (onClose) {
-                onClose();
-              } else {
-                setIsSearchOpen(true);
-              }
-            }}
-            className="w-9 h-9 rounded-full bg-slate-100/90 hover:bg-slate-200 active:scale-95 text-slate-600 flex items-center justify-center shrink-0 transition"
-            aria-label="Đóng bản đồ"
-          >
-            <X className="w-4 h-4" strokeWidth={1.5} />
-          </button>
-        </div>
-
-        {/* Sub-row: Floor Selector Pill (Left) & Floating Map Tools (Right) */}
-        <div className="flex items-start justify-between">
-          {/* Top-Left Floor Dropdown Pill */}
-          <div className="relative pointer-events-auto">
+      {/* UNIFIED NON-OVERLAPPING WARM MINIMALIST 2D CHROME */}
+      <Indoor2DChrome
+        buildingLabel="Tòa B"
+        roomCode={selectedRoom.code}
+        roomName={selectedRoom.name}
+        shortBadge={selectedRoom.shortBadge}
+        floorLabel={FLOOR_INFO[currentFloor].label}
+        floorShortLabel={FLOOR_INFO[currentFloor].code}
+        nearestAccess={`${entryGateInfo.shortLabel} • Gần ${selectedRoom.nearestStairs}`}
+        description={selectedRoom.description}
+        floors={(['ground', 'floor1', 'floor2', 'floor3'] as BuildingFloor[]).map((floorKey) => ({
+          key: floorKey,
+          label: FLOOR_INFO[floorKey].label,
+          shortLabel: FLOOR_INFO[floorKey].code,
+        }))}
+        activeFloorKey={currentFloor}
+        onSelectFloor={(floorKey) => {
+          const fk = floorKey as BuildingFloor;
+          setCurrentFloor(fk);
+          const fallbackRoom = Object.values(TOA_B_ROOMS).find(
+            (r) => r.floor === fk && (activePart === 'master' || r.part === activePart)
+          );
+          if (fallbackRoom) setSelectedRoomId(fallbackRoom.id);
+        }}
+        gates={gateOptions}
+        activeGateId={entryGate}
+        onSelectGate={(gateId) => handleSwitchEntryGate(gateId as BuildingBGateId)}
+        viewMode={viewMode}
+        onToggleViewMode={() => setViewMode((prev) => (prev === 'vector' ? 'image' : 'vector'))}
+        originalImageLabel={`Bản vẽ gốc (${currentOriginalImage.split('/').pop()})`}
+        isFloorMenuOpen={isFloorMenuOpen}
+        setIsFloorMenuOpen={setIsFloorMenuOpen}
+        isSearchOpen={isSearchOpen}
+        setIsSearchOpen={setIsSearchOpen}
+        isBottomExpanded={isBottomExpanded}
+        setIsBottomExpanded={setIsBottomExpanded}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        searchPlaceholder="Tìm số phòng Tòa B (B.003, B.301, Thư viện, WC...)"
+        searchResults={searchResults.map((r) => ({
+          id: r.id,
+          code: r.code,
+          name: r.name,
+          shortBadge: r.shortBadge,
+          floorLabel: r.floorLabel,
+          hintLabel: r.partLabel,
+        }))}
+        selectedRoomId={selectedRoomId}
+        onSelectRoomId={handleSelectRoomById}
+        quickFloorRooms={currentPartRooms.map((r) => ({
+          id: r.id,
+          code: r.code,
+          name: r.name,
+          shortBadge: r.shortBadge,
+          floorLabel: r.floorLabel,
+          hintLabel: r.partLabel,
+        }))}
+        distanceMeters={remainingMeters}
+        etaMinutes={etaMinutes}
+        instructions={activeSteps}
+        isSimulating={isPlaying}
+        onToggleSimulation={handlePrimaryNavigationCta}
+        isLivePdrActive={indoorLive.isLivePdrActive}
+        stepCount={indoorLive.stepCount}
+        isWalkingWrongWay={indoorLive.isWalkingWrongWay}
+        hasArrived={indoorLive.hasArrived}
+        lastAnchoredLabel={indoorLive.lastAnchoredLabel}
+        onToggleLivePdr={() => {
+          setIsPlaying(false);
+          void indoorLive.toggleLivePdr();
+        }}
+        onTriggerManualStep={indoorLive.triggerManualStep}
+        onReAnchorRoom={(rId) => {
+          const r = TOA_B_ROOMS[rId];
+          if (!r) return;
+          indoorLive.reAnchorToPoint(
+            activePart === 'master' ? r.masterCoords.door : r.partCoords.door,
+            r.code
+          );
+        }}
+        onZoomIn={zoomIn}
+        onZoomOut={zoomOut}
+        onRecenter={handleRecenter}
+        onClose={onClose}
+        extraHeaderPill={
+          isCrossWing && activePart === 'master' ? (
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                setIsFloorMenuOpen((prev) => !prev);
-              }}
-              className="bg-white/95 backdrop-blur-md hover:bg-white rounded-full shadow-[0_4px_16px_rgba(15,23,42,0.10)] border border-white/90 px-3.5 py-2 flex items-center gap-1.5 text-[#1A63EB] text-[13px] font-bold active:scale-95 transition"
-            >
-              <Layers className="w-4 h-4 text-[#1A63EB]" strokeWidth={1.5} />
-              <span>{FLOOR_INFO[currentFloor].label}</span>
-              <span className="text-[11px] font-semibold text-slate-400">•</span>
-              <span className="text-[12px] font-extrabold text-emerald-600">
-                {entryGateInfo.shortLabel}
-              </span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 text-[#1A63EB] transition-transform ${
-                  isFloorMenuOpen ? 'rotate-180' : ''
-                }`}
-                strokeWidth={2}
-              />
-            </button>
-
-            {/* Cross-Wing Quick Switch Pill: jump to zoomed target wing anytime */}
-            {isCrossWing && activePart === 'master' && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActivePart(selectedRoom.part);
-                  handleRecenter();
-                }}
-                className="mt-2 bg-amber-50/95 hover:bg-amber-100 backdrop-blur-md text-amber-900 border border-amber-300/80 rounded-full px-3 py-1.5 text-[11px] font-bold shadow-sm flex items-center gap-1.5 active:scale-95 transition cursor-pointer"
-              >
-                <span>Xuyên cánh từ {entryGateInfo.shortLabel} →</span>
-                <span className="underline text-[#1A63EB]">
-                  Zoom {selectedRoom.partLabel.replace(/^Phần \d+\s*/, '')}
-                </span>
-              </button>
-            )}
-
-            {/* Floor, Part & ViewMode Popover Menu */}
-            {isFloorMenuOpen && (
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="absolute top-full left-0 mt-2 w-60 bg-white/98 backdrop-blur-xl rounded-2xl shadow-[0_12px_36px_rgba(15,23,42,0.18)] border border-slate-200/80 p-3 z-40 space-y-3"
-              >
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-1">
-                    Chọn tầng
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {(['ground', 'floor1', 'floor2', 'floor3'] as BuildingFloor[]).map(
-                      (floorKey) => {
-                        const isActive = currentFloor === floorKey;
-                        return (
-                          <button
-                            key={floorKey}
-                            type="button"
-                            onClick={() => {
-                              setCurrentFloor(floorKey);
-                              const fallbackRoom = Object.values(TOA_B_ROOMS).find(
-                                (r) =>
-                                  r.floor === floorKey &&
-                                  (activePart === 'master' || r.part === activePart)
-                              );
-                              if (fallbackRoom) setSelectedRoomId(fallbackRoom.id);
-                            }}
-                            className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-between ${
-                              isActive
-                                ? 'bg-[#1A63EB] text-white shadow-sm'
-                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                            }`}
-                          >
-                            <span>{FLOOR_INFO[floorKey].label}</span>
-                            {isActive && <Check className="w-3.5 h-3.5" strokeWidth={2} />}
-                          </button>
-                        );
-                      }
-                    )}
-                  </div>
-                </div>
-
-                <div className="border-t border-slate-100 pt-2.5">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-1">
-                    Cổng bạn đi vào (điểm xuất phát)
-                  </div>
-                  <div className="space-y-1">
-                    {BUILDING_B_GATE_LIST.map((gate) => {
-                      const isActive = entryGate === gate.id;
-                      return (
-                        <button
-                          key={gate.id}
-                          type="button"
-                          onClick={() => {
-                            handleSwitchEntryGate(gate.id);
-                            setIsFloorMenuOpen(false);
-                          }}
-                          className={`w-full px-2.5 py-1.5 rounded-xl text-xs text-left transition flex items-center justify-between gap-2 ${
-                            isActive
-                              ? 'bg-emerald-50 text-emerald-700 font-bold'
-                              : 'text-slate-700 hover:bg-slate-100 font-medium'
-                          }`}
-                        >
-                          <span className="truncate flex items-center gap-1.5">
-                            <DoorOpen className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-                            <span className="truncate">{gate.name}</span>
-                          </span>
-                          {isActive && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="border-t border-slate-100 pt-2.5">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-1">
-                    Khu vực tòa B
-                  </div>
-                  <div className="space-y-1">
-                    {(
-                      [
-                        { key: 'part1', label: 'Phần 1 (Khối Nam)' },
-                        { key: 'part2', label: 'Phần 2 (Khối Bắc)' },
-                        { key: 'part3', label: 'Phần 3 (Cánh Đông)' },
-                        { key: 'master', label: 'Toàn Cảnh 3 Phần' },
-                      ] as { key: ActivePartSelection; label: string }[]
-                    ).map((item) => {
-                      const isActive = activePart === item.key;
-                      return (
-                        <button
-                          key={item.key}
-                          type="button"
-                          onClick={() => {
-                            setActivePart(item.key);
-                            if (item.key !== 'master') {
-                              const roomInPart = Object.values(TOA_B_ROOMS).find(
-                                (r) => r.floor === currentFloor && r.part === item.key
-                              );
-                              if (roomInPart) setSelectedRoomId(roomInPart.id);
-                            }
-                            setIsFloorMenuOpen(false);
-                          }}
-                          className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-semibold text-left transition flex items-center justify-between ${
-                            isActive
-                              ? 'bg-blue-50 text-[#1A63EB] font-bold'
-                              : 'text-slate-700 hover:bg-slate-100'
-                          }`}
-                        >
-                          <span>{item.label}</span>
-                          {isActive && <Check className="w-3.5 h-3.5" strokeWidth={2} />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="border-t border-slate-100 pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode((prev) => (prev === 'vector' ? 'image' : 'vector'));
-                      setIsFloorMenuOpen(false);
-                    }}
-                    className="w-full px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 transition"
-                  >
-                    {viewMode === 'vector' ? (
-                      <>
-                        <ImageIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
-                        <span>Xem bản vẽ gốc TOAB_2D</span>
-                      </>
-                    ) : (
-                      <>
-                        <MapIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
-                        <span>Về bản đồ Vector 2.5D</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Top-Right Floating Circular Map Controls (Compass, GPS Recenter, Search) */}
-          <div className="pointer-events-auto flex flex-col gap-2.5">
-            {/* Compass Needle Button (Toggles subtle 2.5D tilt) */}
-            <button
-              type="button"
-              onClick={() => setIsTilted((prev) => !prev)}
-              className="w-11 h-11 rounded-full bg-white/95 backdrop-blur-md hover:bg-white shadow-[0_4px_16px_rgba(15,23,42,0.12)] border border-white/90 flex items-center justify-center active:scale-95 transition"
-              title="Xoay hướng la bàn"
-              aria-label="La bàn"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                className="w-5 h-5 transition-transform duration-300"
-                style={{ transform: isTilted ? 'rotate(-14deg)' : 'rotate(0deg)' }}
-              >
-                <polygon points="12,3 15.5,12 8.5,12" fill="#EA4335" />
-                <polygon points="12,21 15.5,12 8.5,12" fill="#CBD5E1" />
-                <circle cx="12" cy="12" r="1.4" fill="#FFFFFF" />
-              </svg>
-            </button>
-
-            {/* Zoom +/- Controls */}
-            <div className="flex flex-col rounded-full bg-white/95 backdrop-blur-md shadow-[0_4px_16px_rgba(15,23,42,0.12)] border border-white/90 overflow-hidden">
-              <button
-                type="button"
-                onClick={zoomIn}
-                className="w-11 h-9 hover:bg-slate-50 flex items-center justify-center text-slate-700 active:scale-95 transition cursor-pointer"
-                title="Phóng to"
-                aria-label="Phóng to bản đồ"
-              >
-                <Plus className="w-4 h-4" strokeWidth={1.5} />
-              </button>
-              <div className="h-px w-6 mx-auto bg-slate-200/80" />
-              <button
-                type="button"
-                onClick={zoomOut}
-                className="w-11 h-9 hover:bg-slate-50 flex items-center justify-center text-slate-700 active:scale-95 transition cursor-pointer"
-                title="Thu nhỏ"
-                aria-label="Thu nhỏ bản đồ"
-              >
-                <Minus className="w-4 h-4" strokeWidth={1.5} />
-              </button>
-            </div>
-
-            {/* GPS Target / Recenter Button */}
-            <button
-              type="button"
-              onClick={handleRecenter}
-              className="w-11 h-11 rounded-full bg-white/95 backdrop-blur-md hover:bg-white shadow-[0_4px_16px_rgba(15,23,42,0.12)] border border-white/90 flex items-center justify-center text-slate-700 active:scale-95 transition"
-              title="Căn giữa vị trí hiện tại"
-              aria-label="Căn giữa bản đồ"
-            >
-              <Crosshair className="w-5 h-5" strokeWidth={1.5} />
-            </button>
-
-            {/* Quick Search Button */}
-            <button
-              type="button"
-              onClick={() => setIsSearchOpen(true)}
-              className="w-11 h-11 rounded-full bg-white/95 backdrop-blur-md hover:bg-white shadow-[0_4px_16px_rgba(15,23,42,0.12)] border border-white/90 flex items-center justify-center text-[#1A63EB] active:scale-95 transition"
-              title="Tìm phòng nhanh"
-              aria-label="Tìm phòng"
-            >
-              <Search className="w-5 h-5" strokeWidth={1.5} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* =====================================================================
-          LAYER 2: COMPACT BOTTOM ROOM HIGHLIGHT CARD
-          ===================================================================== */}
-      <div className="absolute bottom-3 inset-x-3 sm:max-w-[430px] sm:mx-auto z-30">
-        <div className="bg-white/98 backdrop-blur-xl rounded-[28px] shadow-[0_12px_38px_rgba(15,23,42,0.16)] border border-white/90 px-4 pt-2.5 pb-4 transition-all duration-300">
-          {/* Top Drag Handle */}
-          <div
-            onClick={() => setIsBottomExpanded((prev) => !prev)}
-            className="w-10 h-1 rounded-full bg-slate-300 mx-auto mb-3 cursor-pointer"
-          />
-
-          {/* Row 1: Highlighted Room Summary */}
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#1A63EB] text-white flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(26,99,235,0.32)] font-extrabold text-xs">
-              {selectedRoom.shortBadge}
-            </div>
-
-            <div className="flex-1 min-w-0">
-              <div className="text-[17px] font-extrabold text-slate-900 leading-tight tracking-tight truncate">
-                {selectedRoom.name}
-              </div>
-              <div className="text-[12.5px] text-slate-600 truncate mt-0.5">
-                {FLOOR_INFO[selectedRoom.floor].label} • {selectedRoom.partLabel} • Gần{' '}
-                <span className="font-bold text-[#1A63EB]">{selectedRoom.nearestStairs}</span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsBottomExpanded((prev) => !prev)}
-              className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0 transition cursor-pointer"
-              aria-label="Mở rộng danh sách phòng cùng khu"
-            >
-              {isBottomExpanded ? (
-                <ChevronDown className="w-4 h-4" strokeWidth={1.8} />
-              ) : (
-                <ChevronUp className="w-4 h-4" strokeWidth={1.8} />
-              )}
-            </button>
-          </div>
-
-          {/* Expandable Quick Switch Rooms on Current Part */}
-          {isBottomExpanded && (
-            <div className="mt-3 pt-3 border-t border-slate-100 space-y-2.5 max-h-[30vh] overflow-y-auto">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Các phòng khác tại {PART_INFO[selectedRoom.part].label} ({FLOOR_INFO[selectedRoom.floor].label}):
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {currentPartRooms.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => handleSelectRoom(r)}
-                    className={`px-2.5 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
-                      r.id === selectedRoomId
-                        ? 'bg-[#1A63EB] text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    {r.code}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Row 1.5: Live 2D Movement Status & Controls (PDR Steps + Simulator + Zero-Drift Re-Anchor) */}
-          <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-2">
-            {indoorLive.isWalkingWrongWay && (
-              <div className="rounded-xl bg-amber-50 border border-amber-300 px-3 py-1.5 text-[11.5px] font-bold text-amber-800 flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" strokeWidth={1.8} />
-                <span>Bạn đang đi ngược hướng phòng đích — Hãy quay đầu lại!</span>
-              </div>
-            )}
-
-            {indoorLive.hasArrived && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-300 px-3 py-1.5 text-[11.5px] font-bold text-emerald-800 flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600" strokeWidth={2} />
-                <span>Đã tới trước cửa {selectedRoom.code}!</span>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between gap-1.5 text-[11px]">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold">
-                  <Footprints className="w-3 h-3" strokeWidth={1.6} />
-                  Còn {remainingMeters}m (~{etaMinutes}p)
-                </span>
-                {indoorLive.isLivePdrActive && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">
-                    PDR: {indoorLive.stepCount} bước
-                  </span>
-                )}
-                {indoorLive.lastAnchoredLabel && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">
-                    Neo: {indoorLive.lastAnchoredLabel}
-                  </span>
-                )}
-              </div>
-
-              {indoorLive.isLivePdrActive && (
-                <button
-                  type="button"
-                  onClick={indoorLive.triggerManualStep}
-                  className="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer shrink-0"
-                  title="Mô phỏng 1 bước chân (+0.68m) khi kiểm thử trên máy tính"
-                >
-                  +1 bước
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsPlaying(false);
-                  void indoorLive.toggleLivePdr();
-                }}
-                className={`py-2 px-2 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer ${
-                  indoorLive.isLivePdrActive
-                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
-                    : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
-                }`}
-                title="Đếm bước chân thực tế + La bàn để chấm xanh chạy theo bạn trong hành lang"
-              >
-                <Footprints className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
-                <span className="truncate">
-                  {indoorLive.isLivePdrActive ? 'Đang đếm bước' : 'Bước chân thật'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handlePrimaryNavigationCta}
-                className={`py-2 px-2 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer ${
-                  isPlaying
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200'
-                }`}
-                title="Chạy mô phỏng chấm xanh di chuyển dọc hành lang 2D"
-              >
-                {isPlaying ? (
-                  <>
-                    <Pause className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
-                    <span>Tạm dừng</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
-                    <span>Đi thử 2D</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowReAnchorPicker((prev) => !prev)}
-                className={`py-2 px-2 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer ${
-                  showReAnchorPicker
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800'
-                }`}
-                title="Chốt lại vị trí 0m bằng biển phòng bạn vừa đi ngang qua"
-              >
-                <LocateFixed className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
-                <span className="truncate">Chốt biển phòng</span>
-              </button>
-            </div>
-
-            {showReAnchorPicker && (
-              <div className="rounded-2xl bg-slate-50 border border-slate-200 p-2.5 space-y-1.5">
-                <div className="text-[10.5px] font-bold text-slate-600">
-                  Chạm biển phòng bạn đang đứng trước mặt để chốt sai số 0m:
-                </div>
-                <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
-                  {currentPartRooms.map((r) => (
-                    <button
-                      key={`anchor-${r.id}`}
-                      type="button"
-                      onClick={() => {
-                        const pt =
-                          activePart === 'master' ? r.masterCoords.door : r.partCoords.door;
-                        indoorLive.reAnchorToPoint(pt, r.code);
-                        setShowReAnchorPicker(false);
-                      }}
-                      className="px-2 py-1 rounded-lg bg-white hover:bg-blue-600 hover:text-white border border-slate-200 text-[11px] font-bold text-slate-800 transition cursor-pointer"
-                    >
-                      {r.code}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Row 2: Action Buttons (Switch Master <-> Wing Zoom & Search Another Room) */}
-          <div className="grid grid-cols-2 gap-2 mt-3.5">
-            <button
-              type="button"
-              onClick={() => {
-                setActivePart((prev) => (prev === 'master' ? selectedRoom.part : 'master'));
+                setActivePart(selectedRoom.part);
                 handleRecenter();
               }}
-              className="py-3 px-3 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="h-8 bg-amber-50/95 hover:bg-amber-100 backdrop-blur-md text-amber-900 border border-amber-300/80 rounded-full px-2.5 text-[11px] font-bold shadow-sm flex items-center gap-1 active:scale-95 transition cursor-pointer"
             >
-              <MapIcon className="w-4 h-4 text-[#1A63EB]" strokeWidth={1.5} />
-              <span className="truncate">
-                {activePart === 'master' ? `Zoom ${selectedRoom.partLabel.replace(/^Phần \d+\s*/, '')}` : 'Xem toàn cảnh 3 khối'}
-              </span>
+              <span>Zoom {selectedRoom.partLabel.replace(/^Phần \d+\s*/, '')}</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => setIsSearchOpen(true)}
-              className="py-3 px-3 rounded-full bg-[#1A63EB] hover:bg-[#1554CC] active:scale-[0.98] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-[0_6px_18px_rgba(26,99,235,0.3)] transition cursor-pointer"
-            >
-              <Search className="w-4 h-4" strokeWidth={1.8} />
-              <span>Tìm phòng khác</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* =====================================================================
-          LAYER 3: FULL-WIDTH MOBILE ROOM SEARCH & QUICK PICKER OVERLAY
-          ===================================================================== */}
-      {isSearchOpen && (
-        <div className="absolute inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
-          <div className="w-full sm:max-w-[420px] max-h-[82dvh] bg-white rounded-[28px] shadow-2xl flex flex-col overflow-hidden">
-            {/* Search Input Header */}
-            <div className="p-3.5 border-b border-slate-100 flex items-center gap-2.5">
-              <div className="flex-1 relative flex items-center">
-                <Search
-                  className="absolute left-3.5 w-4 h-4 text-slate-400 pointer-events-none"
-                  strokeWidth={1.5}
-                />
-                <input
-                  type="text"
-                  autoFocus
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm số phòng (B.003, B.301, Thư viện, WC...)"
-                  className="w-full pl-10 pr-8 py-2.5 rounded-full bg-slate-100 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1A63EB]"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-3 text-slate-400 hover:text-slate-600"
-                  >
-                    <X className="w-4 h-4" strokeWidth={1.5} />
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSearchOpen(false)}
-                className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0"
-              >
-                <X className="w-4 h-4" strokeWidth={1.5} />
-              </button>
+          ) : null
+        }
+        extraMenuSection={
+          <div className="border-t border-[#E5DDD3] pt-2.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#7A736B] mb-1.5 px-1">
+              Khu vực tòa B
             </div>
-
-            {/* Quick Floor Filter Strip */}
-            <div className="px-3.5 py-2.5 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto">
-              {(['ground', 'floor1', 'floor2', 'floor3'] as BuildingFloor[]).map(
-                (floorKey) => (
+            <div className="space-y-1">
+              {(
+                [
+                  { key: 'part1', label: 'Phần 1 (Khối Nam)' },
+                  { key: 'part2', label: 'Phần 2 (Khối Bắc)' },
+                  { key: 'part3', label: 'Phần 3 (Cánh Đông)' },
+                  { key: 'master', label: 'Toàn Cảnh 3 Phần' },
+                ] as { key: ActivePartSelection; label: string }[]
+              ).map((item) => {
+                const isActive = activePart === item.key;
+                return (
                   <button
-                    key={floorKey}
+                    key={item.key}
                     type="button"
-                    onClick={() => setCurrentFloor(floorKey)}
-                    className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap transition ${
-                      currentFloor === floorKey
-                        ? 'bg-[#1A63EB] text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    onClick={() => {
+                      setActivePart(item.key);
+                      if (item.key !== 'master') {
+                        const roomInPart = Object.values(TOA_B_ROOMS).find(
+                          (r) => r.floor === currentFloor && r.part === item.key
+                        );
+                        if (roomInPart) setSelectedRoomId(roomInPart.id);
+                      }
+                      setIsFloorMenuOpen(false);
+                    }}
+                    className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-semibold text-left transition flex items-center justify-between cursor-pointer ${
+                      isActive
+                        ? 'bg-[#0F4C5C] text-white font-bold'
+                        : 'bg-[#F3EFEA] text-[#4A4540] hover:bg-[#E8E0D5]'
                     }`}
                   >
-                    {FLOOR_INFO[floorKey].label}
+                    <span>{item.label}</span>
+                    {isActive && <Check className="w-3.5 h-3.5" strokeWidth={1.5} />}
                   </button>
-                )
-              )}
-            </div>
-
-            {/* Room Results List */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
-              {searchResults.length === 0 ? (
-                <div className="py-10 text-center text-sm text-slate-400">
-                  Không tìm thấy phòng phù hợp với &ldquo;{searchQuery}&rdquo;
-                </div>
-              ) : (
-                searchResults.map((room) => {
-                  const isCurrent = room.id === selectedRoomId;
-                  return (
-                    <button
-                      key={room.id}
-                      type="button"
-                      onClick={() => handleSelectRoom(room)}
-                      className={`w-full px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-3 text-left transition ${
-                        isCurrent
-                          ? 'bg-blue-50 border border-blue-200'
-                          : 'hover:bg-slate-50 border border-transparent'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
-                            isCurrent
-                              ? 'bg-[#1A63EB] text-white'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          <MapPin className="w-4 h-4" strokeWidth={1.5} />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-sm font-bold text-slate-900 truncate">
-                            {room.name}
-                          </div>
-                          <div className="text-[11px] text-slate-500 truncate">
-                            {room.floorLabel} • {room.partLabel}
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold font-mono shrink-0 ${
-                          isCurrent
-                            ? 'bg-[#1A63EB] text-white'
-                            : 'bg-slate-100 text-slate-700'
-                        }`}
-                      >
-                        {room.shortBadge}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
+                );
+              })}
             </div>
           </div>
-        </div>
-      )}
+        }
+        extraFooterAction={
+          <button
+            type="button"
+            onClick={() => {
+              setActivePart((prev) => (prev === 'master' ? selectedRoom.part : 'master'));
+              handleRecenter();
+            }}
+            className="h-9 px-2.5 rounded-xl bg-[#F3EFEA] hover:bg-[#E8E0D5] text-[#4A4540] font-bold text-[11px] flex items-center gap-1 transition cursor-pointer shrink-0"
+            title="Chuyển giữa Toàn cảnh 3 phần và Zoom khu vực"
+          >
+            <MapIcon className="w-3.5 h-3.5 text-[#0F4C5C] shrink-0" strokeWidth={1.5} />
+            <span className="truncate">
+              {activePart === 'master'
+                ? `Zoom ${selectedRoom.partLabel.replace(/^Phần \d+\s*/, '')}`
+                : 'Toàn cảnh'}
+            </span>
+          </button>
+        }
+      />
     </div>
   );
 }

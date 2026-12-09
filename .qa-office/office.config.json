@@ -1,0 +1,40 @@
+{
+  "officeName": "3DMapUTH Virtual QA Office",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "workingHours": {
+    "workDays": [1, 2, 3, 4, 5],
+    "standupTime": "08:00",
+    "workStartTime": "08:30",
+    "lunchBreak": {
+      "start": "11:30",
+      "end": "13:00"
+    },
+    "workEndTime": "17:00",
+    "checkoutTime": "17:30",
+    "cycleIntervalMinutes": 120
+  },
+  "guardrails": {
+    "readOnlyPaths": ["src/", "prisma/", "public/", "next.config.ts", "tsconfig.json"],
+    "writablePaths": ["tests/", ".qa-office/", "vitest.config.ts", "playwright.config.ts"],
+    "maxRetriesPerCase": 3,
+    "neverAutoFixSourceCode": true,
+    "strictAuditLog": true
+  },
+  "suites": {
+    "unitAndIntegration": "npm run test:coverage",
+    "unitOnly": "npm run test:unit",
+    "integrationOnly": "npm run test:integration",
+    "e2e": "npm run test:e2e",
+    "typecheck": "npx tsc --noEmit",
+    "lint": "npm run lint -- --quiet"
+  },
+  "paths": {
+    "plansDir": ".qa-office/plans",
+    "reportsDir": ".qa-office/reports",
+    "logsDir": ".qa-office/logs",
+    "stateFile": ".qa-office/state.json",
+    "coverageSummary": "coverage/coverage-summary.json",
+    "vitestJson": ".qa-office/logs/latest-vitest.json",
+    "playwrightJson": ".qa-office/logs/latest-playwright.json"
+  }
+}

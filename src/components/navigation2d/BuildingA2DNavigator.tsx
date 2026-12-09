@@ -11,21 +11,16 @@ import {
   getRoomAByCode,
   searchRoomsA,
 } from '@/data/buildingA2dData';
-import { useMapPinchZoom } from '@/hooks/useMapPinchZoom';
 import {
-  Search,
-  X,
-  Layers,
-  ChevronDown,
-  ChevronUp,
-  Crosshair,
-  MapPin,
-  Image as ImageIcon,
-  Map as MapIcon,
-  Check,
-  Plus,
-  Minus,
-} from 'lucide-react';
+  BUILDING_A_GATES,
+  UTH_2D_TOKENS,
+  computeRouteBuildingA,
+} from '@/lib/navigation2d/indoor2dRouting';
+import { useMapPinchZoom } from '@/hooks/useMapPinchZoom';
+import { useIndoorLiveNavigation } from '@/hooks/useIndoorLiveNavigation';
+import { useIndoorWalkSimulator } from '@/hooks/useIndoorWalkSimulator';
+import { IndoorLiveTrackingLayer } from '@/components/navigation2d/IndoorLiveTrackingLayer';
+import { Indoor2DChrome } from '@/components/navigation2d/Indoor2DChrome';
 
 export interface BuildingA2DNavigatorProps {
   onClose?: () => void;
@@ -36,8 +31,8 @@ export interface BuildingA2DNavigatorProps {
 type ViewMode = 'vector' | 'image';
 
 // ============================================================================
-// Building A (2 Floors: Ground & Floor 1) Clean 2D Room Highlight
-// Matching Building B, C, D, E & F's mobile-first Apple/Google Maps style.
+// Building A (2 Floors: Ground & Floor 1) Warm Minimalist 2D Wayfinding
+// Upgraded to UTH 2D Design System (Chuẩn Tòa K) + 4 Gates + Live 2D Routing.
 // ============================================================================
 
 export function BuildingA2DNavigator({
@@ -51,6 +46,7 @@ export function BuildingA2DNavigator({
 
   const [selectedRoomId, setSelectedRoomId] = useState<string>(initialRoom.id);
   const [currentFloor, setCurrentFloor] = useState<BuildingAFloor>(initialRoom.floor);
+  const [activeGateId, setActiveGateId] = useState<string>(BUILDING_A_GATES[0].id);
   const [viewMode, setViewMode] = useState<ViewMode>('vector');
 
   const [isFloorMenuOpen, setIsFloorMenuOpen] = useState<boolean>(false);
@@ -68,9 +64,29 @@ export function BuildingA2DNavigator({
     bindHandlers,
   } = useMapPinchZoom({ minZoom: 0.65, maxZoom: 3.2, initialZoom: 1 });
 
+  const { isPlaying, simProgress, setSimProgress, toggleSimulation, resetProgress } =
+    useIndoorWalkSimulator(0.08, 7000);
+
   const selectedRoom: RoomAInfo = useMemo(() => {
     return TOA_A_ROOMS[selectedRoomId] ?? initialRoom;
   }, [selectedRoomId, initialRoom]);
+
+  const activeGate = useMemo(() => {
+    return BUILDING_A_GATES.find((g) => g.id === activeGateId) ?? BUILDING_A_GATES[0];
+  }, [activeGateId]);
+
+  const computedRoute = useMemo(() => {
+    return computeRouteBuildingA(activeGate, selectedRoom);
+  }, [activeGate, selectedRoom]);
+
+  const indoorLive = useIndoorLiveNavigation({
+    buildingCode: 'toa_a',
+    waypoints: computedRoute.waypoints,
+    totalRouteMeters: computedRoute.distanceMeters,
+    targetRoomLabel: selectedRoom.code,
+    progress: simProgress,
+    onProgressChange: setSimProgress,
+  });
 
   const currentFloorRooms = useMemo(() => {
     return Object.values(TOA_A_ROOMS).filter((r) => r.floor === currentFloor);
@@ -78,43 +94,68 @@ export function BuildingA2DNavigator({
 
   const searchResults = useMemo(() => {
     const trimmed = searchQuery.trim();
-    if (!trimmed) return currentFloorRooms;
-    return searchRoomsA(trimmed).slice(0, 18);
+    const list = trimmed ? searchRoomsA(trimmed).slice(0, 18) : currentFloorRooms;
+    return list.map((r) => ({
+      id: r.id,
+      code: r.code,
+      name: r.name,
+      shortBadge: r.code,
+      floorLabel: r.floorLabel,
+      hintLabel: r.nearestAccess,
+    }));
   }, [searchQuery, currentFloorRooms]);
 
-  const handleSelectRoom = useCallback(
-    (room: RoomAInfo) => {
+  const quickFloorRooms = useMemo(
+    () =>
+      currentFloorRooms
+        .filter((r) => r.category !== 'stairs')
+        .map((r) => ({
+          id: r.id,
+          code: r.code,
+          name: r.name,
+          shortBadge: r.code,
+          floorLabel: r.floorLabel,
+          hintLabel: r.nearestAccess,
+        })),
+    [currentFloorRooms]
+  );
+
+  const handleSelectRoomById = useCallback(
+    (roomId: string) => {
+      const room = TOA_A_ROOMS[roomId];
+      if (!room) return;
       setSelectedRoomId(room.id);
       setCurrentFloor(room.floor);
-      setIsSearchOpen(false);
       setIsFloorMenuOpen(false);
-      setSearchQuery('');
+      resetProgress(0.08);
       handleRecenter();
     },
-    [handleRecenter]
+    [handleRecenter, resetProgress]
   );
 
   const handleSelectFloor = useCallback(
-    (floorKey: BuildingAFloor) => {
-      setCurrentFloor(floorKey);
-      const roomsOnFloor = Object.values(TOA_A_ROOMS).filter((r) => r.floor === floorKey);
+    (floorKey: string) => {
+      const typedFloor = floorKey as BuildingAFloor;
+      setCurrentFloor(typedFloor);
+      const roomsOnFloor = Object.values(TOA_A_ROOMS).filter((r) => r.floor === typedFloor);
       const preferred =
         roomsOnFloor.find((r) => r.category !== 'stairs' && r.category !== 'restroom') ??
         roomsOnFloor[0];
       if (preferred) {
         setSelectedRoomId(preferred.id);
       }
+      resetProgress(0.08);
       handleRecenter();
     },
-    [handleRecenter]
+    [handleRecenter, resetProgress]
   );
 
   const isGround = currentFloor === 'ground';
   const currentOriginalImage = FLOOR_A_IMAGE_MAP[currentFloor];
 
   return (
-    <div className="relative w-full h-[100dvh] sm:h-full overflow-hidden bg-[#EEF5FB] select-none font-sans text-slate-900">
-      {/* LAYER 0: FULL-BLEED INTERACTIVE 2D MAP CANVAS */}
+    <div className="relative w-full h-[100dvh] sm:h-full overflow-hidden bg-[#FAF7F2] select-none font-sans text-[#1A1817]">
+      {/* LAYER 0: FULL-BLEED WARM MINIMALIST 2D CANVAS (Unobstructed Middle Viewport) */}
       <div
         className={`absolute inset-0 w-full h-full touch-none ${
           isDragging ? 'cursor-grabbing' : 'cursor-grab'
@@ -124,6 +165,7 @@ export function BuildingA2DNavigator({
           if (isFloorMenuOpen) setIsFloorMenuOpen(false);
         }}
       >
+        {/* Subtle Warm Drafting Paper Grid */}
         <svg
           className="absolute inset-0 w-full h-full pointer-events-none"
           viewBox="0 0 600 1000"
@@ -131,244 +173,276 @@ export function BuildingA2DNavigator({
           aria-hidden="true"
         >
           <defs>
-            <linearGradient id="toaABgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#E6F1FC" />
-              <stop offset="45%" stopColor="#F2F7FC" />
-              <stop offset="100%" stopColor="#F8FAFC" />
-            </linearGradient>
+            <pattern id="draftGridA" width="32" height="32" patternUnits="userSpaceOnUse">
+              <path
+                d="M 32 0 L 0 0 0 32"
+                fill="none"
+                stroke="#EAE3D8"
+                strokeWidth="0.9"
+              />
+            </pattern>
           </defs>
-          <rect width="600" height="1000" fill="url(#toaABgGrad)" />
+          <rect width="600" height="1000" fill="#FAF7F2" />
+          <rect width="600" height="1000" fill="url(#draftGridA)" />
         </svg>
 
         <div
-          className="w-full h-full flex items-center justify-center px-3 pb-24 pt-20"
+          className="w-full h-full flex items-center justify-center pl-3 pr-12 sm:px-14 pt-[108px] pb-[118px]"
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             transition: isDragging ? 'none' : 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
           {viewMode === 'vector' ? (
-            <div className="w-full max-w-[1000px] flex items-center justify-center">
+            <div className="w-full h-full max-w-[1000px] flex items-center justify-center">
               <svg
-                viewBox="0 0 1140 520"
-                className="w-full h-auto max-h-[58vh] overflow-visible"
+                viewBox="0 -16 1140 560"
+                className="w-full h-full max-w-full max-h-full overflow-visible"
                 style={{
-                  filter: 'drop-shadow(0 14px 22px rgba(30, 41, 59, 0.2))',
+                  filter: 'drop-shadow(0 12px 22px rgba(74, 69, 64, 0.16))',
                 }}
               >
                 <defs>
-                  <filter id="roomHighlightGlowA" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow
-                      dx="0"
-                      dy="3"
-                      stdDeviation="4"
-                      floodColor="#1A63EB"
-                      floodOpacity="0.4"
+                  <pattern
+                    id="stairStripesA"
+                    width="8"
+                    height="8"
+                    patternUnits="userSpaceOnUse"
+                    patternTransform="rotate(0)"
+                  >
+                    <rect width="8" height="8" fill={UTH_2D_TOKENS.stairBg} />
+                    <line
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="8"
+                      stroke={UTH_2D_TOKENS.stairStripe}
+                      strokeWidth="3"
                     />
-                  </filter>
+                  </pattern>
                   <filter id="pinShadowA" x="-40%" y="-20%" width="180%" height="180%">
                     <feDropShadow
                       dx="0"
-                      dy="4"
-                      stdDeviation="3"
-                      floodColor="#0F172A"
-                      floodOpacity="0.32"
+                      dy="3"
+                      stdDeviation="2.5"
+                      floodColor="#1A1817"
+                      floodOpacity="0.28"
                     />
                   </filter>
                 </defs>
 
-                {/* 3-Section Symmetrical Footprint of Building A */}
-                {/* Left Wing */}
+                {/* Warm Minimalist 3-Section Building A Footprint */}
                 <rect
                   x="22"
                   y="122"
                   width="358"
                   height="256"
                   rx="6"
-                  fill="#FFFFFF"
-                  stroke="#1E293B"
-                  strokeWidth="6"
+                  fill={UTH_2D_TOKENS.bgCorridor}
+                  stroke={UTH_2D_TOKENS.borderWall}
+                  strokeWidth="4.5"
                 />
-                {/* Central Lobby / Auditorium */}
                 <rect
                   x="380"
                   y="44"
                   width="360"
                   height="412"
                   rx="8"
-                  fill="#FFFFFF"
-                  stroke="#1E293B"
-                  strokeWidth="6"
+                  fill={UTH_2D_TOKENS.bgCorridor}
+                  stroke={UTH_2D_TOKENS.borderWall}
+                  strokeWidth="4.5"
                 />
-                {/* Right Wing */}
                 <rect
                   x="740"
                   y="122"
                   width="378"
                   height="256"
                   rx="6"
-                  fill="#FFFFFF"
-                  stroke="#1E293B"
-                  strokeWidth="6"
+                  fill={UTH_2D_TOKENS.bgCorridor}
+                  stroke={UTH_2D_TOKENS.borderWall}
+                  strokeWidth="4.5"
                 />
 
-                {/* Ground Floor 4 Entrances (marked red in user screenshot) */}
+                {/* Seamless corridor bridge openings between wings & central lobby */}
+                <rect x="374" y="218" width="12" height="60" fill={UTH_2D_TOKENS.bgCorridor} />
+                <rect x="734" y="218" width="12" height="60" fill={UTH_2D_TOKENS.bgCorridor} />
+
+                {/* Ground Floor Interactive 4 Entrances */}
                 {isGround && (
-                  <g pointerEvents="none">
-                    {/* CỔNG 1: Top-Left of Central Lobby */}
-                    <rect x="438" y="38" width="48" height="12" fill="#EEF5FB" />
-                    <g transform="translate(462, 22)">
-                      <path
-                        d="M 0 -10 L 0 18 M -7 10 L 0 18 L 7 10"
-                        fill="none"
-                        stroke="#10B981"
-                        strokeWidth="4"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                      <rect x="-42" y="-36" width="84" height="24" rx="12" fill="#10B981" />
-                      <text x="0" y="-20" fill="#FFFFFF" fontSize="11.5" fontWeight="800" textAnchor="middle">
-                        CỔNG 1
-                      </text>
-                    </g>
+                  <g>
+                    {[
+                      { id: 'a_gate_1', x: 462, y: 22, label: 'CỔNG 1', top: true },
+                      { id: 'a_gate_2', x: 658, y: 22, label: 'CỔNG 2', top: true },
+                      { id: 'a_gate_3', x: 468, y: 476, label: 'CỔNG 3', top: false },
+                      { id: 'a_gate_4', x: 652, y: 476, label: 'CỔNG 4', top: false },
+                    ].map((g) => {
+                      const isGateActive = activeGateId === g.id;
+                      const wallCutY = g.top ? 39 : 451;
+                      return (
+                        <g
+                          key={g.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveGateId(g.id);
+                            resetProgress(0.08);
+                          }}
+                          className="cursor-pointer"
+                        >
+                          <rect
+                            x={g.x - 24}
+                            y={wallCutY}
+                            width="48"
+                            height="10"
+                            fill={UTH_2D_TOKENS.bgCanvas}
+                          />
+                          <g transform={`translate(${g.x}, ${g.y})`}>
+                            <path
+                              d={
+                                g.top
+                                  ? 'M 0 -8 L 0 18 M -6 11 L 0 18 L 6 11'
+                                  : 'M 0 10 L 0 -16 M -6 -9 L 0 -16 L 6 -9'
+                              }
+                              fill="none"
+                              stroke={isGateActive ? UTH_2D_TOKENS.routeTeal : '#7A736B'}
+                              strokeWidth="3.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                            <rect
+                              x="-42"
+                              y={g.top ? -34 : 16}
+                              width="84"
+                              height="24"
+                              rx="12"
+                              fill={isGateActive ? UTH_2D_TOKENS.routeTeal : '#FFFFFF'}
+                              stroke={UTH_2D_TOKENS.routeTeal}
+                              strokeWidth="2"
+                            />
+                            <text
+                              x="0"
+                              y={g.top ? -18 : 32}
+                              fill={isGateActive ? '#FFFFFF' : UTH_2D_TOKENS.routeTeal}
+                              fontSize="11"
+                              fontWeight="800"
+                              textAnchor="middle"
+                            >
+                              {g.label}
+                            </text>
+                          </g>
+                        </g>
+                      );
+                    })}
 
-                    {/* CỔNG 2: Top-Right of Central Lobby */}
-                    <rect x="634" y="38" width="48" height="12" fill="#EEF5FB" />
-                    <g transform="translate(658, 22)">
-                      <path
-                        d="M 0 -10 L 0 18 M -7 10 L 0 18 L 7 10"
-                        fill="none"
-                        stroke="#10B981"
-                        strokeWidth="4"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                      <rect x="-42" y="-36" width="84" height="24" rx="12" fill="#10B981" />
-                      <text x="0" y="-20" fill="#FFFFFF" fontSize="11.5" fontWeight="800" textAnchor="middle">
-                        CỔNG 2
-                      </text>
-                    </g>
-
-                    {/* CỔNG 3: Bottom-Left of Central Lobby */}
-                    <rect x="438" y="450" width="60" height="12" fill="#EEF5FB" />
-                    <g transform="translate(468, 476)">
-                      <path
-                        d="M 0 12 L 0 -16 M -7 -8 L 0 -16 L 7 -8"
-                        fill="none"
-                        stroke="#10B981"
-                        strokeWidth="4"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                      <rect x="-42" y="16" width="84" height="24" rx="12" fill="#10B981" />
-                      <text x="0" y="32" fill="#FFFFFF" fontSize="11.5" fontWeight="800" textAnchor="middle">
-                        CỔNG 3
-                      </text>
-                    </g>
-
-                    {/* CỔNG 4: Bottom-Right of Central Lobby */}
-                    <rect x="622" y="450" width="60" height="12" fill="#EEF5FB" />
-                    <g transform="translate(652, 476)">
-                      <path
-                        d="M 0 12 L 0 -16 M -7 -8 L 0 -16 L 7 -8"
-                        fill="none"
-                        stroke="#10B981"
-                        strokeWidth="4"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                      <rect x="-42" y="16" width="84" height="24" rx="12" fill="#10B981" />
-                      <text x="0" y="32" fill="#FFFFFF" fontSize="11.5" fontWeight="800" textAnchor="middle">
-                        CỔNG 4
-                      </text>
-                    </g>
-
-                    {/* Lobby subtle label */}
                     <text
                       x="560"
-                      y="285"
-                      fill="#94A3B8"
-                      fontSize="16"
+                      y="286"
+                      fill="#8E867D"
+                      fontSize="14"
                       fontWeight="800"
                       letterSpacing="2"
                       textAnchor="middle"
+                      pointerEvents="none"
                     >
                       SẢNH CHÍNH TÒA A
                     </text>
                   </g>
                 )}
 
-                {/* Render All Rooms & Facilities */}
+                {!isGround && (
+                  <text
+                    x="560"
+                    y="255"
+                    fill="#8E867D"
+                    fontSize="13"
+                    fontWeight="700"
+                    letterSpacing="2"
+                    textAnchor="middle"
+                    pointerEvents="none"
+                  >
+                    HÀNH LANG TẦNG 1 TÒA A
+                  </text>
+                )}
+
+                {/* Render All Rooms & Facilities in Warm Minimalist Palette */}
                 {currentFloorRooms.map((room) => {
                   const isSelected = room.id === selectedRoomId;
                   const { x, y, width, height } = room.coords;
                   const isStairs = room.category === 'stairs';
                   const isWc = room.category === 'restroom';
+                  const isOffice = room.category === 'office';
                   const isHall = room.category === 'hall';
 
                   const fillColor = isStairs
-                    ? '#0F172A'
+                    ? 'url(#stairStripesA)'
                     : isSelected
-                    ? '#B8DFFF'
+                    ? UTH_2D_TOKENS.roomActive
                     : isWc
-                    ? '#D1E4EE'
+                    ? UTH_2D_TOKENS.wcBg
+                    : isOffice
+                    ? '#DFC99F'
                     : isHall
-                    ? '#DBEAFE'
-                    : '#CFDCEB';
+                    ? '#EFE5D4'
+                    : UTH_2D_TOKENS.roomPrimary;
 
                   return (
                     <g
                       key={room.id}
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleSelectRoom(room);
+                        handleSelectRoomById(room.id);
                       }}
-                      className="cursor-pointer transition-all"
+                      className="cursor-pointer"
                     >
                       <rect
                         x={x}
                         y={y}
                         width={width}
                         height={height}
-                        rx={isStairs ? 6 : 4}
+                        rx={isStairs ? 6 : 3}
                         fill={fillColor}
-                        stroke={isSelected ? '#1A63EB' : '#334155'}
-                        strokeWidth={isSelected ? 4.5 : 2.5}
-                        filter={isSelected ? 'url(#roomHighlightGlowA)' : undefined}
+                        stroke={isSelected ? UTH_2D_TOKENS.routeTeal : UTH_2D_TOKENS.borderWall}
+                        strokeWidth={isSelected ? 4 : 3}
+                        strokeDasharray={isSelected ? '6,3' : undefined}
+                        className="transition-colors duration-200"
                       />
 
-                      {isStairs ? (
-                        <g transform={`translate(${x + width / 2 - 14}, ${y + height / 2 - 13})`}>
+                      {/* Staircase Zigzag Icon + Label */}
+                      {isStairs && (
+                        <g
+                          transform={`translate(${x + width / 2}, ${y + height / 2})`}
+                          pointerEvents="none"
+                        >
                           <path
-                            d="M 2 22 L 9 22 L 9 16 L 16 16 L 16 10 L 23 10 L 23 4 L 28 4"
+                            d="M -12 10 L -5 10 L -5 3 L 2 3 L 2 -4 L 9 -4 L 9 -11 L 14 -11"
                             fill="none"
                             stroke="#FFFFFF"
-                            strokeWidth="2.8"
+                            strokeWidth="2.6"
                             strokeLinecap="round"
                             strokeLinejoin="round"
                           />
+                          <text
+                            x="0"
+                            y="22"
+                            fill="#FFFFFF"
+                            fontSize="9.5"
+                            fontWeight="800"
+                            textAnchor="middle"
+                          >
+                            {room.code}
+                          </text>
                         </g>
-                      ) : room.id === 'a_0_truc' ? (
-                        <text
-                          x={x + width / 2}
-                          y={y + height / 2 - 2}
-                          fill={isSelected ? '#1E3A8A' : '#0F172A'}
-                          fontSize="10"
-                          fontWeight="800"
-                          textAnchor="middle"
-                        >
-                          <tspan x={x + width / 2} dy="0">Phòng</tspan>
-                          <tspan x={x + width / 2} dy="12">thường</tspan>
-                          <tspan x={x + width / 2} dy="12">trực</tspan>
-                        </text>
-                      ) : (
+                      )}
+
+                      {/* Room / Office / WC Labels */}
+                      {!isStairs && (
                         <text
                           x={x + width / 2}
                           y={y + height / 2 + 5}
-                          fill={isSelected ? '#1E3A8A' : '#0F172A'}
-                          fontSize={width >= 260 ? '18' : width >= 110 ? '15' : '11.5'}
+                          fill={isWc ? '#1A1817' : UTH_2D_TOKENS.textDark}
+                          fontSize={width >= 260 ? '17' : width >= 110 ? '14' : '11'}
                           fontWeight="800"
                           textAnchor="middle"
+                          pointerEvents="none"
                         >
                           {room.shortBadge}
                         </text>
@@ -377,34 +451,65 @@ export function BuildingA2DNavigator({
                   );
                 })}
 
-                {/* Red Map Pin on Selected Room */}
-                {selectedRoom && selectedRoom.floor === currentFloor && (
-                  <g
-                    transform={`translate(${selectedRoom.coords.x + selectedRoom.coords.width / 2}, ${
-                      selectedRoom.coords.y + Math.min(34, selectedRoom.coords.height * 0.35)
-                    })`}
-                    filter="url(#pinShadowA)"
-                    pointerEvents="none"
-                  >
+                {/* Deep Teal 2D Route Overlay + Directional Arrows + Live Avatar Pin */}
+                {selectedRoom.floor === currentFloor && (
+                  <g pointerEvents="none">
                     <path
-                      d="M 0 0 C -11 -14 -16 -22 -16 -30 C -16 -39 -9 -46 0 -46 C 9 -46 16 -39 16 -30 C 16 -22 11 -14 0 0 Z"
-                      fill="#EF4444"
-                      stroke="#FFFFFF"
-                      strokeWidth="3"
+                      d={computedRoute.pathD}
+                      fill="none"
+                      stroke={UTH_2D_TOKENS.routeTeal}
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity="0.32"
                     />
-                    <circle cx="0" cy="-30" r="6" fill="#FFFFFF" />
+
+                    {computedRoute.arrowMarkers.map((arr, idx) => (
+                      <g
+                        key={`arr-a-${idx}`}
+                        transform={`translate(${arr.x}, ${arr.y}) rotate(${arr.angleDeg})`}
+                      >
+                        <polygon points="7,0 -4,-5 -4,5" fill={UTH_2D_TOKENS.routeTeal} />
+                      </g>
+                    ))}
+
+                    <IndoorLiveTrackingLayer
+                      visible
+                      completedPathD={indoorLive.completedPathD}
+                      remainingPathD={indoorLive.remainingPathD}
+                      userPoint={indoorLive.userPoint}
+                      headingDeg={indoorLive.displaySvgHeadingDeg}
+                      isWalkingWrongWay={indoorLive.isWalkingWrongWay}
+                      scale={0.95}
+                    />
+
+                    {/* Destination Pin */}
+                    <g
+                      transform={`translate(${selectedRoom.coords.x + selectedRoom.coords.width / 2}, ${
+                        selectedRoom.coords.y + Math.min(34, selectedRoom.coords.height * 0.35)
+                      })`}
+                      filter="url(#pinShadowA)"
+                    >
+                      <path
+                        d="M 0 0 C -11 -14 -16 -22 -16 -30 C -16 -39 -9 -46 0 -46 C 9 -46 16 -39 16 -30 C 16 -22 11 -14 0 0 Z"
+                        fill="#D9381E"
+                        stroke="#FFFFFF"
+                        strokeWidth="2.5"
+                      />
+                      <circle cx="0" cy="-30" r="5.5" fill="#FFFFFF" />
+                    </g>
                   </g>
                 )}
               </svg>
             </div>
           ) : (
-            <div className="w-full max-w-[960px] flex items-center justify-center p-2">
-              <div className="bg-white rounded-3xl p-3 shadow-2xl border border-slate-200 max-h-[68vh] overflow-hidden">
+            <div className="w-full h-full max-w-[960px] flex items-center justify-center">
+              <div className="bg-white rounded-3xl p-2.5 shadow-xl border border-[#E5DDD3] max-h-full overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={currentOriginalImage}
                   alt={`Bản vẽ gốc ${FLOOR_A_INFO[currentFloor].label} Tòa A`}
-                  className="max-h-[62vh] w-auto object-contain rounded-2xl"
+                  className="max-h-[58dvh] w-auto object-contain rounded-2xl"
                 />
               </div>
             </div>
@@ -412,214 +517,73 @@ export function BuildingA2DNavigator({
         </div>
       </div>
 
-      {/* LAYER 1: TOP FLOATING SEARCH & FLOOR HEADER */}
-      <div className="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2 pointer-events-none max-w-4xl mx-auto">
-        <button
-          type="button"
-          onClick={() => setIsSearchOpen(true)}
-          className="pointer-events-auto flex-1 max-w-md bg-white/95 backdrop-blur-md rounded-2xl px-3.5 py-2.5 shadow-md border border-slate-200/80 flex items-center gap-2.5 text-left cursor-pointer hover:bg-white transition"
-        >
-          <Search className="w-4 h-4 text-slate-500 shrink-0" strokeWidth={1.5} />
-          <div className="flex-1 min-w-0">
-            <div className="text-xs font-extrabold text-slate-900 truncate">
-              Tòa A • {selectedRoom.code} ({FLOOR_A_INFO[currentFloor].shortLabel})
-            </div>
-            <div className="text-[11px] text-slate-500 truncate">{selectedRoom.name}</div>
-          </div>
-        </button>
-
-        <div className="pointer-events-auto flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setViewMode((v) => (v === 'vector' ? 'image' : 'vector'))}
-            className="px-3 py-2.5 rounded-2xl bg-white/95 backdrop-blur-md shadow-md border border-slate-200/80 text-xs font-bold text-slate-700 hover:text-blue-600 flex items-center gap-1.5 cursor-pointer transition"
-          >
-            {viewMode === 'vector' ? (
-              <>
-                <ImageIcon className="w-4 h-4" strokeWidth={1.5} />
-                <span className="hidden sm:inline">Bản vẽ gốc</span>
-              </>
-            ) : (
-              <>
-                <MapIcon className="w-4 h-4" strokeWidth={1.5} />
-                <span className="hidden sm:inline">Bản đồ 2D</span>
-              </>
-            )}
-          </button>
-
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2.5 rounded-2xl bg-white/95 backdrop-blur-md shadow-md border border-slate-200/80 text-slate-600 hover:text-rose-600 cursor-pointer transition"
-              aria-label="Đóng bản đồ 2D Tòa A"
-            >
-              <X className="w-4 h-4" strokeWidth={1.5} />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* RIGHT FLOATING FLOOR & RECENTER CONTROLS */}
-      <div className="absolute right-3 top-20 z-20 flex flex-col items-end gap-2 pointer-events-auto">
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setIsFloorMenuOpen((o) => !o)}
-            className="px-3 py-2 rounded-2xl bg-white/95 backdrop-blur-md shadow-md border border-slate-200/80 flex items-center gap-1.5 text-xs font-extrabold text-slate-800 cursor-pointer"
-          >
-            <Layers className="w-4 h-4 text-blue-600" strokeWidth={1.5} />
-            <span>{FLOOR_A_INFO[currentFloor].shortLabel}</span>
-          </button>
-
-          {isFloorMenuOpen && (
-            <div className="absolute right-0 mt-1.5 w-36 bg-white/98 backdrop-blur-xl rounded-2xl shadow-xl border border-slate-200 p-1.5 space-y-1">
-              {FLOOR_A_ORDER.map((fk) => {
-                const active = fk === currentFloor;
-                return (
-                  <button
-                    key={fk}
-                    type="button"
-                    onClick={() => {
-                      handleSelectFloor(fk);
-                      setIsFloorMenuOpen(false);
-                    }}
-                    className={`w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between cursor-pointer transition ${
-                      active ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span>{FLOOR_A_INFO[fk].label}</span>
-                    {active && <Check className="w-3.5 h-3.5" strokeWidth={2} />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-col rounded-2xl bg-white/95 backdrop-blur-md shadow-md border border-slate-200/80 overflow-hidden">
-          <button
-            type="button"
-            onClick={zoomIn}
-            className="p-2.5 text-slate-700 hover:text-blue-600 hover:bg-blue-50/70 active:scale-95 cursor-pointer transition border-b border-slate-100"
-            title="Phóng to"
-            aria-label="Phóng to bản đồ"
-          >
-            <Plus className="w-4 h-4" strokeWidth={1.8} />
-          </button>
-          <button
-            type="button"
-            onClick={zoomOut}
-            className="p-2.5 text-slate-700 hover:text-blue-600 hover:bg-blue-50/70 active:scale-95 cursor-pointer transition"
-            title="Thu nhỏ"
-            aria-label="Thu nhỏ bản đồ"
-          >
-            <Minus className="w-4 h-4" strokeWidth={1.8} />
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleRecenter}
-          className="p-2.5 rounded-2xl bg-white/95 backdrop-blur-md shadow-md border border-slate-200/80 text-slate-700 hover:text-blue-600 cursor-pointer transition"
-          title="Căn giữa bản đồ"
-        >
-          <Crosshair className="w-4 h-4" strokeWidth={1.5} />
-        </button>
-      </div>
-
-      {/* BOTTOM ROOM INFO CARD */}
-      <div className="absolute bottom-3 inset-x-3 z-20 max-w-md mx-auto pointer-events-auto">
-        <div className="bg-white/96 backdrop-blur-xl rounded-3xl shadow-xl border border-slate-200/80 p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                <MapPin className="w-5 h-5" strokeWidth={1.5} />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-extrabold text-slate-900 truncate">
-                  {selectedRoom.code} • {selectedRoom.floorLabel}
-                </div>
-                <div className="text-xs text-slate-500 truncate">{selectedRoom.name}</div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsBottomExpanded((prev) => !prev)}
-              className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer shrink-0"
-            >
-              {isBottomExpanded ? (
-                <ChevronDown className="w-4 h-4" strokeWidth={1.5} />
-              ) : (
-                <ChevronUp className="w-4 h-4" strokeWidth={1.5} />
-              )}
-            </button>
-          </div>
-
-          {isBottomExpanded && (
-            <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
-              <p>{selectedRoom.description}</p>
-              <p className="font-semibold text-blue-700">
-                Lối tiếp cận gần nhất: {selectedRoom.nearestAccess}
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* SEARCH OVERLAY */}
-      {isSearchOpen && (
-        <div
-          onClick={() => setIsSearchOpen(false)}
-          className="fixed inset-0 z-40 bg-slate-900/45 backdrop-blur-sm flex items-start justify-center p-4 pt-16"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 p-4 space-y-3"
-          >
-            <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-              <Search className="w-4 h-4 text-slate-400" strokeWidth={1.5} />
-              <input
-                type="text"
-                autoFocus
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm phòng Tòa A (A001A, Hội trường, A101...)..."
-                className="flex-1 text-sm focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setIsSearchOpen(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-4 h-4" strokeWidth={1.5} />
-              </button>
-            </div>
-
-            <div className="max-h-72 overflow-y-auto space-y-1">
-              {searchResults.map((room) => (
-                <button
-                  key={room.id}
-                  type="button"
-                  onClick={() => handleSelectRoom(room)}
-                  className="w-full px-3 py-2 rounded-xl hover:bg-blue-50 text-left flex items-center justify-between gap-2 cursor-pointer transition"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-slate-900 truncate">
-                      {room.code} — {room.name}
-                    </div>
-                    <div className="text-[11px] text-slate-500">{room.floorLabel}</div>
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">
-                    {room.nearestAccess}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* UNIFIED NON-OVERLAPPING 2D HEADER, TOOLS & COLLAPSIBLE BOTTOM CARD */}
+      <Indoor2DChrome
+        buildingLabel="Tòa A"
+        roomCode={selectedRoom.code}
+        roomName={selectedRoom.name}
+        shortBadge={selectedRoom.shortBadge}
+        floorLabel={FLOOR_A_INFO[currentFloor].label}
+        floorShortLabel={FLOOR_A_INFO[currentFloor].shortLabel}
+        nearestAccess={selectedRoom.nearestAccess}
+        description={selectedRoom.description}
+        floors={FLOOR_A_ORDER.map((fk) => ({
+          key: fk,
+          label: FLOOR_A_INFO[fk].label,
+          shortLabel: FLOOR_A_INFO[fk].shortLabel,
+        }))}
+        activeFloorKey={currentFloor}
+        onSelectFloor={handleSelectFloor}
+        gates={BUILDING_A_GATES}
+        activeGateId={activeGateId}
+        onSelectGate={(gId) => {
+          setActiveGateId(gId);
+          resetProgress(0.08);
+        }}
+        viewMode={viewMode}
+        onToggleViewMode={() => setViewMode((v) => (v === 'vector' ? 'image' : 'vector'))}
+        originalImageLabel="Bản vẽ gốc Tòa A"
+        isFloorMenuOpen={isFloorMenuOpen}
+        setIsFloorMenuOpen={setIsFloorMenuOpen}
+        isSearchOpen={isSearchOpen}
+        setIsSearchOpen={setIsSearchOpen}
+        isBottomExpanded={isBottomExpanded}
+        setIsBottomExpanded={setIsBottomExpanded}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        searchPlaceholder="Tìm phòng Tòa A (A001A, Hội trường, WC Nam, A101...)"
+        searchResults={searchResults}
+        selectedRoomId={selectedRoomId}
+        onSelectRoomId={handleSelectRoomById}
+        quickFloorRooms={quickFloorRooms}
+        distanceMeters={computedRoute.distanceMeters}
+        etaMinutes={computedRoute.etaMinutes}
+        instructions={computedRoute.instructions}
+        isSimulating={isPlaying}
+        onToggleSimulation={toggleSimulation}
+        isLivePdrActive={indoorLive.isLivePdrActive}
+        stepCount={indoorLive.stepCount}
+        isWalkingWrongWay={indoorLive.isWalkingWrongWay}
+        hasArrived={indoorLive.hasArrived}
+        lastAnchoredLabel={indoorLive.lastAnchoredLabel}
+        onToggleLivePdr={() => {
+          if (isPlaying) toggleSimulation();
+          void indoorLive.toggleLivePdr();
+        }}
+        onTriggerManualStep={indoorLive.triggerManualStep}
+        onReAnchorRoom={(rId) => {
+          const r = TOA_A_ROOMS[rId];
+          if (!r) return;
+          indoorLive.reAnchorToPoint(
+            { x: r.coords.x + r.coords.width / 2, y: r.coords.y + r.coords.height / 2 },
+            r.code
+          );
+        }}
+        onZoomIn={zoomIn}
+        onZoomOut={zoomOut}
+        onRecenter={handleRecenter}
+        onClose={onClose}
+      />
     </div>
   );
 }
