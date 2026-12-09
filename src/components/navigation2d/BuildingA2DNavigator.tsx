@@ -434,19 +434,34 @@ export function BuildingA2DNavigator({
                       )}
 
                       {/* Room / Office / WC Labels */}
-                      {!isStairs && (
-                        <text
-                          x={x + width / 2}
-                          y={y + height / 2 + 5}
-                          fill={isWc ? '#1A1817' : UTH_2D_TOKENS.textDark}
-                          fontSize={width >= 260 ? '17' : width >= 110 ? '14' : '11'}
-                          fontWeight="800"
-                          textAnchor="middle"
-                          pointerEvents="none"
-                        >
-                          {room.shortBadge}
-                        </text>
-                      )}
+                      {!isStairs &&
+                        (room.id === 'a_0_truc' ? (
+                          <text
+                            x={x + width / 2}
+                            y={y + height / 2 - 8}
+                            fill={UTH_2D_TOKENS.textDark}
+                            fontSize="10"
+                            fontWeight="800"
+                            textAnchor="middle"
+                            pointerEvents="none"
+                          >
+                            <tspan x={x + width / 2} dy="0">Phòng</tspan>
+                            <tspan x={x + width / 2} dy="12">thường</tspan>
+                            <tspan x={x + width / 2} dy="12">trực</tspan>
+                          </text>
+                        ) : (
+                          <text
+                            x={x + width / 2}
+                            y={y + height / 2 + 5}
+                            fill={isWc ? '#1A1817' : UTH_2D_TOKENS.textDark}
+                            fontSize={width >= 260 ? '17' : width >= 110 ? '14' : '11'}
+                            fontWeight="800"
+                            textAnchor="middle"
+                            pointerEvents="none"
+                          >
+                            {room.shortBadge}
+                          </text>
+                        ))}
                     </g>
                   );
                 })}
