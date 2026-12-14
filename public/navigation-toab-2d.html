@@ -724,7 +724,8 @@
       const partRooms = ALL_ROOMS.filter(r => r.floor === state.floor && r.part === state.part);
       const vb = state.part === 'part1' ? '0 0 1020 320' : state.part === 'part2' ? '0 0 1060 330' : '0 0 1110 330';
       const wBase = state.part === 'part1' ? 980 : state.part === 'part2' ? 1020 : 1070;
-      const dPath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+      const isRoomInActiveView = room.part === state.part && room.floor === state.floor;
+      const dPath = isRoomInActiveView ? pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ') : '';
 
       tiltEl.innerHTML = `
         <svg viewBox="${vb}" style="width:100%; height:auto; max-height:54vh; overflow:visible; filter:drop-shadow(0 14px 22px rgba(30,41,59,0.22));">
@@ -756,19 +757,21 @@
               </g>
             `;
           }).join('')}
-          <path d="${dPath}" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" />
-          <path d="${dPath}" fill="none" stroke="#1A63EB" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
-          <polygon points="${room.dx},${room.dy - 24} ${room.dx - 10},${room.dy - 6} ${room.dx + 10},${room.dy - 6}" fill="#1A63EB" />
-          <g transform="translate(${puck.x}, ${puck.y})">
-            <circle r="32" fill="#3B82F6" opacity="0.18" />
-            <circle r="16" fill="#1A63EB" stroke="#FFFFFF" stroke-width="3.5" />
-            <g transform="rotate(${puck.angle})"><polygon points="0,-9 7,7 0,3.5 -7,7" fill="#FFFFFF" /></g>
-          </g>
-          <g transform="translate(${room.x + room.w/2}, ${room.y + 42})">
-            <ellipse cx="0" cy="4" rx="10" ry="3.5" fill="#0F172A" opacity="0.22" />
-            <path d="M 0,2 C -14,-14 -20,-26 -20,-36 C -20,-47 -11,-56 0,-56 C 11,-56 20,-47 20,-36 C 20,-26 14,-14 0,2 Z" fill="#EA4335" stroke="#FFFFFF" stroke-width="2.5" />
-            <circle cx="0" cy="-36" r="7" fill="#FFFFFF" />
-          </g>
+          ${isRoomInActiveView ? `
+            <path d="${dPath}" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" />
+            <path d="${dPath}" fill="none" stroke="#1A63EB" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
+            <polygon points="${room.dx},${room.dy - 24} ${room.dx - 10},${room.dy - 6} ${room.dx + 10},${room.dy - 6}" fill="#1A63EB" />
+            <g transform="translate(${puck.x}, ${puck.y})">
+              <circle r="32" fill="#3B82F6" opacity="0.18" />
+              <circle r="16" fill="#1A63EB" stroke="#FFFFFF" stroke-width="3.5" />
+              <g transform="rotate(${puck.angle})"><polygon points="0,-9 7,7 0,3.5 -7,7" fill="#FFFFFF" /></g>
+            </g>
+            <g transform="translate(${room.x + room.w/2}, ${room.y + 42})">
+              <ellipse cx="0" cy="4" rx="10" ry="3.5" fill="#0F172A" opacity="0.22" />
+              <path d="M 0,2 C -14,-14 -20,-26 -20,-36 C -20,-47 -11,-56 0,-56 C 11,-56 20,-47 20,-36 C 20,-26 14,-14 0,2 Z" fill="#EA4335" stroke="#FFFFFF" stroke-width="2.5" />
+              <circle cx="0" cy="-36" r="7" fill="#FFFFFF" />
+            </g>
+          ` : ''}
         </svg>
       `;
     }
@@ -795,8 +798,10 @@
 
     function setPart(pt) {
       state.part = pt;
-      const found = ALL_ROOMS.find(r => r.floor === state.floor && r.part === pt);
-      if (found) state.roomId = found.id;
+      const room = getSelectedRoom();
+      if (room.part !== pt) {
+        state.playing = false;
+      }
       document.getElementById('floorMenu').classList.remove('open');
       render();
     }
@@ -831,6 +836,11 @@
     }
 
     function toggleWalk() {
+      const room = getSelectedRoom();
+      if (room.part !== state.part || room.floor !== state.floor) {
+        state.part = room.part;
+        state.floor = room.floor;
+      }
       if (state.progress >= 0.99) state.progress = 0.05;
       state.playing = !state.playing;
       if (state.playing) {

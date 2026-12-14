@@ -143,6 +143,27 @@
 
 ## 2. Các lỗi đã giải quyết (Resolved Bugs)
 
+- **Lỗi 11 (Chuẩn hóa vị trí CT6 & đường chỉ dẫn Tầng 1 Tòa A — từ CT6 vào cánh phải & Hội trường, không vẽ đường kẻ bên trái Hội trường):**
+  - *Khắc phục:*
+    1. Dời `a_1_ct6` ([buildingA2dData.ts](file:///c:/Users/lmh20/3DMapUTH/src/data/buildingA2dData.ts)) xuống ngoài mép dưới cánh phải (`x: 1068, y: 378, width: 48, height: 50`) khớp hoàn toàn với Tầng Trệt; mở khe cửa vào hành lang Tầng 1 tại `x = 1004..1040` ([BuildingA2DNavigator.tsx](file:///c:/Users/lmh20/3DMapUTH/src/components/navigation2d/BuildingA2DNavigator.tsx)).
+    2. Cập nhật `computeRouteBuildingA` ([indoor2dRouting.ts](file:///c:/Users/lmh20/3DMapUTH/src/lib/navigation2d/indoor2dRouting.ts)): mọi phòng cánh phải (`A104`, `A102`, `WC`, `A103`, `A101`, `CT5`) và `Hội trường` trên Tầng 1 xuất phát từ `CT6` (`1068, 403`) qua lối hành lang `x = 1022` vào đúng cửa; bên trái Hội trường (`Phòng đào tạo • TT-TV`, `CT1`–`CT4`) ẩn hoàn toàn đường kẻ & chấm định vị. Kiểm chứng 100/100 tuyến Tòa A đạt **0 va chạm**.
+- **Lỗi 10 (Đường dẫn tới các cầu thang ngoài trời CT1, CT2, CT6 Tòa A đi xuyên qua tường/phòng):**
+  - *Khắc phục:* Bổ sung tuyến đi vòng theo lối hành lang ngoài trời phía Bắc (`y = 32`), phía Nam (`y = 472`) và men theo góc ngoài Sảnh Chính (`x = 362`, `x = 758`) cho `CT1`, `CT2`, `CT6` trong `computeRouteBuildingA` ([indoor2dRouting.ts](file:///c:/Users/lmh20/3DMapUTH/src/lib/navigation2d/indoor2dRouting.ts)) đúng theo sơ đồ thực tế (đi xuyên qua Sảnh Chính ra cổng cùng phía nếu xuất phát từ cổng đối diện, tuyệt đối không xuyên qua phòng học hay tường tòa nhà).
+- **Lỗi 9 (Đường dẫn 2D Tòa A đâm xuyên vào trong các phòng toàn chiều cao cánh như P.HTSV, P.ĐSTĐC, P.Đào tạo):**
+  - *Nguyên nhân:* `computeRouteBuildingA` chỉ xét `cy < 248` để chọn cạnh trên/dưới nên các phòng có chiều cao kéo dài qua trục hành lang `y = 248` (tâm `cy = 250`) bị nối thẳng vào giữa phòng rồi chĩa dọc lên mép tường trên (`y = 128`).
+  - *Khắc phục:* Cập nhật `computeRouteBuildingA` trong `src/lib/navigation2d/indoor2dRouting.ts` dừng tuyến đường gọn ngay tại mép cửa hướng ra hành lang/sảnh chính (`rightX` với cánh trái, `leftX` với cánh phải, mép gần cầu thang với Hội trường, và mép phải với Phòng thường trực từ Cổng 1).
+- **Lỗi 8 (Gộp phòng Trung tâm điều hành vào Phòng mô phỏng ĐSTĐC tại Tòa A 2D):**
+  - *Yêu cầu:* Xóa khối phòng `TT Điều hành` (`a_0_ttdh`) nằm riêng lẻ giữa Sảnh chính Tầng Trệt Tòa A và gộp tên `Trung tâm điều hành` ngay dưới `Phòng mô phỏng ĐSTĐC` (cánh phải) vì cả hai là chung một phòng.
+  - *Khắc phục:*
+    1. Xóa phòng `a_0_ttdh` trong `src/data/buildingA2dData.ts`, cập nhật thông tin `a_0_dstdc` và ánh xạ từ khóa `dieu hanh` / `ttdh` trong `getRoomAByCode()` trỏ thẳng về `a_0_dstdc`.
+    2. Cập nhật `src/components/navigation2d/BuildingA2DNavigator.tsx` hiển thị nhãn 2 dòng `Phòng mô phỏng ĐSTĐC` + `Trung tâm điều hành` ngay dưới trong cùng khối phòng cánh phải.
+    3. Đồng bộ gộp bản ghi tìm kiếm `P.TTĐH` vào `P.ĐSTĐC` trong `src/data/cs1RoomsData.json`.
+- **Lỗi 7 (Dẫn đường 2D Tòa B vẽ sai vị trí phòng khi chuyển sang khu vực khác):**
+  - *Hiện tượng:* Khi người dùng đã chọn chỉ đường đến một phòng (VD: `B.001` thuộc Phần 1) rồi chuyển sang xem Phần 2 hoặc Phần 3, đường dẫn màu xanh và chấm định vị vẫn lấy tọa độ `partCoords.door` của phòng cũ áp vào hệ tọa độ SVG của khu vực mới (chỉ nhầm vào giữa `B.005` hoặc `B.009`).
+  - *Khắc phục:*
+    1. Chặn tính toán `routeWaypoints` (`return []`) và ẩn `IndoorLiveTrackingLayer` khi `activePart !== 'master'` mà `selectedRoom` không thuộc `activePart` / `currentFloor` đang hiển thị (`src/components/navigation2d/BuildingB2DNavigator.tsx`, đồng bộ `public/navigation-toab-2d.html`).
+    2. Giữ nguyên phòng đích khi chuyển khu vực bằng `handleSwitchActivePart`, thêm nút pill `Về đích <Phòng>` và tự động quay về khu vực đích (hoặc Toàn cảnh nếu xuyên cánh) khi bấm `Đi thử 2D` / `Bước thật`.
+    3. Bảo toàn nguyên vẹn logic xuyên cánh (`Cổng 1 → Phần 1`, `Cổng 2 → Phần 2`, `Cổng 3 → Phần 3`, chọn phòng khác cánh tự nhảy ra **Toàn cảnh**).
 - **Lỗi 6 (Nhấp nháy sọc vằn / Shadow Acne & Z-fighting mặt sân CS1):**
   - *Hiện tượng:* Bề mặt sân trường và lối đi giữa Tòa B và Tòa D xuất hiện sọc vằn xám/trắng nhấp nháy moiré liên tục khi xoay camera.
   - *Nguyên nhân:*

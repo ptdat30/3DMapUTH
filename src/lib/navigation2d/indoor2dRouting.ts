@@ -160,8 +160,8 @@ export const BUILDING_A_GATES: IndoorGateOption[] = [
     shortLabel: 'Cổng 2',
     name: 'Cổng 2 • Bắc Phải (Sảnh chính)',
     groundPoint: { x: 658, y: 58 },
-    upperPoint: { x: 720, y: 248 },
-    stairsHint: 'CT4',
+    upperPoint: { x: 742, y: 248 },
+    stairsHint: 'CT5',
   },
   {
     id: 'a_gate_3',
@@ -169,15 +169,15 @@ export const BUILDING_A_GATES: IndoorGateOption[] = [
     name: 'Cổng 3 • Nam Trái (Gần đường Võ Oanh)',
     groundPoint: { x: 468, y: 444 },
     upperPoint: { x: 350, y: 248 },
-    stairsHint: 'CT3',
+    stairsHint: 'CT4',
   },
   {
     id: 'a_gate_4',
     shortLabel: 'Cổng 4',
     name: 'Cổng 4 • Nam Phải (Gần đường Võ Oanh)',
     groundPoint: { x: 652, y: 444 },
-    upperPoint: { x: 720, y: 248 },
-    stairsHint: 'CT4',
+    upperPoint: { x: 742, y: 248 },
+    stairsHint: 'CT6',
   },
 ];
 
@@ -295,30 +295,221 @@ export function computeRouteBuildingA(
 ): ComputedIndoorRoute {
   const isGround = room.floor === 'ground';
   const start = isGround ? gate.groundPoint : gate.upperPoint;
+  const corridorY = 248;
   const cx = room.coords.x + room.coords.width / 2;
   const cy = room.coords.y + room.coords.height / 2;
+  const topY = room.coords.y;
+  const bottomY = room.coords.y + room.coords.height;
+  const leftX = room.coords.x;
+  const rightX = room.coords.x + room.coords.width;
 
-  // Target door point facing main corridor (y=248 or central lobby x=380..740)
-  const inCentralLobby = cx >= 380 && cx <= 740;
-  const doorX = cx;
-  let doorY = cy;
-  if (!inCentralLobby) {
-    doorY = cy < 248 ? room.coords.y + room.coords.height : room.coords.y;
-  } else if (room.coords.y + room.coords.height < 210) {
-    doorY = room.coords.y + room.coords.height;
-  } else if (room.coords.y > 260) {
-    doorY = room.coords.y;
+  // Exterior staircases on Ground Floor (CT1, CT2, CT6) sit OUTSIDE the building walls:
+  // route around the exterior walkways instead of cutting through rooms/walls.
+  if (isGround && (room.code === 'CT1' || room.code === 'CT2' || room.code === 'CT6')) {
+    const northWalkY = 32;
+    const southWalkY = 472;
+    const leftCornerX = 362;
+    const rightCornerX = 758;
+    const waypoints: Point2D[] = [start];
+    let instructions: string[] = [];
+
+    if (room.code === 'CT1') {
+      // Top-left exterior staircase: target right edge (72, 98)
+      const targetPt = { x: rightX, y: cy };
+      if (gate.id === 'a_gate_1' || gate.id === 'a_gate_2') {
+        waypoints.push(
+          { x: start.x, y: northWalkY },
+          { x: leftCornerX, y: northWalkY },
+          { x: leftCornerX, y: targetPt.y },
+          targetPt
+        );
+        instructions = [
+          `Từ ${gate.shortLabel}, đi ra lối hành lang ngoài trời phía Bắc Sảnh Chính.`,
+          'Rẽ trái men theo góc ngoài tòa nhà về phía Cánh Trái.',
+          'Đi thẳng dọc mặt ngoài Cánh Trái tới Cầu thang 1 (CT1).',
+        ];
+      } else {
+        // From South gates (Cổng 3 / Cổng 4): walk straight through Sảnh Chính, exit Cổng 1, go around outside
+        const northExitX = gate.id === 'a_gate_3' ? start.x : 462;
+        if (Math.abs(start.x - northExitX) > 12) {
+          waypoints.push({ x: start.x, y: corridorY }, { x: northExitX, y: corridorY });
+        }
+        waypoints.push(
+          { x: northExitX, y: northWalkY },
+          { x: leftCornerX, y: northWalkY },
+          { x: leftCornerX, y: targetPt.y },
+          targetPt
+        );
+        instructions = [
+          `Đi vào từ ${gate.shortLabel}, đi xuyên qua Sảnh Chính ra ngoài hướng Cổng 1.`,
+          'Rẽ trái men theo lối đi ngoài trời dọc mặt ngoài Cánh Trái.',
+          'Đi thẳng tới Cầu thang 1 (CT1) ở đầu Cánh Trái.',
+        ];
+      }
+      return finalizeRoute(waypoints, instructions, 0, 20);
+    }
+
+    if (room.code === 'CT2') {
+      // Bottom-left exterior staircase: target right edge (72, 402)
+      const targetPt = { x: rightX, y: cy };
+      if (gate.id === 'a_gate_3' || gate.id === 'a_gate_4') {
+        waypoints.push(
+          { x: start.x, y: southWalkY },
+          { x: leftCornerX, y: southWalkY },
+          { x: leftCornerX, y: targetPt.y },
+          targetPt
+        );
+        instructions = [
+          `Từ ${gate.shortLabel}, đi ra lối hành lang ngoài trời phía Nam Sảnh Chính.`,
+          'Rẽ trái men theo góc ngoài tòa nhà về phía Cánh Trái.',
+          'Đi thẳng dọc mặt ngoài Cánh Trái tới Cầu thang 2 (CT2).',
+        ];
+      } else {
+        // From North gates (Cổng 1 / Cổng 2): walk straight through Sảnh Chính, exit Cổng 3, go around outside
+        const southExitX = gate.id === 'a_gate_1' ? start.x : 468;
+        if (Math.abs(start.x - southExitX) > 12) {
+          waypoints.push({ x: start.x, y: corridorY }, { x: southExitX, y: corridorY });
+        }
+        waypoints.push(
+          { x: southExitX, y: southWalkY },
+          { x: leftCornerX, y: southWalkY },
+          { x: leftCornerX, y: targetPt.y },
+          targetPt
+        );
+        instructions = [
+          `Đi vào từ ${gate.shortLabel}, đi xuyên qua Sảnh Chính ra ngoài hướng Cổng 3.`,
+          'Rẽ phải men theo lối đi ngoài trời dọc mặt ngoài Cánh Trái.',
+          'Đi thẳng tới Cầu thang 2 (CT2) ở đầu Cánh Trái.',
+        ];
+      }
+      return finalizeRoute(waypoints, instructions, 0, 20);
+    }
+
+    // CT6: Bottom-right exterior staircase, target left edge (1068, 403)
+    const targetPt = { x: leftX, y: cy };
+    if (gate.id === 'a_gate_3' || gate.id === 'a_gate_4') {
+      waypoints.push(
+        { x: start.x, y: southWalkY },
+        { x: rightCornerX, y: southWalkY },
+        { x: rightCornerX, y: targetPt.y },
+        targetPt
+      );
+      instructions = [
+        `Từ ${gate.shortLabel}, đi ra lối hành lang ngoài trời phía Nam Sảnh Chính.`,
+        'Rẽ phải men theo góc ngoài tòa nhà về phía Cánh Phải.',
+        'Đi thẳng dọc mặt ngoài Cánh Phải tới Cầu thang 6 (CT6).',
+      ];
+    } else {
+      // From North gates (Cổng 1 / Cổng 2): walk straight through Sảnh Chính out Cổng 4, then outside to CT6
+      const southExitX = gate.id === 'a_gate_2' ? start.x : 652;
+      if (Math.abs(start.x - southExitX) > 12) {
+        waypoints.push({ x: start.x, y: corridorY }, { x: southExitX, y: corridorY });
+      }
+      waypoints.push(
+        { x: southExitX, y: southWalkY },
+        { x: rightCornerX, y: southWalkY },
+        { x: rightCornerX, y: targetPt.y },
+        targetPt
+      );
+      instructions = [
+        `Đi vào từ ${gate.shortLabel}, đi xuyên qua Sảnh Chính ra ngoài hướng Cổng 4.`,
+        'Rẽ trái men theo lối đi ngoài trời dọc mặt ngoài Cánh Phải.',
+        'Đi thẳng tới Cầu thang 6 (CT6) ở cuối Cánh Phải.',
+      ];
+    }
+    return finalizeRoute(waypoints, instructions, 0, 20);
   }
 
-  const corridorY = 248;
+  // Floor 1 routing:
+  // - Left wing of Hội trường (Phòng đào tạo, CT1..CT4): no route line drawn (only highlight + destination pin)
+  // - Right wing (A101..A104, WC, CT5) & Hội trường: start from Cầu thang 6 (CT6) at (1068, 403)
+  if (!isGround) {
+    if (rightX <= 380) {
+      const instructions = [
+        'Từ Tầng Trệt, đi cầu thang bộ lên Tầng 1 Tòa A.',
+        `Di chuyển tới ${room.name} (${room.code}).`,
+      ];
+      return finalizeRoute([], instructions, 1, 20);
+    }
+
+    if (room.code === 'CT6') {
+      return finalizeRoute(
+        [],
+        ['Bạn đang ở Cầu thang 6 (CT6) Tầng 1 Tòa A — lối lên cánh phải.'],
+        1,
+        20
+      );
+    }
+
+    const ct6Start: Point2D = { x: 1068, y: 403 };
+    const entryX = 1022;
+    const waypoints: Point2D[] = [ct6Start, { x: entryX, y: ct6Start.y }];
+
+    if (room.code === 'Hội trường') {
+      // From CT6 -> enter right-wing corridor -> straight left to Hội trường right entrance (x=734, y=248)
+      waypoints.push({ x: entryX, y: corridorY }, { x: rightX, y: corridorY });
+    } else if (room.code === 'CT5') {
+      waypoints.push({ x: entryX, y: cy }, { x: leftX, y: cy });
+    } else if (room.code === 'WC') {
+      // Straight up the vertical corridor (x=1022) directly to WC bottom edge without grazing CT5
+      waypoints.push({ x: entryX, y: bottomY });
+    } else if (bottomY <= corridorY) {
+      // Upper row classrooms (A104, A102): up corridor x=1022 -> left along y=248 -> up into door
+      waypoints.push(
+        { x: entryX, y: corridorY },
+        { x: cx, y: corridorY },
+        { x: cx, y: bottomY }
+      );
+    } else {
+      // Lower row classrooms (A103, A101): up corridor x=1022 -> left along y=248 -> down into door
+      waypoints.push(
+        { x: entryX, y: corridorY },
+        { x: cx, y: corridorY },
+        { x: cx, y: topY }
+      );
+    }
+
+    const instructions = [
+      'Lên Cầu thang 6 (CT6) tới Tầng 1 và bước vào hành lang cánh phải Tòa A.',
+      `Đi theo chỉ dẫn dọc hành lang tới cửa ${room.name} (${room.code}).`,
+    ];
+    return finalizeRoute(waypoints, instructions, 1, 20);
+  }
+
+  // Target door point stops cleanly at the room edge facing the main corridor/lobby (never pierces inside)
+  const spansCorridor = topY < corridorY && bottomY > corridorY;
+  let doorX = cx;
+  let doorY = cy;
+
+  if (spansCorridor) {
+    doorY = corridorY;
+    if (rightX <= 380) {
+      doorX = rightX;
+    } else if (leftX >= 740) {
+      doorX = leftX;
+    } else {
+      doorX = start.x <= cx ? leftX : rightX;
+    }
+  } else if (bottomY <= corridorY) {
+    doorY = bottomY;
+  } else {
+    doorY = topY;
+  }
+
   const waypoints: Point2D[] = [start];
 
-  if (isGround && inCentralLobby && Math.abs(start.y - doorY) < 120 && room.code !== 'A001A') {
-    waypoints.push({ x: doorX, y: start.y }, { x: doorX, y: doorY });
+  if (isGround && gate.id === 'a_gate_1' && leftX >= 380 && rightX <= 460 && bottomY < corridorY) {
+    // Phòng thường trực right beside Cổng 1: turn straight into its right edge
+    waypoints.push({ x: start.x, y: cy }, { x: rightX, y: cy });
+  } else if (isGround && gate.id === 'a_gate_2' && leftX >= 680 && rightX <= 740 && bottomY < corridorY) {
+    // CT5 right beside Cổng 2: turn straight into its left edge
+    waypoints.push({ x: start.x, y: cy }, { x: leftX, y: cy });
   } else {
     waypoints.push({ x: start.x, y: corridorY });
     waypoints.push({ x: doorX, y: corridorY });
-    waypoints.push({ x: doorX, y: doorY });
+    if (Math.abs(doorY - corridorY) > 2) {
+      waypoints.push({ x: doorX, y: doorY });
+    }
   }
 
   const wingText =

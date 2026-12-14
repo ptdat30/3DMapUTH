@@ -10,7 +10,6 @@ import {
   getRecommendedGateForPart,
   RoomBInfo,
   TOA_B_ROOMS,
-  PART_INFO,
   FLOOR_INFO,
   PART_IMAGE_MAP,
   MASTER_FLOOR_IMAGE,
@@ -136,6 +135,12 @@ export function BuildingB2DNavigator({
 
   const entryGateInfo = BUILDING_B_GATES[entryGate];
   const isCrossWing = entryGateInfo.primaryPart !== selectedRoom.part;
+  const isSelectedRoomInActivePart =
+    activePart !== 'master' &&
+    selectedRoom.part === activePart &&
+    selectedRoom.floor === currentFloor;
+  const isRouteVisibleInActiveView =
+    activePart === 'master' || isSelectedRoomInActivePart;
 
   // Select any room -> auto-sync floor, auto-open L-shape master if cross-wing
   const handleSelectRoom = useCallback(
@@ -153,6 +158,26 @@ export function BuildingB2DNavigator({
     },
     [entryGate, handleRecenter]
   );
+
+  // Switch active wing/zone without overwriting the user's chosen destination room
+  const handleSwitchActivePart = useCallback(
+    (nextPart: ActivePartSelection) => {
+      setActivePart(nextPart);
+      setIsFloorMenuOpen(false);
+      handleRecenter();
+      if (nextPart !== 'master' && (nextPart !== selectedRoom.part || currentFloor !== selectedRoom.floor)) {
+        setIsPlaying(false);
+      }
+    },
+    [selectedRoom.part, selectedRoom.floor, currentFloor, handleRecenter]
+  );
+
+  const handleFocusSelectedRoom = useCallback(() => {
+    setCurrentFloor(selectedRoom.floor);
+    setActivePart(isCrossWing ? 'master' : selectedRoom.part);
+    setIsFloorMenuOpen(false);
+    handleRecenter();
+  }, [selectedRoom.floor, selectedRoom.part, isCrossWing, handleRecenter]);
 
   const handleSelectRoomById = useCallback(
     (roomId: string) => {
@@ -216,6 +241,11 @@ export function BuildingB2DNavigator({
       ];
     }
 
+    // Guard: never project a room's local partCoords onto a different wing or floor SVG
+    if (selectedRoom.part !== activePart || selectedRoom.floor !== currentFloor) {
+      return [];
+    }
+
     const door = selectedRoom.partCoords.door;
     const corridorY = 266;
 
@@ -248,21 +278,23 @@ export function BuildingB2DNavigator({
 
     // part3
     const startX = selectedRoom.nearestStairs === 'CT4' ? 990 : 110;
+    if (door.y < 150) {
+      // Corner room above CT3 (e.g., B.007A / B.GÓC): route around CT3 into upper door
+      return [
+        { x: startX, y: 230 },
+        { x: 140, y: 230 },
+        { x: 140, y: 120 },
+        { x: door.x, y: 120 },
+        { x: door.x, y: door.y - 5 },
+      ];
+    }
     return [
       { x: startX, y: 230 },
       { x: startX, y: corridorY },
       { x: door.x, y: corridorY },
       { x: door.x, y: door.y - 10 },
     ];
-  }, [activePart, selectedRoom, entryGate]);
-
-  // SVG path d string for active remaining route
-  const routeSvgPath = useMemo(() => {
-    if (routeWaypoints.length === 0) return '';
-    return routeWaypoints.reduce((acc, pt, idx) => {
-      return idx === 0 ? `M ${pt.x} ${pt.y}` : `${acc} L ${pt.x} ${pt.y}`;
-    }, '');
-  }, [routeWaypoints]);
+  }, [activePart, currentFloor, selectedRoom, entryGate]);
 
   // Dynamic remaining distance & ETA based on live movement progress (adds cross-wing corridor length)
   const totalRouteMeters = useMemo(() => {
@@ -340,6 +372,14 @@ export function BuildingB2DNavigator({
   }, [isPlaying, totalRouteMeters]);
 
   const handlePrimaryNavigationCta = () => {
+    if (!isRouteVisibleInActiveView) {
+      setCurrentFloor(selectedRoom.floor);
+      setActivePart(isCrossWing ? 'master' : selectedRoom.part);
+      handleRecenter();
+      setSimProgress(0.05);
+      setIsPlaying(true);
+      return;
+    }
     if (simProgress >= 0.99) {
       setSimProgress(0.05);
       setIsPlaying(true);
@@ -760,7 +800,7 @@ export function BuildingB2DNavigator({
                       strokeWidth="2"
                     />
 
-                    <g onClick={() => setActivePart('part1')} className="cursor-pointer">
+                    <g onClick={() => handleSwitchActivePart('part1')} className="cursor-pointer">
                       <rect
                         x="20"
                         y="100"
@@ -779,7 +819,7 @@ export function BuildingB2DNavigator({
                       </text>
                     </g>
 
-                    <g onClick={() => setActivePart('part2')} className="cursor-pointer">
+                    <g onClick={() => handleSwitchActivePart('part2')} className="cursor-pointer">
                       <rect
                         x="475"
                         y="30"
@@ -798,7 +838,7 @@ export function BuildingB2DNavigator({
                       </text>
                     </g>
 
-                    <g onClick={() => setActivePart('part3')} className="cursor-pointer">
+                    <g onClick={() => handleSwitchActivePart('part3')} className="cursor-pointer">
                       <rect
                         x="855"
                         y="30"
@@ -929,9 +969,9 @@ export function BuildingB2DNavigator({
                 {/* Real-time 2D Live Moving Puck + Split Completed/Remaining Corridor Path */}
                 <IndoorLiveTrackingLayer
                   visible={
-                    indoorLive.isLivePdrActive ||
-                    isPlaying ||
-                    simProgress > 0.01
+                    isRouteVisibleInActiveView &&
+                    routeWaypoints.length >= 2 &&
+                    (indoorLive.isLivePdrActive || isPlaying || simProgress > 0.01)
                   }
                   completedPathD={indoorLive.completedPathD}
                   remainingPathD={indoorLive.remainingPathD}
@@ -977,11 +1017,18 @@ export function BuildingB2DNavigator({
         activeFloorKey={currentFloor}
         onSelectFloor={(floorKey) => {
           const fk = floorKey as BuildingFloor;
+          if (fk === currentFloor) return;
           setCurrentFloor(fk);
-          const fallbackRoom = Object.values(TOA_B_ROOMS).find(
+          const candidateRooms = Object.values(TOA_B_ROOMS).filter(
             (r) => r.floor === fk && (activePart === 'master' || r.part === activePart)
           );
-          if (fallbackRoom) setSelectedRoomId(fallbackRoom.id);
+          const fallbackRoom =
+            candidateRooms.find((r) => r.category === 'classroom') ?? candidateRooms[0];
+          if (fallbackRoom) {
+            setSelectedRoomId(fallbackRoom.id);
+            setSimProgress(0.12);
+            setIsPlaying(false);
+          }
         }}
         gates={gateOptions}
         activeGateId={entryGate}
@@ -1028,12 +1075,21 @@ export function BuildingB2DNavigator({
         lastAnchoredLabel={indoorLive.lastAnchoredLabel}
         onToggleLivePdr={() => {
           setIsPlaying(false);
+          if (!isRouteVisibleInActiveView && !indoorLive.isLivePdrActive) {
+            setCurrentFloor(selectedRoom.floor);
+            setActivePart(isCrossWing ? 'master' : selectedRoom.part);
+            handleRecenter();
+          }
           void indoorLive.toggleLivePdr();
         }}
         onTriggerManualStep={indoorLive.triggerManualStep}
         onReAnchorRoom={(rId) => {
+          if (!isRouteVisibleInActiveView || routeWaypoints.length < 2) return;
           const r = TOA_B_ROOMS[rId];
           if (!r) return;
+          if (activePart !== 'master' && (r.part !== selectedRoom.part || r.floor !== selectedRoom.floor)) {
+            return;
+          }
           indoorLive.reAnchorToPoint(
             activePart === 'master' ? r.masterCoords.door : r.partCoords.door,
             r.code
@@ -1044,7 +1100,19 @@ export function BuildingB2DNavigator({
         onRecenter={handleRecenter}
         onClose={onClose}
         extraHeaderPill={
-          isCrossWing && activePart === 'master' ? (
+          !isRouteVisibleInActiveView ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleFocusSelectedRoom();
+              }}
+              className="h-8 bg-amber-50/95 hover:bg-amber-100 backdrop-blur-md text-amber-900 border border-amber-300/80 rounded-full px-2.5 text-[11px] font-bold shadow-sm flex items-center gap-1 active:scale-95 transition cursor-pointer"
+              title="Quay lại khu vực chứa phòng đích đang chọn"
+            >
+              <span>Về đích {selectedRoom.code} ({selectedRoom.partLabel.replace(/\s*\(.*\)/, '')})</span>
+            </button>
+          ) : isCrossWing && activePart === 'master' ? (
             <button
               type="button"
               onClick={(e) => {
@@ -1077,16 +1145,7 @@ export function BuildingB2DNavigator({
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => {
-                      setActivePart(item.key);
-                      if (item.key !== 'master') {
-                        const roomInPart = Object.values(TOA_B_ROOMS).find(
-                          (r) => r.floor === currentFloor && r.part === item.key
-                        );
-                        if (roomInPart) setSelectedRoomId(roomInPart.id);
-                      }
-                      setIsFloorMenuOpen(false);
-                    }}
+                    onClick={() => handleSwitchActivePart(item.key)}
                     className={`w-full px-2.5 py-1.5 rounded-xl text-xs font-semibold text-left transition flex items-center justify-between cursor-pointer ${
                       isActive
                         ? 'bg-[#0F4C5C] text-white font-bold'

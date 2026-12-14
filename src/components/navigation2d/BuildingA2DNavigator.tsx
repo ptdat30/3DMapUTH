@@ -266,6 +266,9 @@ export function BuildingA2DNavigator({
                 {/* Seamless corridor bridge openings between wings & central lobby */}
                 <rect x="374" y="218" width="12" height="60" fill={UTH_2D_TOKENS.bgCorridor} />
                 <rect x="734" y="218" width="12" height="60" fill={UTH_2D_TOKENS.bgCorridor} />
+                {!isGround && (
+                  <rect x="1004" y="374" width="36" height="8" fill={UTH_2D_TOKENS.bgCanvas} />
+                )}
 
                 {/* Ground Floor Interactive 4 Entrances */}
                 {isGround && (
@@ -449,6 +452,27 @@ export function BuildingA2DNavigator({
                             <tspan x={x + width / 2} dy="12">thường</tspan>
                             <tspan x={x + width / 2} dy="12">trực</tspan>
                           </text>
+                        ) : room.id === 'a_0_dstdc' ? (
+                          <text
+                            x={x + width / 2}
+                            y={y + height / 2 - 4}
+                            fill={UTH_2D_TOKENS.textDark}
+                            textAnchor="middle"
+                            pointerEvents="none"
+                          >
+                            <tspan x={x + width / 2} dy="0" fontSize="17" fontWeight="800">
+                              Phòng mô phỏng ĐSTĐC
+                            </tspan>
+                            <tspan
+                              x={x + width / 2}
+                              dy="23"
+                              fontSize="14.5"
+                              fontWeight="700"
+                              fill="#4A4540"
+                            >
+                              Trung tâm điều hành
+                            </tspan>
+                          </text>
                         ) : (
                           <text
                             x={x + width / 2}
@@ -469,34 +493,38 @@ export function BuildingA2DNavigator({
                 {/* Deep Teal 2D Route Overlay + Directional Arrows + Live Avatar Pin */}
                 {selectedRoom.floor === currentFloor && (
                   <g pointerEvents="none">
-                    <path
-                      d={computedRoute.pathD}
-                      fill="none"
-                      stroke={UTH_2D_TOKENS.routeTeal}
-                      strokeWidth="4.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      opacity="0.32"
-                    />
+                    {computedRoute.waypoints.length >= 2 && (
+                      <>
+                        <path
+                          d={computedRoute.pathD}
+                          fill="none"
+                          stroke={UTH_2D_TOKENS.routeTeal}
+                          strokeWidth="4.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          opacity="0.32"
+                        />
 
-                    {computedRoute.arrowMarkers.map((arr, idx) => (
-                      <g
-                        key={`arr-a-${idx}`}
-                        transform={`translate(${arr.x}, ${arr.y}) rotate(${arr.angleDeg})`}
-                      >
-                        <polygon points="7,0 -4,-5 -4,5" fill={UTH_2D_TOKENS.routeTeal} />
-                      </g>
-                    ))}
+                        {computedRoute.arrowMarkers.map((arr, idx) => (
+                          <g
+                            key={`arr-a-${idx}`}
+                            transform={`translate(${arr.x}, ${arr.y}) rotate(${arr.angleDeg})`}
+                          >
+                            <polygon points="7,0 -4,-5 -4,5" fill={UTH_2D_TOKENS.routeTeal} />
+                          </g>
+                        ))}
 
-                    <IndoorLiveTrackingLayer
-                      visible
-                      completedPathD={indoorLive.completedPathD}
-                      remainingPathD={indoorLive.remainingPathD}
-                      userPoint={indoorLive.userPoint}
-                      headingDeg={indoorLive.displaySvgHeadingDeg}
-                      isWalkingWrongWay={indoorLive.isWalkingWrongWay}
-                      scale={0.95}
-                    />
+                        <IndoorLiveTrackingLayer
+                          visible
+                          completedPathD={indoorLive.completedPathD}
+                          remainingPathD={indoorLive.remainingPathD}
+                          userPoint={indoorLive.userPoint}
+                          headingDeg={indoorLive.displaySvgHeadingDeg}
+                          isWalkingWrongWay={indoorLive.isWalkingWrongWay}
+                          scale={0.95}
+                        />
+                      </>
+                    )}
 
                     {/* Destination Pin */}
                     <g

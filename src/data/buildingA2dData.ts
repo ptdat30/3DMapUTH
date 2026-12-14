@@ -154,18 +154,6 @@ export const TOA_A_ROOMS: Record<string, RoomAInfo> = {
     nearestAccess: 'Cổng 1 / Cổng 2',
     coords: { x: 492, y: 50, width: 136, height: 96 },
   },
-  a_0_ttdh: {
-    id: 'a_0_ttdh',
-    code: 'P.TTĐH',
-    name: 'Trung tâm điều hành',
-    shortBadge: 'TT Điều hành',
-    floor: 'ground',
-    floorLabel: 'Tầng Trệt',
-    category: 'office',
-    description: 'Trung tâm điều hành tại khu vực Sảnh chính Tầng Trệt Tòa A',
-    nearestAccess: 'Cổng 1 / Cổng 2',
-    coords: { x: 472, y: 164, width: 176, height: 86 },
-  },
   a_0_ct5: {
     id: 'a_0_ct5',
     code: 'CT5',
@@ -181,12 +169,12 @@ export const TOA_A_ROOMS: Record<string, RoomAInfo> = {
   a_0_dstdc: {
     id: 'a_0_dstdc',
     code: 'P.ĐSTĐC',
-    name: 'Phòng mô phỏng Điều khiển & khai thác Đường sắt tốc độ cao',
+    name: 'Phòng mô phỏng ĐSTĐC – Trung tâm điều hành',
     shortBadge: 'Phòng mô phỏng ĐSTĐC',
     floor: 'ground',
     floorLabel: 'Tầng Trệt',
     category: 'lab',
-    description: 'Phòng mô phỏng Điều khiển và khai thác Đường sắt tốc độ cao — cánh phải Tầng Trệt Tòa A',
+    description: 'Phòng mô phỏng Điều khiển & khai thác Đường sắt tốc độ cao / Trung tâm điều hành — cánh phải Tầng Trệt Tòa A',
     nearestAccess: 'Cổng 2 / Cổng 4',
     coords: { x: 748, y: 128, width: 364, height: 244 },
   },
@@ -358,7 +346,7 @@ export const TOA_A_ROOMS: Record<string, RoomAInfo> = {
     category: 'stairs',
     description: 'Cầu thang bộ góc dưới phải Tầng 1 Tòa A',
     nearestAccess: 'CT6',
-    coords: { x: 1054, y: 326, width: 56, height: 50 },
+    coords: { x: 1068, y: 378, width: 48, height: 50 },
   },
 };
 
@@ -396,11 +384,14 @@ export function getRoomAByCode(code: string, fallbackName?: string): RoomAInfo |
   if (combined.includes('dao tao') || combined.includes('tt-tv')) {
     return TOA_A_ROOMS['a_1_daotao'];
   }
-  if (combined.includes('duong sat') || combined.includes('mo phong') || combined.includes('dstdc')) {
+  if (
+    combined.includes('duong sat') ||
+    combined.includes('mo phong') ||
+    combined.includes('dstdc') ||
+    combined.includes('dieu hanh') ||
+    combined.includes('ttdh')
+  ) {
     return TOA_A_ROOMS['a_0_dstdc'];
-  }
-  if (combined.includes('dieu hanh') || combined.includes('ttdh')) {
-    return TOA_A_ROOMS['a_0_ttdh'];
   }
   if (combined.includes('thuong truc')) {
     return TOA_A_ROOMS['a_0_truc'];

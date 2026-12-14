@@ -66,31 +66,15 @@
   {
     "id": "room_cs1_toa_a_khu_a_3",
     "code": "P.ĐSTĐC",
-    "name": "Phòng mô phỏng điều khiển và khai thác đường sắt tốc độ cao",
+    "name": "Phòng mô phỏng ĐSTĐC – Trung tâm điều hành",
     "roomType": "FACILITY",
     "buildingCode": "toa_a",
     "buildingName": "Tòa Nhà A",
     "floorLevel": 0,
     "floorName": "Trệt",
-    "searchKeywords": "p.đstđc, p.dstdc, dstdc, khu a, phòng mô phỏng điều khiển và khai thác đường sắt tốc độ cao, phong mo phong dieu khien va khai thac duong sat toc do cao, đường sắt, duong sat, mô phỏng, mo phong, tòa nhà a, toa nha a, toa a, trệt, tret, cs1, co so 1",
+    "searchKeywords": "p.đstđc, p.dstdc, dstdc, p.ttđh, p.ttdh, ttdh, khu a, phòng mô phỏng điều khiển và khai thác đường sắt tốc độ cao, phong mo phong dieu khien va khai thac duong sat toc do cao, trung tâm điều hành, trung tam dieu hanh, điều hành, dieu hanh, đường sắt, duong sat, mô phỏng, mo phong, tòa nhà a, toa nha a, toa a, trệt, tret, cs1, co so 1",
     "doorCoordinates": [
       9.12,
-      0.4,
-      18.2
-    ]
-  },
-  {
-    "id": "room_cs1_toa_a_khu_a_new1",
-    "code": "P.TTĐH",
-    "name": "Trung tâm điều hành",
-    "roomType": "OFFICE",
-    "buildingCode": "toa_a",
-    "buildingName": "Tòa Nhà A",
-    "floorLevel": 0,
-    "floorName": "Trệt",
-    "searchKeywords": "p.ttđh, p.ttdh, ttdh, khu a, trung tâm điều hành, trung tam dieu hanh, điều hành, dieu hanh, tòa nhà a, toa nha a, toa a, trệt, tret, cs1, co so 1",
-    "doorCoordinates": [
-      16.24,
       0.4,
       18.2
     ]
