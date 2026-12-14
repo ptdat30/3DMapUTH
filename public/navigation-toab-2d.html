@@ -791,8 +791,10 @@
 
     function setFloor(fl) {
       state.floor = fl;
-      const found = ALL_ROOMS.find(r => r.floor === fl && r.part === state.part);
-      if (found) state.roomId = found.id;
+      const room = getSelectedRoom();
+      if (room.floor !== fl) {
+        state.playing = false;
+      }
       render();
     }
 

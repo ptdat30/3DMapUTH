@@ -181,6 +181,45 @@ export const BUILDING_A_GATES: IndoorGateOption[] = [
   },
 ];
 
+export const BUILDING_A_STAIRS: IndoorGateOption[] = [
+  {
+    id: 'a_stair_ct6',
+    shortLabel: 'CT6',
+    name: 'Cầu thang 6 • Cánh phải & Hội trường',
+    groundPoint: { x: 1068, y: 403 },
+    upperPoint: { x: 1068, y: 403 },
+    stairsHint: 'CT6',
+  },
+  {
+    id: 'a_stair_ct3',
+    shortLabel: 'CT3',
+    name: 'Cầu thang 3 • Cánh trái (P.Đào tạo)',
+    groundPoint: { x: 350, y: 248 },
+    upperPoint: { x: 350, y: 248 },
+    stairsHint: 'CT3',
+  },
+  {
+    id: 'a_stair_ct4',
+    shortLabel: 'CT4',
+    name: 'Cầu thang 4 • Cánh trái (P.Đào tạo)',
+    groundPoint: { x: 350, y: 248 },
+    upperPoint: { x: 350, y: 248 },
+    stairsHint: 'CT4',
+  },
+];
+
+export function getNearestStairIdBuildingA(room: {
+  code: string;
+  nearestAccess: string;
+  coords: { x: number; width: number };
+}): string {
+  if (room.coords.x >= 386 || room.code === 'CT6') return 'a_stair_ct6';
+  if (room.code === 'CT4' || room.code === 'CT2' || room.nearestAccess.includes('CT4')) {
+    return 'a_stair_ct4';
+  }
+  return 'a_stair_ct3';
+}
+
 export const BUILDING_C_GATES: IndoorGateOption[] = [
   {
     id: 'c_gate_1',
@@ -208,6 +247,36 @@ export const BUILDING_C_GATES: IndoorGateOption[] = [
   },
 ];
 
+export const BUILDING_C_STAIRS: IndoorGateOption[] = [
+  {
+    id: 'c_stair_ct1',
+    shortLabel: 'CT1',
+    name: 'Cầu thang 1 • Đầu Nam (C*01 – C*04)',
+    groundPoint: { x: 158, y: 560 },
+    upperPoint: { x: 158, y: 560 },
+    stairsHint: 'CT1',
+  },
+  {
+    id: 'c_stair_ct2',
+    shortLabel: 'CT2',
+    name: 'Cầu thang 2 • Cánh Đông (C*05 – C*10)',
+    groundPoint: { x: 1064, y: 146 },
+    upperPoint: { x: 1064, y: 146 },
+    stairsHint: 'CT2',
+  },
+];
+
+export function getNearestStairIdBuildingC(room: {
+  code: string;
+  nearestAccess: string;
+  coords: { x: number; y: number; width: number };
+}): string {
+  if (room.code === 'CT2' || room.nearestAccess.includes('CT2')) return 'c_stair_ct2';
+  if (room.code === 'CT1' || room.nearestAccess.includes('CT1')) return 'c_stair_ct1';
+  const cx = room.coords.x + room.coords.width / 2;
+  return cx >= 620 ? 'c_stair_ct2' : 'c_stair_ct1';
+}
+
 export const BUILDING_D_GATES: IndoorGateOption[] = [
   {
     id: 'd_gate_1',
@@ -226,6 +295,48 @@ export const BUILDING_D_GATES: IndoorGateOption[] = [
     stairsHint: 'CT2 / Thang máy',
   },
 ];
+
+export const BUILDING_D_STAIRS: IndoorGateOption[] = [
+  {
+    id: 'd_stair_ct1',
+    shortLabel: 'CT1',
+    name: 'Cầu thang 1 • Cánh Tây',
+    groundPoint: { x: 212, y: 312 },
+    upperPoint: { x: 212, y: 312 },
+    stairsHint: 'CT1',
+  },
+  {
+    id: 'd_stair_ct2',
+    shortLabel: 'CT2',
+    name: 'Cầu thang 2 • Cánh Đông',
+    groundPoint: { x: 588, y: 312 },
+    upperPoint: { x: 588, y: 312 },
+    stairsHint: 'CT2',
+  },
+  {
+    id: 'd_stair_tm',
+    shortLabel: 'Thang máy',
+    name: 'Thang máy • Cánh Đông',
+    groundPoint: { x: 588, y: 430 },
+    upperPoint: { x: 588, y: 430 },
+    stairsHint: 'Thang máy',
+  },
+];
+
+export function getNearestStairIdBuildingD(room: {
+  code: string;
+  nearestAccess: string;
+  coords: { x: number; y: number; width: number; height: number };
+}): string {
+  if (room.code === 'TM' || room.nearestAccess.startsWith('Thang máy')) return 'd_stair_tm';
+  if (room.code === 'CT2' || room.nearestAccess.startsWith('CT2')) return 'd_stair_ct2';
+  if (room.code === 'CT1' || room.nearestAccess.includes('CT1')) return 'd_stair_ct1';
+  if (room.nearestAccess.includes('Thang máy')) return 'd_stair_tm';
+  if (room.nearestAccess.includes('CT2')) return 'd_stair_ct2';
+  const cx = room.coords.x + room.coords.width / 2;
+  const cy = room.coords.y + room.coords.height / 2;
+  return cx < 400 ? 'd_stair_ct1' : cy > 370 ? 'd_stair_tm' : 'd_stair_ct2';
+}
 
 export const BUILDING_E_GATES: IndoorGateOption[] = [
   {
@@ -246,6 +357,36 @@ export const BUILDING_E_GATES: IndoorGateOption[] = [
   },
 ];
 
+export const BUILDING_E_STAIRS: IndoorGateOption[] = [
+  {
+    id: 'e_stair_ct1',
+    shortLabel: 'CT1',
+    name: 'Cầu thang 1 • Cánh Tây (E*01 – E*02)',
+    groundPoint: { x: 129, y: 264 },
+    upperPoint: { x: 129, y: 264 },
+    stairsHint: 'CT1',
+  },
+  {
+    id: 'e_stair_ct2',
+    shortLabel: 'CT2',
+    name: 'Cầu thang 2 • Cánh Đông (E*03 – E*04)',
+    groundPoint: { x: 914, y: 264 },
+    upperPoint: { x: 914, y: 264 },
+    stairsHint: 'CT2',
+  },
+];
+
+export function getNearestStairIdBuildingE(room: {
+  code: string;
+  nearestAccess: string;
+  coords: { x: number; width: number };
+}): string {
+  if (room.code === 'CT2' || room.nearestAccess.includes('CT2')) return 'e_stair_ct2';
+  if (room.code === 'CT1' || room.nearestAccess.includes('CT1')) return 'e_stair_ct1';
+  const cx = room.coords.x + room.coords.width / 2;
+  return cx >= 520 ? 'e_stair_ct2' : 'e_stair_ct1';
+}
+
 export const BUILDING_F_GATES: IndoorGateOption[] = [
   {
     id: 'f_gate_1',
@@ -264,6 +405,45 @@ export const BUILDING_F_GATES: IndoorGateOption[] = [
     stairsHint: 'CT1',
   },
 ];
+
+export const BUILDING_F_STAIRS: IndoorGateOption[] = [
+  {
+    id: 'f_stair_ct1',
+    shortLabel: 'CT1',
+    name: 'Cầu thang 1 • Cánh Tây (WC, F*01)',
+    groundPoint: { x: 159, y: 294 },
+    upperPoint: { x: 159, y: 294 },
+    stairsHint: 'CT1',
+  },
+  {
+    id: 'f_stair_ct2',
+    shortLabel: 'CT2',
+    name: 'Cầu thang 2 • Cánh Đông (F*02 – F*03)',
+    groundPoint: { x: 907, y: 294 },
+    upperPoint: { x: 907, y: 294 },
+    stairsHint: 'CT2',
+  },
+  {
+    id: 'f_stair_tm',
+    shortLabel: 'Thang máy',
+    name: 'Thang máy • Cánh Đông',
+    groundPoint: { x: 1006, y: 294 },
+    upperPoint: { x: 1006, y: 294 },
+    stairsHint: 'Thang máy',
+  },
+];
+
+export function getNearestStairIdBuildingF(room: {
+  code: string;
+  nearestAccess: string;
+  coords: { x: number; width: number };
+}): string {
+  if (room.code === 'TM' || room.nearestAccess.startsWith('Thang máy')) return 'f_stair_tm';
+  if (room.code === 'CT2') return 'f_stair_ct2';
+  if (room.code === 'CT1') return 'f_stair_ct1';
+  const cx = room.coords.x + room.coords.width / 2;
+  return cx >= 533 ? 'f_stair_ct2' : 'f_stair_ct1';
+}
 
 function finalizeRoute(
   waypoints: Point2D[],
@@ -594,8 +774,8 @@ export function computeRouteBuildingC(
           `Dừng tại cửa ${room.name}.`,
         ]
       : [
-          `Từ ${gate.shortLabel}, đi theo cầu thang ${gate.stairsHint} lên ${room.floorLabel}.`,
-          `Rẽ ${wingHint}.`,
+          `Từ cầu thang ${gate.stairsHint} tại ${room.floorLabel}, bước ra hành lang.`,
+          `Di chuyển ${wingHint}.`,
           `Tới trước cửa ${room.name}.`,
         ];
 
@@ -679,7 +859,7 @@ export function computeRouteBuildingD(
           `Tới đúng vị trí ${room.name}.`,
         ]
       : [
-          `Từ ${gate.shortLabel}, lên thang bộ / thang máy (${gate.stairsHint}) tới ${room.floorLabel}.`,
+          `Từ ${gate.stairsHint} tại ${room.floorLabel}, bước ra hành lang giếng trời.`,
           `Đi dọc hành lang bao quanh giếng trời hướng tới ${room.code}.`,
           `Bạn đã tới cửa ${room.name}.`,
         ];
@@ -701,7 +881,12 @@ export function computeRouteBuildingE(
   }
 ): ComputedIndoorRoute {
   const isGround = room.floor === 'ground';
-  const start = isGround ? gate.groundPoint : gate.upperPoint;
+  const rawStart = isGround ? gate.groundPoint : gate.upperPoint;
+  // On Floor 3 Building E, CT2 sits further east at x=1056
+  const start =
+    !isGround && room.floor === 'floor3' && gate.id === 'e_stair_ct2'
+      ? { x: 1056, y: 264 }
+      : rawStart;
   const corridorY = 264;
   const door = room.coords.doors?.[0] ?? {
     x: room.coords.x + room.coords.width / 2,
@@ -728,8 +913,8 @@ export function computeRouteBuildingE(
           `Đi ngang dọc mặt tiền sân trước đến cửa ${room.name}.`,
         ]
       : [
-          `Từ ${gate.shortLabel}, đi cầu thang ${gate.stairsHint} lên ${room.floorLabel}.`,
-          `Bước ra hành lang, ${dirWord}.`,
+          `Từ cầu thang ${gate.stairsHint} tại ${room.floorLabel}, bước ra hành lang.`,
+          `Đi dọc hành lang, ${dirWord}.`,
           `Tới cửa ${room.name} (${room.code}).`,
         ];
 
@@ -778,8 +963,8 @@ export function computeRouteBuildingF(
           `Đến khu vực ${room.name}.`,
         ]
       : [
-          `Từ ${gate.shortLabel}, lên thang ${gate.stairsHint} tới ${room.floorLabel}.`,
-          `Ra hành lang ${room.floorLabel} và ${dirWord}.`,
+          `Từ ${gate.stairsHint} tại ${room.floorLabel}, bước ra hành lang chính.`,
+          `Di chuyển dọc hành lang, ${dirWord}.`,
           `Dừng tại cửa ${room.name}.`,
         ];
 

@@ -32,10 +32,69 @@ export interface BuildingB2DNavigatorProps {
 
 type ViewMode = 'vector' | 'image';
 type ActivePartSelection = BuildingPart | 'master';
+type BuildingBStairId = 'CT1' | 'CT2' | 'CT3' | 'CT4';
 
 interface Point {
   x: number;
   y: number;
+}
+
+interface BuildingBStairInfo {
+  id: BuildingBStairId;
+  shortLabel: BuildingBStairId;
+  name: string;
+  primaryPart: BuildingPart;
+  masterPoint: Point;
+  onEastSpine: boolean;
+}
+
+const BUILDING_B_STAIRS: Record<BuildingBStairId, BuildingBStairInfo> = {
+  CT1: {
+    id: 'CT1',
+    shortLabel: 'CT1',
+    name: 'Cầu Thang 1 • Phần 1 (Khối Nam)',
+    primaryPart: 'part1',
+    masterPoint: { x: 220, y: 234 },
+    onEastSpine: false,
+  },
+  CT2: {
+    id: 'CT2',
+    shortLabel: 'CT2',
+    name: 'Cầu Thang 2 • Phần 2 (Khối Bắc)',
+    primaryPart: 'part2',
+    masterPoint: { x: 495, y: 234 },
+    onEastSpine: false,
+  },
+  CT3: {
+    id: 'CT3',
+    shortLabel: 'CT3',
+    name: 'Cầu Thang 3 • Đầu Cánh Đông (Phần 3)',
+    primaryPart: 'part3',
+    masterPoint: { x: 840, y: 200 },
+    onEastSpine: true,
+  },
+  CT4: {
+    id: 'CT4',
+    shortLabel: 'CT4',
+    name: 'Cầu Thang 4 • Cuối Cánh Đông (Phần 3)',
+    primaryPart: 'part3',
+    masterPoint: { x: 840, y: 555 },
+    onEastSpine: true,
+  },
+};
+
+const BUILDING_B_STAIR_LIST: BuildingBStairInfo[] = [
+  BUILDING_B_STAIRS.CT1,
+  BUILDING_B_STAIRS.CT2,
+  BUILDING_B_STAIRS.CT3,
+  BUILDING_B_STAIRS.CT4,
+];
+
+function resolveNearestStair(code: string): BuildingBStairId {
+  if (code === 'CT1' || code === 'CT2' || code === 'CT3' || code === 'CT4') {
+    return code;
+  }
+  return 'CT1';
 }
 
 // ============================================================================
@@ -65,12 +124,16 @@ export function BuildingB2DNavigator({
   const resolvedInitialGate: BuildingBGateId =
     initialEntryGate ?? getRecommendedGateForPart(initialRoom.part);
   const startsInDifferentWing =
+    initialRoom.floor === 'ground' &&
     BUILDING_B_GATES[resolvedInitialGate].primaryPart !== initialRoom.part;
 
   // Core navigation state
   const [selectedRoomId, setSelectedRoomId] = useState<string>(initialRoom.id);
   const [currentFloor, setCurrentFloor] = useState<BuildingFloor>(initialRoom.floor);
   const [entryGate, setEntryGate] = useState<BuildingBGateId>(resolvedInitialGate);
+  const [activeStair, setActiveStair] = useState<BuildingBStairId>(
+    resolveNearestStair(initialRoom.nearestStairs)
+  );
   const [activePart, setActivePart] = useState<ActivePartSelection>(
     startsInDifferentWing ? 'master' : initialRoom.part
   );
@@ -133,22 +196,48 @@ export function BuildingB2DNavigator({
     []
   );
 
+  const stairOptions = useMemo<IndoorGateOption[]>(
+    () =>
+      BUILDING_B_STAIR_LIST.map((s) => ({
+        id: s.id,
+        shortLabel: s.shortLabel,
+        name: s.name,
+        groundPoint: s.masterPoint,
+        upperPoint: s.masterPoint,
+        stairsHint: s.shortLabel,
+      })),
+    []
+  );
+
+  const isUpperFloor = currentFloor !== 'ground';
+  const isSelectedRoomUpperFloor = selectedRoom.floor !== 'ground';
   const entryGateInfo = BUILDING_B_GATES[entryGate];
-  const isCrossWing = entryGateInfo.primaryPart !== selectedRoom.part;
+  const activeStairInfo = BUILDING_B_STAIRS[activeStair];
+  const activeStartPart = isSelectedRoomUpperFloor
+    ? activeStairInfo.primaryPart
+    : entryGateInfo.primaryPart;
+  const isCrossWing = activeStartPart !== selectedRoom.part;
   const isSelectedRoomInActivePart =
     activePart !== 'master' &&
     selectedRoom.part === activePart &&
     selectedRoom.floor === currentFloor;
   const isRouteVisibleInActiveView =
-    activePart === 'master' || isSelectedRoomInActivePart;
+    selectedRoom.floor === currentFloor &&
+    (activePart === 'master' || isSelectedRoomInActivePart);
 
-  // Select any room -> auto-sync floor, auto-open L-shape master if cross-wing
+  // Select any room -> on upper floors start from nearest staircase; on ground floor check gate cross-wing
   const handleSelectRoom = useCallback(
     (room: RoomBInfo) => {
       setSelectedRoomId(room.id);
       setCurrentFloor(room.floor);
-      const differentWing = BUILDING_B_GATES[entryGate].primaryPart !== room.part;
-      setActivePart(differentWing ? 'master' : room.part);
+      if (room.floor !== 'ground') {
+        const nearest = resolveNearestStair(room.nearestStairs);
+        setActiveStair(nearest);
+        setActivePart(room.part);
+      } else {
+        const differentWing = BUILDING_B_GATES[entryGate].primaryPart !== room.part;
+        setActivePart(differentWing ? 'master' : room.part);
+      }
       setIsSearchOpen(false);
       setIsFloorMenuOpen(false);
       setSearchQuery('');
@@ -187,7 +276,7 @@ export function BuildingB2DNavigator({
     [handleSelectRoom]
   );
 
-  // Switch entry gate (Cổng 1 / Cổng 2 / Cổng 3) -> auto-switch between Master L-shape & wing zoom
+  // Switch entry gate on ground floor (Cổng 1 / Cổng 2 / Cổng 3)
   const handleSwitchEntryGate = useCallback(
     (nextGate: BuildingBGateId) => {
       setEntryGate(nextGate);
@@ -200,34 +289,56 @@ export function BuildingB2DNavigator({
     [selectedRoom.part, handleRecenter]
   );
 
+  // Switch start staircase on upper floors (CT1 / CT2 / CT3 / CT4)
+  const handleSwitchStartStair = useCallback(
+    (nextStair: BuildingBStairId) => {
+      setActiveStair(nextStair);
+      const differentWing = BUILDING_B_STAIRS[nextStair].primaryPart !== selectedRoom.part;
+      setActivePart(differentWing ? 'master' : selectedRoom.part);
+      handleRecenter();
+      setSimProgress(0.1);
+      setIsPlaying(false);
+    },
+    [selectedRoom.part, handleRecenter]
+  );
+
   // Compute navigation waypoints in the active viewBox
   const routeWaypoints: Point[] = useMemo(() => {
+    if (selectedRoom.floor !== currentFloor) {
+      return [];
+    }
+
     if (activePart === 'master') {
       const door = selectedRoom.masterCoords.door;
-      const gatePt = BUILDING_B_GATES[entryGate].masterPoint;
+      const startPt = isUpperFloor
+        ? BUILDING_B_STAIRS[activeStair].masterPoint
+        : BUILDING_B_GATES[entryGate].masterPoint;
+      const startsOnEastSpine = isUpperFloor
+        ? BUILDING_B_STAIRS[activeStair].onEastSpine
+        : entryGate === 'gate3_north_east';
       const spineY = 234;
       const eastSpineX = 840;
 
       // Cross-wing & same-wing L-shape corridor routing on Master Overview
       if (selectedRoom.part === 'part3') {
-        if (entryGate === 'gate3_north_east') {
+        if (startsOnEastSpine) {
           return [
-            { x: gatePt.x, y: gatePt.y },
+            { x: startPt.x, y: startPt.y },
             { x: eastSpineX, y: door.y },
             { x: door.x, y: door.y },
           ];
         }
         return [
-          { x: gatePt.x, y: spineY },
+          { x: startPt.x, y: spineY },
           { x: eastSpineX, y: spineY },
           { x: eastSpineX, y: door.y },
           { x: door.x, y: door.y },
         ];
       }
 
-      if (entryGate === 'gate3_north_east') {
+      if (startsOnEastSpine) {
         return [
-          { x: gatePt.x, y: gatePt.y },
+          { x: startPt.x, y: startPt.y },
           { x: eastSpineX, y: spineY },
           { x: door.x, y: spineY },
           { x: door.x, y: door.y },
@@ -235,7 +346,7 @@ export function BuildingB2DNavigator({
       }
 
       return [
-        { x: gatePt.x, y: spineY },
+        { x: startPt.x, y: spineY },
         { x: door.x, y: spineY },
         { x: door.x, y: door.y },
       ];
@@ -277,7 +388,8 @@ export function BuildingB2DNavigator({
     }
 
     // part3
-    const startX = selectedRoom.nearestStairs === 'CT4' ? 990 : 110;
+    const part3Stair = isUpperFloor ? activeStair : selectedRoom.nearestStairs;
+    const startX = part3Stair === 'CT4' ? 990 : 110;
     if (door.y < 150) {
       // Corner room above CT3 (e.g., B.007A / B.GÓC): route around CT3 into upper door
       return [
@@ -294,7 +406,7 @@ export function BuildingB2DNavigator({
       { x: door.x, y: corridorY },
       { x: door.x, y: door.y - 10 },
     ];
-  }, [activePart, currentFloor, selectedRoom, entryGate]);
+  }, [activePart, currentFloor, selectedRoom, entryGate, activeStair, isUpperFloor]);
 
   // Dynamic remaining distance & ETA based on live movement progress (adds cross-wing corridor length)
   const totalRouteMeters = useMemo(() => {
@@ -401,7 +513,7 @@ export function BuildingB2DNavigator({
   }, [activePart, currentFloor]);
 
   const activeSteps =
-    entryGateInfo.primaryPart !== selectedRoom.part
+    !isUpperFloor && isCrossWing
       ? selectedRoom.directions.fromGroundGate
       : selectedRoom.directions.fromNearestStairs;
 
@@ -860,109 +972,172 @@ export function BuildingB2DNavigator({
                       </text>
                     </g>
 
-                    {/* Clickable 3 Entrance Gate Markers (Cổng 1, Cổng 2, Cổng 3) */}
-                    {BUILDING_B_GATE_LIST.map((gate) => {
-                      const isCurrentGate = entryGate === gate.id;
-                      const badgeY =
-                        gate.id === 'gate3_north_east'
-                          ? gate.masterPoint.y + 42
-                          : gate.masterPoint.y + 38;
-                      return (
+                    {/* Clickable Start Markers on Master Overview: Gates on Ground Floor, Staircases (CT1–CT4) on Upper Floors */}
+                    {isUpperFloor
+                      ? BUILDING_B_STAIR_LIST.map((stair) => {
+                          const isCurrentStair = activeStair === stair.id;
+                          const badgeX = stair.onEastSpine ? stair.masterPoint.x - 68 : stair.masterPoint.x;
+                          const badgeY =
+                            stair.id === 'CT3'
+                              ? stair.masterPoint.y + 42
+                              : stair.id === 'CT4'
+                              ? stair.masterPoint.y - 24
+                              : stair.masterPoint.y + 38;
+                          return (
+                            <g
+                              key={`master-stair-${stair.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSwitchStartStair(stair.id);
+                              }}
+                              className="cursor-pointer"
+                            >
+                              <line
+                                x1={stair.masterPoint.x}
+                                y1={stair.masterPoint.y}
+                                x2={badgeX}
+                                y2={badgeY}
+                                stroke={isCurrentStair ? '#1A63EB' : '#94A3B8'}
+                                strokeWidth="2.5"
+                                strokeDasharray="4 3"
+                              />
+                              <circle
+                                cx={stair.masterPoint.x}
+                                cy={stair.masterPoint.y}
+                                r="7"
+                                fill={isCurrentStair ? '#1A63EB' : '#FFFFFF'}
+                                stroke={isCurrentStair ? '#FFFFFF' : '#64748B'}
+                                strokeWidth="2.5"
+                              />
+                              <rect
+                                x={badgeX - 46}
+                                y={badgeY - 14}
+                                width="92"
+                                height="28"
+                                rx="14"
+                                fill={isCurrentStair ? '#1A63EB' : '#FFFFFF'}
+                                stroke={isCurrentStair ? '#1D4ED8' : '#CBD5E1'}
+                                strokeWidth="2"
+                              />
+                              <text
+                                x={badgeX}
+                                y={badgeY + 4}
+                                fill={isCurrentStair ? '#FFFFFF' : '#334155'}
+                                fontSize="12"
+                                fontWeight="800"
+                                textAnchor="middle"
+                              >
+                                {isCurrentStair ? `● ${stair.shortLabel}` : stair.shortLabel}
+                              </text>
+                            </g>
+                          );
+                        })
+                      : BUILDING_B_GATE_LIST.map((gate) => {
+                          const isCurrentGate = entryGate === gate.id;
+                          const badgeY =
+                            gate.id === 'gate3_north_east'
+                              ? gate.masterPoint.y + 42
+                              : gate.masterPoint.y + 38;
+                          return (
+                            <g
+                              key={`master-gate-${gate.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSwitchEntryGate(gate.id);
+                              }}
+                              className="cursor-pointer"
+                            >
+                              <line
+                                x1={gate.masterPoint.x}
+                                y1={gate.masterPoint.y}
+                                x2={gate.masterPoint.x}
+                                y2={badgeY - 12}
+                                stroke={isCurrentGate ? '#1A63EB' : '#94A3B8'}
+                                strokeWidth="2.5"
+                                strokeDasharray="4 3"
+                              />
+                              <circle
+                                cx={gate.masterPoint.x}
+                                cy={gate.masterPoint.y}
+                                r="7"
+                                fill={isCurrentGate ? '#1A63EB' : '#FFFFFF'}
+                                stroke={isCurrentGate ? '#FFFFFF' : '#64748B'}
+                                strokeWidth="2.5"
+                              />
+                              <rect
+                                x={gate.masterPoint.x - 66}
+                                y={badgeY - 12}
+                                width="132"
+                                height="30"
+                                rx="15"
+                                fill={isCurrentGate ? '#1A63EB' : '#FFFFFF'}
+                                stroke={isCurrentGate ? '#1D4ED8' : '#CBD5E1'}
+                                strokeWidth="2"
+                              />
+                              <text
+                                x={gate.masterPoint.x}
+                                y={badgeY + 7}
+                                fill={isCurrentGate ? '#FFFFFF' : '#334155'}
+                                fontSize="12"
+                                fontWeight="800"
+                                textAnchor="middle"
+                              >
+                                {isCurrentGate ? `● ${gate.shortLabel} (${gate.stairsCode})` : `${gate.shortLabel} (${gate.stairsCode})`}
+                              </text>
+                            </g>
+                          );
+                        })}
+
+                    {/* Highlighted Target Room Box & Red Pin on Master Overview (only when viewing destination's floor) */}
+                    {selectedRoom.floor === currentFloor && (
+                      <>
+                        <rect
+                          x={selectedRoom.masterCoords.x}
+                          y={selectedRoom.masterCoords.y}
+                          width={selectedRoom.masterCoords.width}
+                          height={selectedRoom.masterCoords.height}
+                          rx="6"
+                          fill="#93C5FD"
+                          stroke="#1A63EB"
+                          strokeWidth="3.5"
+                          filter="url(#routeGlow)"
+                          pointerEvents="none"
+                        />
+
+                        {/* Red Pin at Selected Room on Master Plan */}
                         <g
-                          key={`master-gate-${gate.id}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleSwitchEntryGate(gate.id);
-                          }}
-                          className="cursor-pointer"
+                          transform={`translate(${selectedRoom.masterCoords.door.x}, ${selectedRoom.masterCoords.door.y})`}
+                          filter="url(#pinShadow)"
+                          pointerEvents="none"
                         >
-                          <line
-                            x1={gate.masterPoint.x}
-                            y1={gate.masterPoint.y}
-                            x2={gate.masterPoint.x}
-                            y2={badgeY - 12}
-                            stroke={isCurrentGate ? '#1A63EB' : '#94A3B8'}
-                            strokeWidth="2.5"
-                            strokeDasharray="4 3"
-                          />
-                          <circle
-                            cx={gate.masterPoint.x}
-                            cy={gate.masterPoint.y}
-                            r="7"
-                            fill={isCurrentGate ? '#1A63EB' : '#FFFFFF'}
-                            stroke={isCurrentGate ? '#FFFFFF' : '#64748B'}
+                          <path
+                            d="M 0,0 C -14,-16 -20,-28 -20,-38 C -20,-49 -11,-58 0,-58 C 11,-58 20,-49 20,-38 C 20,-28 14,-16 0,0 Z"
+                            fill="#EA4335"
+                            stroke="#FFFFFF"
                             strokeWidth="2.5"
                           />
+                          <circle cx="0" cy="-38" r="7" fill="#FFFFFF" />
                           <rect
-                            x={gate.masterPoint.x - 66}
-                            y={badgeY - 12}
-                            width="132"
-                            height="30"
-                            rx="15"
-                            fill={isCurrentGate ? '#1A63EB' : '#FFFFFF'}
-                            stroke={isCurrentGate ? '#1D4ED8' : '#CBD5E1'}
-                            strokeWidth="2"
+                            x="-36"
+                            y="-82"
+                            width="72"
+                            height="20"
+                            rx="10"
+                            fill="#0F172A"
                           />
                           <text
-                            x={gate.masterPoint.x}
-                            y={badgeY + 7}
-                            fill={isCurrentGate ? '#FFFFFF' : '#334155'}
-                            fontSize="12"
+                            x="0"
+                            y="-68"
+                            fill="#FFFFFF"
+                            fontSize="11"
                             fontWeight="800"
                             textAnchor="middle"
                           >
-                            {isCurrentGate ? `● ${gate.shortLabel} (${gate.stairsCode})` : `${gate.shortLabel} (${gate.stairsCode})`}
+                            {selectedRoom.code}
                           </text>
                         </g>
-                      );
-                    })}
-
-                    {/* Highlighted Target Room Box on Master Overview */}
-                    <rect
-                      x={selectedRoom.masterCoords.x}
-                      y={selectedRoom.masterCoords.y}
-                      width={selectedRoom.masterCoords.width}
-                      height={selectedRoom.masterCoords.height}
-                      rx="6"
-                      fill="#93C5FD"
-                      stroke="#1A63EB"
-                      strokeWidth="3.5"
-                      filter="url(#routeGlow)"
-                      pointerEvents="none"
-                    />
-
-                    {/* Red Pin at Selected Room on Master Plan */}
-                    <g
-                      transform={`translate(${selectedRoom.masterCoords.door.x}, ${selectedRoom.masterCoords.door.y})`}
-                      filter="url(#pinShadow)"
-                      pointerEvents="none"
-                    >
-                      <path
-                        d="M 0,0 C -14,-16 -20,-28 -20,-38 C -20,-49 -11,-58 0,-58 C 11,-58 20,-49 20,-38 C 20,-28 14,-16 0,0 Z"
-                        fill="#EA4335"
-                        stroke="#FFFFFF"
-                        strokeWidth="2.5"
-                      />
-                      <circle cx="0" cy="-38" r="7" fill="#FFFFFF" />
-                      <rect
-                        x="-36"
-                        y="-82"
-                        width="72"
-                        height="20"
-                        rx="10"
-                        fill="#0F172A"
-                      />
-                      <text
-                        x="0"
-                        y="-68"
-                        fill="#FFFFFF"
-                        fontSize="11"
-                        fontWeight="800"
-                        textAnchor="middle"
-                      >
-                        {selectedRoom.code}
-                      </text>
-                    </g>
+                      </>
+                    )}
                   </g>
                 )}
 
@@ -1006,8 +1181,12 @@ export function BuildingB2DNavigator({
         roomName={selectedRoom.name}
         shortBadge={selectedRoom.shortBadge}
         floorLabel={FLOOR_INFO[currentFloor].label}
-        floorShortLabel={FLOOR_INFO[currentFloor].code}
-        nearestAccess={`${entryGateInfo.shortLabel} • Gần ${selectedRoom.nearestStairs}`}
+        floorShortLabel={FLOOR_INFO[selectedRoom.floor].code}
+        nearestAccess={
+          isSelectedRoomUpperFloor
+            ? `Từ ${activeStairInfo.shortLabel} • Gần ${selectedRoom.nearestStairs}`
+            : `${entryGateInfo.shortLabel} • Gần ${selectedRoom.nearestStairs}`
+        }
         description={selectedRoom.description}
         floors={(['ground', 'floor1', 'floor2', 'floor3'] as BuildingFloor[]).map((floorKey) => ({
           key: floorKey,
@@ -1019,20 +1198,21 @@ export function BuildingB2DNavigator({
           const fk = floorKey as BuildingFloor;
           if (fk === currentFloor) return;
           setCurrentFloor(fk);
-          const candidateRooms = Object.values(TOA_B_ROOMS).filter(
-            (r) => r.floor === fk && (activePart === 'master' || r.part === activePart)
-          );
-          const fallbackRoom =
-            candidateRooms.find((r) => r.category === 'classroom') ?? candidateRooms[0];
-          if (fallbackRoom) {
-            setSelectedRoomId(fallbackRoom.id);
-            setSimProgress(0.12);
+          if (fk !== selectedRoom.floor) {
             setIsPlaying(false);
           }
+          handleRecenter();
         }}
-        gates={gateOptions}
-        activeGateId={entryGate}
-        onSelectGate={(gateId) => handleSwitchEntryGate(gateId as BuildingBGateId)}
+        gates={isUpperFloor ? stairOptions : gateOptions}
+        activeGateId={isUpperFloor ? activeStair : entryGate}
+        gateSectionTitle={isUpperFloor ? 'Điểm xuất phát (Cầu thang)' : 'Chọn cổng bạn đi vào'}
+        onSelectGate={(id) => {
+          if (isUpperFloor) {
+            handleSwitchStartStair(id as BuildingBStairId);
+          } else {
+            handleSwitchEntryGate(id as BuildingBGateId);
+          }
+        }}
         viewMode={viewMode}
         onToggleViewMode={() => setViewMode((prev) => (prev === 'vector' ? 'image' : 'vector'))}
         originalImageLabel={`Bản vẽ gốc (${currentOriginalImage.split('/').pop()})`}
@@ -1108,9 +1288,15 @@ export function BuildingB2DNavigator({
                 handleFocusSelectedRoom();
               }}
               className="h-8 bg-amber-50/95 hover:bg-amber-100 backdrop-blur-md text-amber-900 border border-amber-300/80 rounded-full px-2.5 text-[11px] font-bold shadow-sm flex items-center gap-1 active:scale-95 transition cursor-pointer"
-              title="Quay lại khu vực chứa phòng đích đang chọn"
+              title="Quay lại tầng / khu vực chứa phòng đích đang chọn"
             >
-              <span>Về đích {selectedRoom.code} ({selectedRoom.partLabel.replace(/\s*\(.*\)/, '')})</span>
+              <span>
+                Về đích {selectedRoom.code} (
+                {selectedRoom.floor !== currentFloor
+                  ? `${selectedRoom.floorLabel} • ${selectedRoom.partLabel.replace(/\s*\(.*\)/, '')}`
+                  : selectedRoom.partLabel.replace(/\s*\(.*\)/, '')}
+                )
+              </span>
             </button>
           ) : isCrossWing && activePart === 'master' ? (
             <button

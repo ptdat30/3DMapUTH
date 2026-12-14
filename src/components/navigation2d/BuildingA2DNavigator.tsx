@@ -13,6 +13,8 @@ import {
 } from '@/data/buildingA2dData';
 import {
   BUILDING_A_GATES,
+  BUILDING_A_STAIRS,
+  getNearestStairIdBuildingA,
   UTH_2D_TOKENS,
   computeRouteBuildingA,
 } from '@/lib/navigation2d/indoor2dRouting';
@@ -47,6 +49,9 @@ export function BuildingA2DNavigator({
   const [selectedRoomId, setSelectedRoomId] = useState<string>(initialRoom.id);
   const [currentFloor, setCurrentFloor] = useState<BuildingAFloor>(initialRoom.floor);
   const [activeGateId, setActiveGateId] = useState<string>(BUILDING_A_GATES[0].id);
+  const [activeStairId, setActiveStairId] = useState<string>(() =>
+    getNearestStairIdBuildingA(initialRoom)
+  );
   const [viewMode, setViewMode] = useState<ViewMode>('vector');
 
   const [isFloorMenuOpen, setIsFloorMenuOpen] = useState<boolean>(false);
@@ -71,13 +76,22 @@ export function BuildingA2DNavigator({
     return TOA_A_ROOMS[selectedRoomId] ?? initialRoom;
   }, [selectedRoomId, initialRoom]);
 
+  const isGround = currentFloor === 'ground';
+  const isSelectedRoomGround = selectedRoom.floor === 'ground';
+
   const activeGate = useMemo(() => {
     return BUILDING_A_GATES.find((g) => g.id === activeGateId) ?? BUILDING_A_GATES[0];
   }, [activeGateId]);
 
+  const activeStair = useMemo(() => {
+    return BUILDING_A_STAIRS.find((s) => s.id === activeStairId) ?? BUILDING_A_STAIRS[0];
+  }, [activeStairId]);
+
+  const activeStartOption = isSelectedRoomGround ? activeGate : activeStair;
+
   const computedRoute = useMemo(() => {
-    return computeRouteBuildingA(activeGate, selectedRoom);
-  }, [activeGate, selectedRoom]);
+    return computeRouteBuildingA(activeStartOption, selectedRoom);
+  }, [activeStartOption, selectedRoom]);
 
   const indoorLive = useIndoorLiveNavigation({
     buildingCode: 'toa_a',
@@ -126,6 +140,9 @@ export function BuildingA2DNavigator({
       if (!room) return;
       setSelectedRoomId(room.id);
       setCurrentFloor(room.floor);
+      if (room.floor !== 'ground') {
+        setActiveStairId(getNearestStairIdBuildingA(room));
+      }
       setIsFloorMenuOpen(false);
       resetProgress(0.08);
       handleRecenter();
@@ -136,21 +153,16 @@ export function BuildingA2DNavigator({
   const handleSelectFloor = useCallback(
     (floorKey: string) => {
       const typedFloor = floorKey as BuildingAFloor;
+      if (typedFloor === currentFloor) return;
       setCurrentFloor(typedFloor);
-      const roomsOnFloor = Object.values(TOA_A_ROOMS).filter((r) => r.floor === typedFloor);
-      const preferred =
-        roomsOnFloor.find((r) => r.category !== 'stairs' && r.category !== 'restroom') ??
-        roomsOnFloor[0];
-      if (preferred) {
-        setSelectedRoomId(preferred.id);
+      if (typedFloor !== selectedRoom.floor && isPlaying) {
+        toggleSimulation();
       }
-      resetProgress(0.08);
       handleRecenter();
     },
-    [handleRecenter, resetProgress]
+    [currentFloor, selectedRoom.floor, isPlaying, toggleSimulation, handleRecenter]
   );
 
-  const isGround = currentFloor === 'ground';
   const currentOriginalImage = FLOOR_A_IMAGE_MAP[currentFloor];
 
   return (
@@ -567,7 +579,7 @@ export function BuildingA2DNavigator({
         roomName={selectedRoom.name}
         shortBadge={selectedRoom.shortBadge}
         floorLabel={FLOOR_A_INFO[currentFloor].label}
-        floorShortLabel={FLOOR_A_INFO[currentFloor].shortLabel}
+        floorShortLabel={FLOOR_A_INFO[selectedRoom.floor].shortLabel}
         nearestAccess={selectedRoom.nearestAccess}
         description={selectedRoom.description}
         floors={FLOOR_A_ORDER.map((fk) => ({
@@ -577,10 +589,15 @@ export function BuildingA2DNavigator({
         }))}
         activeFloorKey={currentFloor}
         onSelectFloor={handleSelectFloor}
-        gates={BUILDING_A_GATES}
-        activeGateId={activeGateId}
-        onSelectGate={(gId) => {
-          setActiveGateId(gId);
+        gates={isGround ? BUILDING_A_GATES : BUILDING_A_STAIRS}
+        activeGateId={isGround ? activeGateId : activeStairId}
+        gateSectionTitle={isGround ? 'Chọn cổng bạn đi vào' : 'Điểm xuất phát (Cầu thang)'}
+        onSelectGate={(id) => {
+          if (isGround) {
+            setActiveGateId(id);
+          } else {
+            setActiveStairId(id);
+          }
           resetProgress(0.08);
         }}
         viewMode={viewMode}
@@ -603,7 +620,13 @@ export function BuildingA2DNavigator({
         etaMinutes={computedRoute.etaMinutes}
         instructions={computedRoute.instructions}
         isSimulating={isPlaying}
-        onToggleSimulation={toggleSimulation}
+        onToggleSimulation={() => {
+          if (selectedRoom.floor !== currentFloor) {
+            setCurrentFloor(selectedRoom.floor);
+            handleRecenter();
+          }
+          toggleSimulation();
+        }}
         isLivePdrActive={indoorLive.isLivePdrActive}
         stepCount={indoorLive.stepCount}
         isWalkingWrongWay={indoorLive.isWalkingWrongWay}
@@ -611,6 +634,10 @@ export function BuildingA2DNavigator({
         lastAnchoredLabel={indoorLive.lastAnchoredLabel}
         onToggleLivePdr={() => {
           if (isPlaying) toggleSimulation();
+          if (selectedRoom.floor !== currentFloor && !indoorLive.isLivePdrActive) {
+            setCurrentFloor(selectedRoom.floor);
+            handleRecenter();
+          }
           void indoorLive.toggleLivePdr();
         }}
         onTriggerManualStep={indoorLive.triggerManualStep}
@@ -626,6 +653,22 @@ export function BuildingA2DNavigator({
         onZoomOut={zoomOut}
         onRecenter={handleRecenter}
         onClose={onClose}
+        extraHeaderPill={
+          selectedRoom.floor !== currentFloor ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setCurrentFloor(selectedRoom.floor);
+                handleRecenter();
+              }}
+              className="h-8 bg-amber-50/95 hover:bg-amber-100 backdrop-blur-md text-amber-900 border border-amber-300/80 rounded-full px-2.5 text-[11px] font-bold shadow-sm flex items-center gap-1 active:scale-95 transition cursor-pointer"
+              title="Quay lại tầng chứa phòng đích đang chọn"
+            >
+              <span>Về đích {selectedRoom.code} ({selectedRoom.floorLabel})</span>
+            </button>
+          ) : null
+        }
       />
     </div>
   );

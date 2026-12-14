@@ -65,6 +65,7 @@ export interface Indoor2DChromeProps {
   gates: IndoorGateOption[];
   activeGateId: string;
   onSelectGate: (gateId: string) => void;
+  gateSectionTitle?: string;
 
   viewMode: 'vector' | 'image';
   onToggleViewMode: () => void;
@@ -126,6 +127,7 @@ export function Indoor2DChrome({
   gates,
   activeGateId,
   onSelectGate,
+  gateSectionTitle = 'Chọn cổng bạn đi vào',
   viewMode,
   onToggleViewMode,
   originalImageLabel = 'Bản vẽ gốc',
@@ -298,7 +300,7 @@ export function Indoor2DChrome({
                 {gates.length > 0 && (
                   <div className="border-t border-[#EFEAE2] pt-2.5">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-[#7A736B] mb-1.5 px-1">
-                      Chọn cổng bạn đi vào
+                      {gateSectionTitle}
                     </div>
                     <div className="space-y-1">
                       {gates.map((gate) => {

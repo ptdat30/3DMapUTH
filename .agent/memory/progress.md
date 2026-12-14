@@ -143,6 +143,13 @@
 
 ## 2. Các lỗi đã giải quyết (Resolved Bugs)
 
+- **Lỗi 13 (Đổi tầng trên bản đồ 2D làm mất phòng đích đang chọn — VD từ B.302 Tầng 3 sang Tầng 2 bị tự đổi thành B.201):**
+  - *Khắc phục:* Bỏ hành vi ghi đè `selectedRoomId` trong `onSelectFloor` / `handleSelectFloor` trên toàn bộ 6 tòa (`BuildingA..F2DNavigator.tsx` và `public/navigation-toab-2d.html`).
+  - Khi xem tầng khác với tầng của phòng đích: giữ nguyên phòng đích trên thanh tiêu đề (kèm badge đúng tầng của phòng đích, VD `Tòa B • B.302 [T3]`) và thẻ đáy, ẩn sạch đường dẫn/ghim đỏ trên tầng đang xem, hiển thị nút pill `Về đích <Phòng> (<Tầng>)` để quay lại 1 chạm, và tự động chuyển về đúng tầng đích khi bấm `Đi thử 2D` / `Bước thật`.
+- **Lỗi 12 (Đồng bộ điểm xuất phát trên các tầng trên là cầu thang/thang máy gần nhất thay vì cổng cho toàn bộ 6 tòa CS1: A, B, C, D, E, F):**
+  - *Khắc phục:*
+    1. Tòa B ([BuildingB2DNavigator.tsx](file:///c:/Users/lmh20/3DMapUTH/src/components/navigation2d/BuildingB2DNavigator.tsx)) & [Indoor2DChrome.tsx](file:///c:/Users/lmh20/3DMapUTH/src/components/navigation2d/Indoor2DChrome.tsx): tự động chọn `CT1`–`CT4` gần nhất trên Tầng 1–3, đổi tiêu đề menu sang `Điểm xuất phát (Cầu thang)`, cập nhật nhãn `Tầng X • CT*` / `Từ CT*` và nút chọn `CT1`–`CT4` trên Toàn cảnh.
+    2. Tòa A, C, D, E, F ([indoor2dRouting.ts](file:///c:/Users/lmh20/3DMapUTH/src/lib/navigation2d/indoor2dRouting.ts) + `Building[A,C,D,E,F]2DNavigator.tsx`): bổ sung `BUILDING_[A,C,D,E,F]_STAIRS` và hàm `getNearestStairIdBuilding*` tự động chọn cầu thang/thang máy gần nhất khi lên tầng trên (`A: CT6/CT3/CT4`, `C: CT1/CT2`, `D: CT1/CT2/Thang máy`, `E: CT1/CT2`, `F: CT1/CT2/Thang máy`), đồng thời giữ nguyên hệ thống cổng vào tại `Tầng Trệt`.
 - **Lỗi 11 (Chuẩn hóa vị trí CT6 & đường chỉ dẫn Tầng 1 Tòa A — từ CT6 vào cánh phải & Hội trường, không vẽ đường kẻ bên trái Hội trường):**
   - *Khắc phục:*
     1. Dời `a_1_ct6` ([buildingA2dData.ts](file:///c:/Users/lmh20/3DMapUTH/src/data/buildingA2dData.ts)) xuống ngoài mép dưới cánh phải (`x: 1068, y: 378, width: 48, height: 50`) khớp hoàn toàn với Tầng Trệt; mở khe cửa vào hành lang Tầng 1 tại `x = 1004..1040` ([BuildingA2DNavigator.tsx](file:///c:/Users/lmh20/3DMapUTH/src/components/navigation2d/BuildingA2DNavigator.tsx)).
