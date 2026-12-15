@@ -783,7 +783,11 @@ export function computeRouteBuildingC(
 }
 
 /**
- * Building D corridor route (viewBox 800x720, rectangular central corridor loop).
+ * Building D corridor route (viewBox 800x720).
+ * - Ground: central spine (x = 400) directly to room door height.
+ * - Floors 1, 5, 6: open central lobby (Sảnh tầng) with direct L-shaped paths.
+ * - Floors 2, 3, 4: U-shaped perimeter corridor (left / bottom / right) wrapping around
+ *   unwalkable central blocks (TRỐNG on F2, D.303 Seminar Room on F3, Trung tâm Thư viện on F4).
  */
 export function computeRouteBuildingD(
   gate: IndoorGateOption,
@@ -796,72 +800,197 @@ export function computeRouteBuildingD(
   }
 ): ComputedIndoorRoute {
   const isGround = room.floor === 'ground';
-  const start = isGround ? gate.groundPoint : gate.upperPoint;
   const cx = room.coords.x + room.coords.width / 2;
   const cy = room.coords.y + room.coords.height / 2;
 
-  // Inner corridor ring around atrium: x in [210, 588], y in [205, 495]
-  const ringLeft = 212;
-  const ringRight = 588;
-  const ringTop = 208;
-  const ringBottom = 492;
+  // Per-floor exact corridor geometry & stair/elevator exit points (matched to buildingD2dData.ts)
+  const floorCorridors: Record<
+    string,
+    {
+      type: 'open' | 'u-loop';
+      laneLeft: number;
+      laneRight: number;
+      laneBottom: number;
+      starts: Record<string, Point2D>;
+      safeMaxSideDoorY: number;
+    }
+  > = {
+    floor1: {
+      type: 'open',
+      laneLeft: 212,
+      laneRight: 588,
+      laneBottom: 555,
+      starts: {
+        d_stair_ct1: { x: 212, y: 312 },
+        d_stair_ct2: { x: 588, y: 312 },
+        d_stair_tm: { x: 588, y: 437 },
+      },
+      safeMaxSideDoorY: 555,
+    },
+    floor2: {
+      type: 'u-loop',
+      laneLeft: 188,
+      laneRight: 624,
+      laneBottom: 552,
+      starts: {
+        d_stair_ct1: { x: 150, y: 312 },
+        d_stair_ct2: { x: 654, y: 312 },
+        d_stair_tm: { x: 654, y: 437 },
+      },
+      safeMaxSideDoorY: 552,
+    },
+    floor3: {
+      type: 'u-loop',
+      laneLeft: 161,
+      laneRight: 624,
+      laneBottom: 542,
+      starts: {
+        d_stair_ct1: { x: 144, y: 248 },
+        d_stair_ct2: { x: 654, y: 248 },
+        d_stair_tm: { x: 654, y: 377 },
+      },
+      safeMaxSideDoorY: 542,
+    },
+    floor4: {
+      type: 'u-loop',
+      laneLeft: 174,
+      laneRight: 629,
+      laneBottom: 544,
+      starts: {
+        d_stair_ct1: { x: 142, y: 238 },
+        d_stair_ct2: { x: 664, y: 238 },
+        d_stair_tm: { x: 664, y: 367 },
+      },
+      safeMaxSideDoorY: 544,
+    },
+    floor5: {
+      type: 'open',
+      laneLeft: 188,
+      laneRight: 626,
+      laneBottom: 545,
+      starts: {
+        d_stair_ct1: { x: 150, y: 332 },
+        d_stair_ct2: { x: 642, y: 332 },
+        d_stair_tm: { x: 642, y: 444 },
+      },
+      safeMaxSideDoorY: 545,
+    },
+    floor6: {
+      type: 'open',
+      laneLeft: 188,
+      laneRight: 626,
+      laneBottom: 545,
+      starts: {
+        d_stair_ct1: { x: 150, y: 332 },
+        d_stair_ct2: { x: 642, y: 332 },
+        d_stair_tm: { x: 642, y: 444 },
+      },
+      safeMaxSideDoorY: 545,
+    },
+  };
 
-  let doorX = cx;
-  let doorY = cy;
-  let corridorX = cx;
-  let corridorY = cy;
-
-  if (cx < 260) {
-    doorX = room.coords.x + room.coords.width;
-    corridorX = ringLeft;
-    corridorY = Math.max(ringTop, Math.min(ringBottom, cy));
-  } else if (cx > 540) {
-    doorX = room.coords.x;
-    corridorX = ringRight;
-    corridorY = Math.max(ringTop, Math.min(ringBottom, cy));
-  } else if (cy < 260) {
-    doorY = room.coords.y + room.coords.height;
-    corridorY = ringTop;
-    corridorX = Math.max(ringLeft, Math.min(ringRight, cx));
-  } else {
-    doorY = room.coords.y;
-    corridorY = ringBottom;
-    corridorX = Math.max(ringLeft, Math.min(ringRight, cx));
-  }
+  const cfg = floorCorridors[room.floor];
+  const start = isGround
+    ? gate.groundPoint
+    : (cfg?.starts[gate.id] ?? gate.upperPoint);
 
   const waypoints: Point2D[] = [start];
+
   if (isGround) {
     // Tầng Trệt Tòa D: đi thẳng theo Lối đi chính (x = 400) tới đúng cao độ cửa phòng rồi rẽ ngang
-    // (không bị kẹp vào ringTop=208 nên không cắt qua Khu vực bàn nghỉ ngơi khi vào Phòng bảo vệ).
-    const groundDoorY = cy;
-    waypoints.push({ x: 400, y: start.y });
-    waypoints.push({ x: 400, y: groundDoorY });
-    waypoints.push({ x: doorX, y: groundDoorY });
-  } else if (room.floor === 'floor1') {
-    // Tầng 1 Tòa D: Sảnh trung tâm mở hoàn toàn (x: 200..600, y: 24..580) — đi thẳng ra sảnh rồi vào cửa phòng,
-    // không đi vòng ngược lên ringTop=208.
-    const isBottomRoom = cy > 500 && cx >= 200 && cx <= 600;
+    const doorX =
+      cx < 260 ? room.coords.x + room.coords.width : cx > 540 ? room.coords.x : cx;
+    const doorY = cy;
+    waypoints.push({ x: 400, y: start.y }, { x: 400, y: doorY }, { x: doorX, y: doorY });
+  } else if (cfg && cfg.type === 'open') {
+    // Tầng 1, 5, 6: Sảnh trung tâm mở hoàn toàn — đi thẳng L-shape tới cửa phòng
+    const isBottomRoom = cy > 500 && cx >= 170 && cx <= 610;
+    const isTopRoom = cy < 180 && cx >= 200 && cx <= 645;
     if (isBottomRoom) {
-      waypoints.push({ x: doorX, y: start.y }, { x: doorX, y: doorY });
+      waypoints.push({ x: cx, y: start.y }, { x: cx, y: room.coords.y });
+    } else if (isTopRoom) {
+      waypoints.push({ x: cx, y: start.y }, { x: cx, y: room.coords.y + room.coords.height });
     } else {
-      const targetLaneX = cx < 400 ? ringLeft : ringRight;
-      const safeDoorY = Math.min(cy, 555);
-      if ((start.x < 400) !== (targetLaneX < 400)) {
-        waypoints.push({ x: targetLaneX, y: start.y });
+      const isLeft = cx < 400;
+      const doorX = isLeft ? room.coords.x + room.coords.width : room.coords.x;
+      const laneX = isLeft ? cfg.laneLeft : Math.min(cfg.laneRight, doorX - 18);
+      const safeDoorY = Math.min(cy, cfg.safeMaxSideDoorY);
+      if ((start.x < 400) !== isLeft) {
+        waypoints.push({ x: laneX, y: start.y });
+      } else if (Math.abs(start.x - laneX) > 4) {
+        waypoints.push({ x: laneX, y: start.y });
       }
-      waypoints.push({ x: targetLaneX, y: safeDoorY }, { x: doorX, y: safeDoorY });
+      waypoints.push({ x: laneX, y: safeDoorY }, { x: doorX, y: safeDoorY });
+    }
+  } else if (cfg && cfg.type === 'u-loop') {
+    // Tầng 2 (TRỐNG), Tầng 3 (D.303 Seminar Room), Tầng 4 (Trung tâm Thư viện):
+    // Khối giữa KHÔNG thể đi xuyên qua -> đi theo hành lang chữ U (laneLeft / laneBottom / laneRight)
+    const startIsLeft = start.x < 400;
+    const startLaneX = startIsLeft ? cfg.laneLeft : cfg.laneRight;
+    const isCentralBlock = room.coords.height > 400 && cx > 250 && cx < 550;
+
+    if (isCentralBlock && room.floor === 'floor4') {
+      // Trung tâm Thư viện (Tầng 4): cửa vào trực tiếp từ hành lang cánh trái hoặc cánh phải
+      const libDoorX = startIsLeft ? room.coords.x : room.coords.x + room.coords.width;
+      waypoints.push({ x: libDoorX, y: start.y });
+    } else if (isCentralBlock && room.floor === 'floor3') {
+      // D.303 Seminar Room (Tầng 3): vào từ hành lang phía dưới (không cắt xuyên phòng)
+      const doorX = cx;
+      const doorY = room.coords.y + room.coords.height;
+      waypoints.push(
+        { x: startLaneX, y: start.y },
+        { x: startLaneX, y: cfg.laneBottom },
+        { x: doorX, y: cfg.laneBottom },
+        { x: doorX, y: doorY }
+      );
+    } else if (cy > 520 && cx >= 140 && cx <= 665) {
+      // Phòng dãy dưới (D.201/D.202, D.301/D.302, D.401–D.402)
+      const doorX = cx;
+      const doorY = room.coords.y;
+      waypoints.push(
+        { x: startLaneX, y: start.y },
+        { x: startLaneX, y: cfg.laneBottom },
+        { x: doorX, y: cfg.laneBottom },
+        { x: doorX, y: doorY }
+      );
+    } else if (room.coords.y <= 30 && room.coords.y + room.coords.height < 260) {
+      // Phòng góc trên trái/phải (D.203, D.204, D.304): cửa ở cạnh đáy mở ra hành lang dọc
+      const targetIsLeft = cx < 400;
+      const targetLaneX = targetIsLeft ? cfg.laneLeft : cfg.laneRight;
+      const doorX = Math.max(
+        room.coords.x + 16,
+        Math.min(room.coords.x + room.coords.width - 16, targetLaneX)
+      );
+      const doorY = room.coords.y + room.coords.height;
+
+      if (startIsLeft === targetIsLeft) {
+        waypoints.push({ x: doorX, y: start.y }, { x: doorX, y: doorY });
+      } else {
+        waypoints.push(
+          { x: startLaneX, y: start.y },
+          { x: startLaneX, y: cfg.laneBottom },
+          { x: doorX, y: cfg.laneBottom },
+          { x: doorX, y: doorY }
+        );
+      }
+    } else {
+      // Phòng/WC/Kỹ thuật dọc cánh trái hoặc cánh phải
+      const targetIsLeft = cx < 400;
+      const targetLaneX = targetIsLeft ? cfg.laneLeft : cfg.laneRight;
+      const doorX = targetIsLeft ? room.coords.x + room.coords.width : room.coords.x;
+      const doorY = Math.min(cy, cfg.safeMaxSideDoorY);
+
+      waypoints.push({ x: startLaneX, y: start.y });
+      if (startIsLeft !== targetIsLeft) {
+        waypoints.push(
+          { x: startLaneX, y: cfg.laneBottom },
+          { x: targetLaneX, y: cfg.laneBottom }
+        );
+      }
+      waypoints.push({ x: targetLaneX, y: doorY }, { x: doorX, y: doorY });
     }
   } else {
-    const startRingX = start.x < 400 ? ringLeft : ringRight;
-    const startRingY = Math.max(ringTop, Math.min(ringBottom, start.y));
-    waypoints.push({ x: startRingX, y: startRingY });
-    if (corridorX !== startRingX && corridorY !== startRingY) {
-      const viaY = Math.abs(startRingY - ringTop) < Math.abs(startRingY - ringBottom) ? ringTop : ringBottom;
-      waypoints.push({ x: startRingX, y: viaY }, { x: corridorX, y: viaY });
-    } else if (corridorX !== startRingX) {
-      waypoints.push({ x: corridorX, y: startRingY });
-    }
-    waypoints.push({ x: corridorX, y: corridorY }, { x: doorX, y: doorY });
+    waypoints.push({ x: cx, y: cy });
   }
 
   const levelMatch = /\d+/.exec(room.floor);
@@ -875,8 +1004,8 @@ export function computeRouteBuildingD(
           `Tới đúng vị trí ${room.name}.`,
         ]
       : [
-          `Từ ${gate.stairsHint} tại ${room.floorLabel}, bước ra hành lang giếng trời.`,
-          `Đi dọc hành lang bao quanh giếng trời hướng tới ${room.code}.`,
+          `Từ ${gate.stairsHint} tại ${room.floorLabel}, bước ra hành lang tầng.`,
+          `Đi dọc hành lang hướng tới ${room.code}.`,
           `Bạn đã tới cửa ${room.name}.`,
         ];
 
