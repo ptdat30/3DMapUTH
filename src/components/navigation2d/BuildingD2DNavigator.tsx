@@ -340,7 +340,7 @@ export function BuildingD2DNavigator({
                 {/* Render All Rooms & Facilities */}
                 {currentFloorRooms.map((room) => {
                   const isSelected = room.id === selectedRoomId;
-                  const { x, y, width, height, lines } = room.coords;
+                  const { x, y, width, height, lines, labelOffsetY } = room.coords;
                   const isStairs = room.category === 'stairs';
                   const isElevator = room.category === 'elevator';
                   const isVoid = room.category === 'void';
@@ -415,7 +415,7 @@ export function BuildingD2DNavigator({
                           {(lines && lines.length > 0 ? lines : [room.code]).map((line, idx, arr) => {
                             const lineHeight = 26;
                             const startY =
-                              y + height / 2 - ((arr.length - 1) * lineHeight) / 2 + 6;
+                              y + height / 2 - ((arr.length - 1) * lineHeight) / 2 + 6 + (labelOffsetY ?? 0);
                             return (
                               <text
                                 key={`lbl-${room.id}-${idx}`}

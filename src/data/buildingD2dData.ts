@@ -40,6 +40,7 @@ export interface RoomDInfo {
     width: number;
     height: number;
     lines?: string[];
+    labelOffsetY?: number;
   };
 }
 
@@ -103,7 +104,7 @@ export const TOA_D_ROOMS: Record<string, RoomDInfo> = {
     category: 'facility',
     description: 'Khu vực bàn nghỉ ngơi sinh viên cánh trái Tầng Trệt',
     nearestAccess: 'CT1',
-    coords: { x: 24, y: 186, width: 246, height: 510, lines: ['Khu vực bàn', 'nghỉ ngơi'] },
+    coords: { x: 24, y: 186, width: 246, height: 510, lines: ['Khu vực bàn', 'nghỉ ngơi'], labelOffsetY: -81 },
   },
   d_tret_lounge_right: {
     id: 'd_tret_lounge_right',

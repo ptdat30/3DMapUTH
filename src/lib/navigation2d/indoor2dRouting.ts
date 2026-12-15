@@ -831,10 +831,26 @@ export function computeRouteBuildingD(
 
   const waypoints: Point2D[] = [start];
   if (isGround) {
+    // Tầng Trệt Tòa D: đi thẳng theo Lối đi chính (x = 400) tới đúng cao độ cửa phòng rồi rẽ ngang
+    // (không bị kẹp vào ringTop=208 nên không cắt qua Khu vực bàn nghỉ ngơi khi vào Phòng bảo vệ).
+    const groundDoorY = cy;
     waypoints.push({ x: 400, y: start.y });
-    waypoints.push({ x: 400, y: corridorY });
-    waypoints.push({ x: corridorX, y: corridorY });
-    waypoints.push({ x: doorX, y: doorY });
+    waypoints.push({ x: 400, y: groundDoorY });
+    waypoints.push({ x: doorX, y: groundDoorY });
+  } else if (room.floor === 'floor1') {
+    // Tầng 1 Tòa D: Sảnh trung tâm mở hoàn toàn (x: 200..600, y: 24..580) — đi thẳng ra sảnh rồi vào cửa phòng,
+    // không đi vòng ngược lên ringTop=208.
+    const isBottomRoom = cy > 500 && cx >= 200 && cx <= 600;
+    if (isBottomRoom) {
+      waypoints.push({ x: doorX, y: start.y }, { x: doorX, y: doorY });
+    } else {
+      const targetLaneX = cx < 400 ? ringLeft : ringRight;
+      const safeDoorY = Math.min(cy, 555);
+      if ((start.x < 400) !== (targetLaneX < 400)) {
+        waypoints.push({ x: targetLaneX, y: start.y });
+      }
+      waypoints.push({ x: targetLaneX, y: safeDoorY }, { x: doorX, y: safeDoorY });
+    }
   } else {
     const startRingX = start.x < 400 ? ringLeft : ringRight;
     const startRingY = Math.max(ringTop, Math.min(ringBottom, start.y));
