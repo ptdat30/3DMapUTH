@@ -495,7 +495,7 @@ export function BuildingA2DNavigator({
                             textAnchor="middle"
                             pointerEvents="none"
                           >
-                            {room.shortBadge}
+                            {room.mapLabel ?? room.shortBadge}
                           </text>
                         ))}
                     </g>

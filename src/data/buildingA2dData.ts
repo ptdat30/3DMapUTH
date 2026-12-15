@@ -12,6 +12,7 @@ export interface RoomAInfo {
   code: string;
   name: string;
   shortBadge: string;
+  mapLabel?: string;
   floor: BuildingAFloor;
   floorLabel: string;
   category: RoomACategory;
@@ -74,7 +75,8 @@ export const TOA_A_ROOMS: Record<string, RoomAInfo> = {
     id: 'a_0_htsv',
     code: 'P.HTSV',
     name: 'Phòng hỗ trợ sinh viên',
-    shortBadge: 'Phòng hỗ trợ sinh viên',
+    shortBadge: 'HTSV',
+    mapLabel: 'Phòng hỗ trợ sinh viên',
     floor: 'ground',
     floorLabel: 'Tầng Trệt',
     category: 'office',
@@ -134,7 +136,8 @@ export const TOA_A_ROOMS: Record<string, RoomAInfo> = {
     id: 'a_0_truc',
     code: 'Thường trực',
     name: 'Phòng thường trực',
-    shortBadge: 'Phòng thường trực',
+    shortBadge: 'TRỰC',
+    mapLabel: 'Phòng thường trực',
     floor: 'ground',
     floorLabel: 'Tầng Trệt',
     category: 'office',
@@ -170,7 +173,8 @@ export const TOA_A_ROOMS: Record<string, RoomAInfo> = {
     id: 'a_0_dstdc',
     code: 'P.ĐSTĐC',
     name: 'Phòng mô phỏng ĐSTĐC – Trung tâm điều hành',
-    shortBadge: 'Phòng mô phỏng ĐSTĐC',
+    shortBadge: 'ĐSTĐC',
+    mapLabel: 'Phòng mô phỏng ĐSTĐC',
     floor: 'ground',
     floorLabel: 'Tầng Trệt',
     category: 'lab',
@@ -220,7 +224,8 @@ export const TOA_A_ROOMS: Record<string, RoomAInfo> = {
     id: 'a_1_daotao',
     code: 'P.ĐT',
     name: 'Phòng đào tạo / Trung tâm TT-TV',
-    shortBadge: 'Phòng đào tạo • TT-TV',
+    shortBadge: 'P.ĐT',
+    mapLabel: 'Phòng đào tạo • TT-TV',
     floor: 'floor1',
     floorLabel: 'Tầng 1',
     category: 'office',
@@ -256,7 +261,8 @@ export const TOA_A_ROOMS: Record<string, RoomAInfo> = {
     id: 'a_1_hoitruong',
     code: 'Hội trường',
     name: 'Hội trường lớn Tòa A',
-    shortBadge: 'Hội trường',
+    shortBadge: 'HT A',
+    mapLabel: 'Hội trường',
     floor: 'floor1',
     floorLabel: 'Tầng 1',
     category: 'hall',

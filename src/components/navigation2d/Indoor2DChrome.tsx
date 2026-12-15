@@ -401,9 +401,32 @@ export function Indoor2DChrome({
         <div className="bg-[#FFFDF9]/98 backdrop-blur-xl rounded-[24px] shadow-[0_10px_32px_rgba(26,24,23,0.15)] border border-[#E5DDD3] px-3.5 pt-2 pb-3 transition-all duration-200">
           {/* Compact Drag Handle + Room Summary Row */}
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#0F4C5C] text-white flex items-center justify-center shrink-0 font-extrabold text-[11px] shadow-xs">
-              {shortBadge}
-            </div>
+            {(() => {
+              const badgeText = shortBadge.trim();
+              const isMultiWord = /\s/.test(badgeText);
+              const badgeSizeClass =
+                badgeText.length <= 4
+                  ? 'text-[11px]'
+                  : badgeText.length <= 6
+                    ? 'text-[10px]'
+                    : 'text-[9px]';
+              return (
+                <div
+                  title={roomCode}
+                  className={`min-w-10 max-w-[64px] h-10 px-1.5 rounded-xl bg-[#0F4C5C] text-white flex items-center justify-center shrink-0 font-extrabold shadow-xs overflow-hidden text-center leading-[1.1] tracking-tight ${badgeSizeClass}`}
+                >
+                  <span
+                    className={
+                      isMultiWord
+                        ? 'line-clamp-2 break-words'
+                        : 'truncate'
+                    }
+                  >
+                    {badgeText}
+                  </span>
+                </div>
+              );
+            })()}
 
             <button
               type="button"
