@@ -14,6 +14,7 @@ import {
 import {
   BUILDING_F_GATES,
   BUILDING_F_STAIRS,
+  getNearestStairForGateBuildingF,
   getNearestStairIdBuildingF,
   UTH_2D_TOKENS,
   computeRouteBuildingF,
@@ -27,6 +28,7 @@ import { Indoor2DChrome } from '@/components/navigation2d/Indoor2DChrome';
 export interface BuildingF2DNavigatorProps {
   onClose?: () => void;
   initialRoomCode?: string;
+  initialEntryGate?: string;
 }
 
 type ViewMode = 'vector' | 'image';
@@ -39,17 +41,30 @@ type ViewMode = 'vector' | 'image';
 export function BuildingF2DNavigator({
   onClose,
   initialRoomCode = 'F.101',
+  initialEntryGate,
 }: BuildingF2DNavigatorProps) {
   const initialRoom = useMemo<RoomFInfo>(() => {
     return getRoomFByCode(initialRoomCode) ?? TOA_F_ROOMS['f_101'];
   }, [initialRoomCode]);
 
+  const resolvedInitialGateId = useMemo(() => {
+    if (initialEntryGate && BUILDING_F_GATES.some((g) => g.id === initialEntryGate)) {
+      return initialEntryGate;
+    }
+    return undefined;
+  }, [initialEntryGate]);
+
   const [selectedRoomId, setSelectedRoomId] = useState<string>(initialRoom.id);
   const [currentFloor, setCurrentFloor] = useState<BuildingFFloor>(initialRoom.floor);
-  const [activeGateId, setActiveGateId] = useState<string>(BUILDING_F_GATES[0].id);
-  const [activeStairId, setActiveStairId] = useState<string>(() =>
-    getNearestStairIdBuildingF(initialRoom)
+  const [activeGateId, setActiveGateId] = useState<string>(
+    resolvedInitialGateId ?? BUILDING_F_GATES[0].id
   );
+  const [activeStairId, setActiveStairId] = useState<string>(() =>
+    resolvedInitialGateId
+      ? getNearestStairForGateBuildingF(resolvedInitialGateId)
+      : getNearestStairIdBuildingF(initialRoom)
+  );
+  const [hasPinnedStart, setHasPinnedStart] = useState<boolean>(Boolean(resolvedInitialGateId));
   const [viewMode, setViewMode] = useState<ViewMode>('vector');
 
   const [isFloorMenuOpen, setIsFloorMenuOpen] = useState<boolean>(false);
@@ -128,20 +143,30 @@ export function BuildingF2DNavigator({
     [currentFloorRooms]
   );
 
+  const handleSelectGate = useCallback(
+    (gateId: string) => {
+      setActiveGateId(gateId);
+      setActiveStairId(getNearestStairForGateBuildingF(gateId));
+      setHasPinnedStart(true);
+      resetProgress(0.08);
+    },
+    [resetProgress]
+  );
+
   const handleSelectRoomById = useCallback(
     (roomId: string) => {
       const room = TOA_F_ROOMS[roomId];
       if (!room) return;
       setSelectedRoomId(room.id);
       setCurrentFloor(room.floor);
-      if (room.floor !== 'ground') {
+      if (room.floor !== 'ground' && !hasPinnedStart) {
         setActiveStairId(getNearestStairIdBuildingF(room));
       }
       setIsFloorMenuOpen(false);
       resetProgress(0.08);
       handleRecenter();
     },
-    [handleRecenter, resetProgress]
+    [handleRecenter, resetProgress, hasPinnedStart]
   );
 
   const handleSelectFloor = useCallback(
@@ -237,8 +262,7 @@ export function BuildingF2DNavigator({
                     <g
                       onClick={(e) => {
                         e.stopPropagation();
-                        setActiveGateId('f_gate_2');
-                        resetProgress(0.08);
+                        handleSelectGate('f_gate_2');
                       }}
                       className="cursor-pointer"
                     >
@@ -278,8 +302,7 @@ export function BuildingF2DNavigator({
                     <g
                       onClick={(e) => {
                         e.stopPropagation();
-                        setActiveGateId('f_gate_1');
-                        resetProgress(0.08);
+                        handleSelectGate('f_gate_1');
                       }}
                       className="cursor-pointer"
                     >
@@ -530,11 +553,12 @@ export function BuildingF2DNavigator({
         }
         onSelectGate={(id) => {
           if (isGround) {
-            setActiveGateId(id);
+            handleSelectGate(id);
           } else {
             setActiveStairId(id);
+            setHasPinnedStart(true);
+            resetProgress(0.08);
           }
-          resetProgress(0.08);
         }}
         viewMode={viewMode}
         onToggleViewMode={() => setViewMode((v) => (v === 'vector' ? 'image' : 'vector'))}

@@ -14,6 +14,7 @@ import {
 import {
   BUILDING_E_GATES,
   BUILDING_E_STAIRS,
+  getNearestStairForGateBuildingE,
   getNearestStairIdBuildingE,
   UTH_2D_TOKENS,
   computeRouteBuildingE,
@@ -27,6 +28,7 @@ import { Indoor2DChrome } from '@/components/navigation2d/Indoor2DChrome';
 export interface BuildingE2DNavigatorProps {
   onClose?: () => void;
   initialRoomCode?: string;
+  initialEntryGate?: string;
 }
 
 type ViewMode = 'vector' | 'image';
@@ -39,17 +41,30 @@ type ViewMode = 'vector' | 'image';
 export function BuildingE2DNavigator({
   onClose,
   initialRoomCode = 'E.101',
+  initialEntryGate,
 }: BuildingE2DNavigatorProps) {
   const initialRoom = useMemo<RoomEInfo>(() => {
     return getRoomEByCode(initialRoomCode) ?? TOA_E_ROOMS['e_101'];
   }, [initialRoomCode]);
 
+  const resolvedInitialGateId = useMemo(() => {
+    if (initialEntryGate && BUILDING_E_GATES.some((g) => g.id === initialEntryGate)) {
+      return initialEntryGate;
+    }
+    return undefined;
+  }, [initialEntryGate]);
+
   const [selectedRoomId, setSelectedRoomId] = useState<string>(initialRoom.id);
   const [currentFloor, setCurrentFloor] = useState<BuildingEFloor>(initialRoom.floor);
-  const [activeGateId, setActiveGateId] = useState<string>(BUILDING_E_GATES[0].id);
-  const [activeStairId, setActiveStairId] = useState<string>(() =>
-    getNearestStairIdBuildingE(initialRoom)
+  const [activeGateId, setActiveGateId] = useState<string>(
+    resolvedInitialGateId ?? BUILDING_E_GATES[0].id
   );
+  const [activeStairId, setActiveStairId] = useState<string>(() =>
+    resolvedInitialGateId
+      ? getNearestStairForGateBuildingE(resolvedInitialGateId)
+      : getNearestStairIdBuildingE(initialRoom)
+  );
+  const [hasPinnedStart, setHasPinnedStart] = useState<boolean>(Boolean(resolvedInitialGateId));
   const [viewMode, setViewMode] = useState<ViewMode>('vector');
 
   const [isFloorMenuOpen, setIsFloorMenuOpen] = useState<boolean>(false);
@@ -130,20 +145,30 @@ export function BuildingE2DNavigator({
     [currentFloorRooms]
   );
 
+  const handleSelectGate = useCallback(
+    (gateId: string) => {
+      setActiveGateId(gateId);
+      setActiveStairId(getNearestStairForGateBuildingE(gateId));
+      setHasPinnedStart(true);
+      resetProgress(0.08);
+    },
+    [resetProgress]
+  );
+
   const handleSelectRoomById = useCallback(
     (roomId: string) => {
       const room = TOA_E_ROOMS[roomId];
       if (!room || room.category === 'utility') return;
       setSelectedRoomId(room.id);
       setCurrentFloor(room.floor);
-      if (room.floor !== 'ground') {
+      if (room.floor !== 'ground' && !hasPinnedStart) {
         setActiveStairId(getNearestStairIdBuildingE(room));
       }
       setIsFloorMenuOpen(false);
       resetProgress(0.08);
       handleRecenter();
     },
-    [handleRecenter, resetProgress]
+    [handleRecenter, resetProgress, hasPinnedStart]
   );
 
   const handleSelectFloor = useCallback(
@@ -238,8 +263,7 @@ export function BuildingE2DNavigator({
                       transform="translate(129, 302)"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setActiveGateId('e_gate_1');
-                        resetProgress(0.08);
+                        handleSelectGate('e_gate_1');
                       }}
                       className="cursor-pointer"
                     >
@@ -277,8 +301,7 @@ export function BuildingE2DNavigator({
                       transform="translate(943, 302)"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setActiveGateId('e_gate_2');
-                        resetProgress(0.08);
+                        handleSelectGate('e_gate_2');
                       }}
                       className="cursor-pointer"
                     >
@@ -551,11 +574,12 @@ export function BuildingE2DNavigator({
         gateSectionTitle={isGround ? 'Chọn cổng bạn đi vào' : 'Điểm xuất phát (Cầu thang)'}
         onSelectGate={(id) => {
           if (isGround) {
-            setActiveGateId(id);
+            handleSelectGate(id);
           } else {
             setActiveStairId(id);
+            setHasPinnedStart(true);
+            resetProgress(0.08);
           }
-          resetProgress(0.08);
         }}
         viewMode={viewMode}
         onToggleViewMode={() => setViewMode((v) => (v === 'vector' ? 'image' : 'vector'))}

@@ -117,7 +117,13 @@ function buildBuildingCRooms(): Record<string, RoomCInfo> {
       category: 'stairs',
       description: `Cầu thang bộ 1 tại góc dưới trái ${label} Tòa C (Cổng 1)`,
       nearestAccess: 'Cổng 1',
-      coords: { x: 24, y: 524, width: 76, height: 72 },
+      coords: {
+        x: 24,
+        y: 524,
+        width: 76,
+        height: 72,
+        doors: [{ x: 100, y: 560, side: 'right' }],
+      },
     };
 
     // Top horizontal wing (left -> right): WC2, C*04..C*10, CT2
@@ -188,7 +194,13 @@ function buildBuildingCRooms(): Record<string, RoomCInfo> {
       category: 'stairs',
       description: `Cầu thang bộ 2 tại góc trên phải ${label} Tòa C (Cổng 3)`,
       nearestAccess: 'Cổng 3',
-      coords: { x: 1028, y: 24, width: 72, height: 96 },
+      coords: {
+        x: 1028,
+        y: 24,
+        width: 72,
+        height: 96,
+        doors: [{ x: 1064, y: 120, side: 'bottom' }],
+      },
     };
   }
 
@@ -203,7 +215,13 @@ function buildBuildingCRooms(): Record<string, RoomCInfo> {
     category: 'restroom',
     description: 'Nhà vệ sinh góc trên trái Tầng 3 Tòa C',
     nearestAccess: 'CT1',
-    coords: { x: 24, y: 24, width: 170, height: 96 },
+    coords: {
+      x: 24,
+      y: 24,
+      width: 170,
+      height: 96,
+      doors: [{ x: 194, y: 72, side: 'right' }],
+    },
   };
 
   rooms['c_301'] = {
@@ -252,13 +270,13 @@ function buildBuildingCRooms(): Record<string, RoomCInfo> {
     description: 'Giảng đường lớn C302 cánh ngang Tầng 3 Tòa Nhà C',
     nearestAccess: 'CT1 / CT2',
     coords: {
-      x: 200,
+      x: 252,
       y: 24,
-      width: 382,
+      width: 373,
       height: 152,
       doors: [
-        { x: 310, y: 176, side: 'bottom' },
-        { x: 492, y: 176, side: 'bottom' },
+        { x: 342, y: 176, side: 'bottom' },
+        { x: 535, y: 176, side: 'bottom' },
       ],
     },
   };
@@ -274,12 +292,12 @@ function buildBuildingCRooms(): Record<string, RoomCInfo> {
     description: 'Giảng đường lớn C303 cánh ngang Tầng 3 Tòa Nhà C',
     nearestAccess: 'CT2',
     coords: {
-      x: 588,
+      x: 631,
       y: 24,
-      width: 416,
+      width: 373,
       height: 152,
       doors: [
-        { x: 650, y: 176, side: 'bottom' },
+        { x: 721, y: 176, side: 'bottom' },
         { x: 1004, y: 110, side: 'right' },
       ],
     },

@@ -12,11 +12,12 @@ import {
   getRecommendedGateForPart,
   getRoomByCode,
 } from '@/data/buildingB2dData';
+import { FLOOR_C_INFO, RoomCInfo } from '@/data/buildingC2dData';
 
 export interface FloorClimbTransitionModalProps {
   isOpen: boolean;
   targetRoom: RoomData | null;
-  onConfirmArrivedFloor: (entryGate: BuildingBGateId) => void;
+  onConfirmArrivedFloor: (entryGate: string) => void;
   onCancel: () => void;
 }
 
@@ -556,7 +557,7 @@ function GenericBuildingOverviewGateStage({
 /**
  * Step 2 Animation: Seamless monolithic stick-figure climbing 3D-shaded stairs.
  */
-function ClimbingStairsAnimation({ targetFloor }: { targetFloor: number }) {
+export function ClimbingStairsAnimation({ targetFloor }: { targetFloor: number }) {
   const cycle = 2.8;
 
   // 4 step positions (bottom-left -> top-right landing)
@@ -859,36 +860,41 @@ export function FloorClimbTransitionModal({
 
   const simpleGateOptions: Record<
     'toa_a' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
-    Array<{ id: SimpleGateId; label: string; desc: string; stairsHint: string }>
+    Array<{ id: SimpleGateId; canonicalGateId: string; label: string; desc: string; stairsHint: string }>
   > = {
     toa_a: [
-      { id: 'gate_1', label: 'Cổng 1', desc: 'Sân trong • Trái', stairsHint: 'CT3 / CT1' },
-      { id: 'gate_2', label: 'Cổng 2', desc: 'Sân trong • Phải', stairsHint: 'CT5' },
-      { id: 'gate_3', label: 'Cổng 3', desc: 'Mặt tiền • Trái', stairsHint: 'CT4 / CT2' },
-      { id: 'gate_4', label: 'Cổng 4', desc: 'Mặt tiền • Phải', stairsHint: 'CT6' },
+      { id: 'gate_1', canonicalGateId: 'a_gate_1', label: 'Cổng 1', desc: 'Sân trong • Trái', stairsHint: 'Cầu thang CT3' },
+      { id: 'gate_2', canonicalGateId: 'a_gate_2', label: 'Cổng 2', desc: 'Sân trong • Phải', stairsHint: 'Cầu thang CT5' },
+      { id: 'gate_3', canonicalGateId: 'a_gate_3', label: 'Cổng 3', desc: 'Mặt tiền • Trái', stairsHint: 'Cầu thang CT4' },
+      { id: 'gate_4', canonicalGateId: 'a_gate_4', label: 'Cổng 4', desc: 'Mặt tiền • Phải', stairsHint: 'Cầu thang CT6' },
     ],
     toa_c: [
-      { id: 'gate_1', label: 'Cổng 1', desc: 'Dưới trái • CT1', stairsHint: 'Cầu thang CT1' },
-      { id: 'gate_2', label: 'Cổng 2', desc: 'Góc giữa chữ L', stairsHint: 'CT1 hoặc CT2' },
-      { id: 'gate_3', label: 'Cổng 3', desc: 'Trên phải • CT2', stairsHint: 'Cầu thang CT2' },
+      { id: 'gate_1', canonicalGateId: 'c_gate_1', label: 'Cổng 1', desc: 'Dưới trái • CT1', stairsHint: 'Cầu thang CT1' },
+      { id: 'gate_2', canonicalGateId: 'c_gate_2', label: 'Cổng 2', desc: 'Góc giữa chữ L', stairsHint: 'Cầu thang CT1' },
+      { id: 'gate_3', canonicalGateId: 'c_gate_3', label: 'Cổng 3', desc: 'Trên phải • CT2', stairsHint: 'Cầu thang CT2' },
     ],
     toa_d: [
-      { id: 'gate_1', label: 'Cổng 1', desc: 'Phía trên • Bảo vệ', stairsHint: 'CT1 / Thang máy' },
-      { id: 'gate_2', label: 'Cổng 2', desc: 'Phía dưới • Lối đi', stairsHint: 'CT2 / Thang máy' },
+      { id: 'gate_1', canonicalGateId: 'd_gate_1', label: 'Cổng 1', desc: 'Phía trên • Bảo vệ', stairsHint: 'Cầu thang CT1' },
+      { id: 'gate_2', canonicalGateId: 'd_gate_2', label: 'Cổng 2', desc: 'Phía dưới • Lối đi', stairsHint: 'Cầu thang CT2' },
     ],
     toa_e: [
-      { id: 'gate_1', label: 'Cổng 1', desc: 'Bên trái • CT1', stairsHint: 'Cầu thang CT1' },
-      { id: 'gate_2', label: 'Cổng 2', desc: 'Bên phải • CT2', stairsHint: 'Cầu thang CT2' },
+      { id: 'gate_1', canonicalGateId: 'e_gate_1', label: 'Cổng 1', desc: 'Bên trái • CT1', stairsHint: 'Cầu thang CT1' },
+      { id: 'gate_2', canonicalGateId: 'e_gate_2', label: 'Cổng 2', desc: 'Bên phải • CT2', stairsHint: 'Cầu thang CT2' },
     ],
     toa_f: [
-      { id: 'gate_1', label: 'Cổng 1', desc: 'Góc trái • Hành lang', stairsHint: 'Cầu thang CT1' },
-      { id: 'gate_2', label: 'Cổng 2', desc: 'Góc phải • Căn tin', stairsHint: 'CT2 / Thang máy' },
+      { id: 'gate_1', canonicalGateId: 'f_gate_2', label: 'Cổng 1', desc: 'Góc trái • Hành lang', stairsHint: 'Cầu thang CT1' },
+      { id: 'gate_2', canonicalGateId: 'f_gate_1', label: 'Cổng 2', desc: 'Góc phải • Căn tin', stairsHint: 'Cầu thang CT2' },
     ],
   };
 
   const activeSimpleGateInfo =
     simpleGateOptions[overviewBuilding].find((g) => g.id === selectedSimpleGate) ??
     simpleGateOptions[overviewBuilding][0];
+
+  const resolvedEntryGateId = isBuildingB ? selectedGate : activeSimpleGateInfo.canonicalGateId;
+  // Building C Gate 2 (inner L-corner) has no staircase right at the gate -> must walk on Ground Floor to CT1 first
+  const requiresGroundWalkToStair =
+    !isBuildingB && overviewBuilding === 'toa_c' && selectedSimpleGate === 'gate_2' && isUpperFloor;
 
   const selectedGateInfo = BUILDING_B_GATES[selectedGate];
   const targetPart: BuildingPart = roomBInfo?.part ?? 'part1';
@@ -914,8 +920,8 @@ export function FloorClimbTransitionModal({
             onClick={(e) => e.stopPropagation()}
             className="w-full h-[100dvh] sm:h-auto sm:max-w-[420px] sm:max-h-[92dvh] overflow-y-auto bg-white sm:bg-white/98 sm:backdrop-blur-xl rounded-none sm:rounded-[30px] px-5 pt-6 pb-8 sm:p-5 sm:shadow-[0_24px_60px_rgba(15,23,42,0.28)] sm:border sm:border-white/90 text-center flex flex-col"
           >
-            {/* Step Indicator Dots (shown for all buildings when upper floor requires 2 steps) */}
-            {isUpperFloor && (
+            {/* Step Indicator Dots (shown when upper floor has a direct climb step at this gate) */}
+            {isUpperFloor && !requiresGroundWalkToStair && (
               <div className="flex items-center justify-center gap-1.5 mb-4 sm:mb-3 shrink-0">
                 <span
                   className={`h-1.5 rounded-full transition-all duration-300 ${
@@ -1058,15 +1064,20 @@ export function FloorClimbTransitionModal({
                       whileTap={{ scale: 0.96 }}
                       transition={{ duration: 0.12 }}
                       onClick={() => {
-                        if (isUpperFloor) {
+                        if (isUpperFloor && !requiresGroundWalkToStair) {
                           setWizardStep('climb_floor');
                         } else {
-                          onConfirmArrivedFloor(selectedGate);
+                          onConfirmArrivedFloor(resolvedEntryGateId);
                         }
                       }}
                       className="w-full py-3.5 px-4 rounded-full bg-[#1A63EB] hover:bg-[#1554CC] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(26,99,235,0.35)] transition-colors cursor-pointer"
                     >
-                      {isUpperFloor ? (
+                      {requiresGroundWalkToStair ? (
+                        <>
+                          <span>Tiếp tục • Đi đến CT1 (Tầng Trệt)</span>
+                          <ArrowRight className="w-4 h-4" strokeWidth={2} />
+                        </>
+                      ) : isUpperFloor ? (
                         <>
                           <span>Tiếp tục • Lên Tầng {targetFloor}</span>
                           <ArrowRight className="w-4 h-4" strokeWidth={2} />
@@ -1121,7 +1132,7 @@ export function FloorClimbTransitionModal({
                       type="button"
                       whileTap={{ scale: 0.96 }}
                       transition={{ duration: 0.12 }}
-                      onClick={() => onConfirmArrivedFloor(selectedGate)}
+                      onClick={() => onConfirmArrivedFloor(resolvedEntryGateId)}
                       className="w-full py-3.5 px-4 rounded-full bg-[#1A63EB] hover:bg-[#1554CC] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(26,99,235,0.35)] transition-colors cursor-pointer"
                     >
                       <CheckCircle2 className="w-4 h-4" strokeWidth={2} />
@@ -1137,6 +1148,485 @@ export function FloorClimbTransitionModal({
                     >
                       <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
                       <span>Đổi cổng</span>
+                    </motion.button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export type BuildingCClimbStairId = 'CT1' | 'CT2';
+
+export interface BuildingCFloorClimbModalProps {
+  isOpen: boolean;
+  targetRoom: RoomCInfo | null;
+  initialStair?: BuildingCClimbStairId;
+  onSelectStairChange?: (stair: BuildingCClimbStairId) => void;
+  onConfirmClimbed: (stair: BuildingCClimbStairId) => void;
+  onCancel: () => void;
+}
+
+const BUILDING_C_CLIMB_STAIRS: Array<{
+  id: BuildingCClimbStairId;
+  shortLabel: BuildingCClimbStairId;
+  shortDesc: string;
+  x: number;
+  y: number;
+  badgeDx: number;
+  badgeDy: number;
+}> = [
+  {
+    id: 'CT1',
+    shortLabel: 'CT1',
+    shortDesc: 'Dưới trái • Gần Cổng 2 nhất',
+    x: 68,
+    y: 152,
+    badgeDx: 26,
+    badgeDy: 16,
+  },
+  {
+    id: 'CT2',
+    shortLabel: 'CT2',
+    shortDesc: 'Trên phải • Cánh Đông',
+    x: 274,
+    y: 66,
+    badgeDx: 0,
+    badgeDy: 24,
+  },
+];
+
+const BUILDING_C_GATE2_PT = { x: 76, y: 74 };
+
+function BuildingCGroundStairStage({
+  selectedStair,
+  targetRoomCode,
+  onSelectStair,
+}: {
+  selectedStair: BuildingCClimbStairId;
+  targetRoomCode: string;
+  onSelectStair: (stair: BuildingCClimbStairId) => void;
+}) {
+  const activeStair =
+    BUILDING_C_CLIMB_STAIRS.find((s) => s.id === selectedStair) ?? BUILDING_C_CLIMB_STAIRS[0];
+
+  const pathD =
+    selectedStair === 'CT1'
+      ? `M ${BUILDING_C_GATE2_PT.x} ${BUILDING_C_GATE2_PT.y} L 68 74 L 68 152`
+      : `M ${BUILDING_C_GATE2_PT.x} ${BUILDING_C_GATE2_PT.y} L 76 66 L 274 66`;
+
+  const dotKeyframesX =
+    selectedStair === 'CT1'
+      ? [BUILDING_C_GATE2_PT.x, 68, 68]
+      : [BUILDING_C_GATE2_PT.x, 76, 274];
+  const dotKeyframesY =
+    selectedStair === 'CT1'
+      ? [BUILDING_C_GATE2_PT.y, 74, 152]
+      : [BUILDING_C_GATE2_PT.y, 66, 66];
+
+  return (
+    <div className="relative w-full flex-1 min-h-[240px] sm:flex-none sm:h-48 rounded-[24px] overflow-hidden bg-gradient-to-b from-[#F0F7FF] via-[#E8F2FF] to-[#DCEBFF] border border-blue-200/70 shadow-inner flex items-center justify-center p-2">
+      <div className="absolute top-2.5 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-slate-600 text-[10px] font-bold border border-slate-200/80 shadow-xs">
+        Tầng Trệt • Tòa C
+      </div>
+
+      <div className="absolute top-2.5 right-3 px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold shadow-sm flex items-center gap-1">
+        <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+        <span>{targetRoomCode}</span>
+      </div>
+
+      <svg
+        viewBox="0 0 320 185"
+        className="w-full h-full max-w-[330px]"
+        aria-label="Sơ đồ đi từ Cổng 2 đến cầu thang tại Tầng Trệt Tòa C"
+      >
+        <path
+          d="M 52 24 L 296 24 L 296 74 L 76 74 L 76 168 L 24 168 L 24 58 L 52 58 Z"
+          fill="#FFFFFF"
+          stroke="#334155"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+
+        <rect
+          x="56"
+          y="27"
+          width="194"
+          height="32"
+          rx="4"
+          fill="#BFDBFE"
+          stroke="#1A63EB"
+          strokeWidth="1.5"
+        />
+        <text x="153" y="46" fill="#1E3A8A" fontSize="8.5" fontWeight="800" textAnchor="middle">
+          WC2 • C.04 – C.10
+        </text>
+        <rect x="256" y="27" width="36" height="32" rx="5" fill="#0F172A" />
+        <text x="274" y="46" fill="#FFFFFF" fontSize="7.5" fontWeight="800" textAnchor="middle">
+          CT2
+        </text>
+
+        <rect
+          x="27"
+          y="62"
+          width="34"
+          height="76"
+          rx="4"
+          fill="#DBEAFE"
+          stroke="#64748B"
+          strokeWidth="1.3"
+        />
+        <text x="44" y="98" fill="#1E293B" fontSize="7.5" fontWeight="800" textAnchor="middle">
+          C.01
+        </text>
+        <text x="44" y="109" fill="#1E293B" fontSize="7.5" fontWeight="800" textAnchor="middle">
+          C.03
+        </text>
+        <rect x="27" y="142" width="34" height="22" rx="4" fill="#0F172A" />
+        <text x="44" y="156" fill="#FFFFFF" fontSize="7.5" fontWeight="800" textAnchor="middle">
+          CT1
+        </text>
+
+        <g pointerEvents="none">
+          <line
+            x1={BUILDING_C_GATE2_PT.x}
+            y1={BUILDING_C_GATE2_PT.y}
+            x2={122}
+            y2={104}
+            stroke="#2563EB"
+            strokeWidth="1.5"
+            strokeDasharray="3 2.5"
+          />
+          <circle
+            cx={BUILDING_C_GATE2_PT.x}
+            cy={BUILDING_C_GATE2_PT.y}
+            r="5"
+            fill="#1D4ED8"
+            stroke="#FFFFFF"
+            strokeWidth="1.8"
+          />
+          <rect x={100} y={98} width="48" height="17" rx="8.5" fill="#1D4ED8" />
+          <text x={124} y={109.5} fill="#FFFFFF" fontSize="7.8" fontWeight="800" textAnchor="middle">
+            Cổng 2
+          </text>
+        </g>
+
+        <g key={`climb-stair-anim-${selectedStair}`} pointerEvents="none">
+          <circle
+            cx={activeStair.x}
+            cy={activeStair.y}
+            r="7"
+            fill="none"
+            stroke="#1A63EB"
+            strokeWidth="2.2"
+          >
+            <animate attributeName="r" values="6;22" dur="1.5s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0.9;0" dur="1.5s" repeatCount="indefinite" />
+          </circle>
+          <circle
+            cx={activeStair.x}
+            cy={activeStair.y}
+            r="7"
+            fill="none"
+            stroke="#38BDF8"
+            strokeWidth="1.6"
+          >
+            <animate
+              attributeName="r"
+              values="6;22"
+              begin="0.75s"
+              dur="1.5s"
+              repeatCount="indefinite"
+            />
+            <animate
+              attributeName="opacity"
+              values="0.75;0"
+              begin="0.75s"
+              dur="1.5s"
+              repeatCount="indefinite"
+            />
+          </circle>
+
+          <path
+            d={pathD}
+            fill="none"
+            stroke="#1A63EB"
+            strokeWidth="2.6"
+            strokeDasharray="4 4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity="0.9"
+          >
+            <animate
+              attributeName="stroke-dashoffset"
+              values="16;0"
+              dur="0.9s"
+              repeatCount="indefinite"
+            />
+          </path>
+
+          <motion.circle
+            r="4"
+            fill="#1A63EB"
+            stroke="#FFFFFF"
+            strokeWidth="1.5"
+            initial={{ cx: BUILDING_C_GATE2_PT.x, cy: BUILDING_C_GATE2_PT.y, opacity: 0 }}
+            animate={{
+              cx: dotKeyframesX,
+              cy: dotKeyframesY,
+              opacity: [0, 1, 1, 0],
+            }}
+            transition={{
+              duration: 1.4,
+              times: [0, 0.2, 0.85, 1],
+              repeat: Infinity,
+              ease: 'easeInOut',
+            }}
+          />
+        </g>
+
+        {BUILDING_C_CLIMB_STAIRS.map((st) => {
+          const isActive = selectedStair === st.id;
+          const isRec = st.id === 'CT1';
+          const badgeX = st.x + st.badgeDx;
+          return (
+            <g
+              key={`c-climb-stair-${st.id}`}
+              onClick={() => onSelectStair(st.id)}
+              className="cursor-pointer"
+            >
+              <circle
+                cx={st.x}
+                cy={st.y}
+                r={isActive ? 7.5 : 5.5}
+                fill={isActive ? '#1A63EB' : isRec ? '#10B981' : '#FFFFFF'}
+                stroke={isActive ? '#FFFFFF' : '#334155'}
+                strokeWidth="2"
+              />
+              <rect
+                x={badgeX - 19}
+                y={st.y + st.badgeDy - 8}
+                width="38"
+                height="15"
+                rx="7.5"
+                fill={isActive ? '#1A63EB' : '#FFFFFF'}
+                stroke={isActive ? '#1D4ED8' : '#CBD5E1'}
+                strokeWidth="1.2"
+              />
+              <text
+                x={badgeX}
+                y={st.y + st.badgeDy + 2.5}
+                fill={isActive ? '#FFFFFF' : '#1E293B'}
+                fontSize="8.2"
+                fontWeight="800"
+                textAnchor="middle"
+              >
+                {st.shortLabel}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * 2-Step Floor Climb Modal for Building C Gate 2 (no staircase at gate):
+ * Step 1: Ground Floor overview showing Cổng 2 -> CT1 (nearest) / CT2.
+ * Step 2: Climbing stairs animation -> confirm arrival on target floor.
+ */
+export function BuildingCFloorClimbModal({
+  isOpen,
+  targetRoom,
+  initialStair = 'CT1',
+  onSelectStairChange,
+  onConfirmClimbed,
+  onCancel,
+}: BuildingCFloorClimbModalProps) {
+  const [selectedStair, setSelectedStair] = useState<BuildingCClimbStairId>(initialStair);
+  const [wizardStep, setWizardStep] = useState<'select_stair' | 'climb_floor'>('select_stair');
+
+  useEffect(() => {
+    if (isOpen) {
+      queueMicrotask(() => {
+        setSelectedStair(initialStair);
+        setWizardStep('select_stair');
+      });
+    }
+  }, [isOpen, initialStair]);
+
+  const handlePickStair = (next: BuildingCClimbStairId) => {
+    setSelectedStair(next);
+    onSelectStairChange?.(next);
+  };
+
+  const targetFloorNum = targetRoom ? FLOOR_C_INFO[targetRoom.floor].level : 1;
+  const targetFloorLabel = targetRoom?.floorLabel ?? 'Tầng 1';
+
+  return (
+    <AnimatePresence>
+      {isOpen && targetRoom && (
+        <motion.div
+          key="c-floor-climb-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.26, ease: IOS_EASE }}
+          className="fixed inset-0 z-50 bg-white sm:bg-slate-900/50 sm:backdrop-blur-md flex items-stretch sm:items-center justify-center p-0 sm:p-4"
+          onClick={onCancel}
+        >
+          <motion.div
+            key="c-floor-climb-card"
+            initial={{ y: '100%', opacity: 0.6 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: '100%', opacity: 0.6 }}
+            transition={{ duration: 0.36, ease: IOS_EASE }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full h-[100dvh] sm:h-auto sm:max-w-[420px] sm:max-h-[92dvh] overflow-y-auto bg-white sm:bg-white/98 sm:backdrop-blur-xl rounded-none sm:rounded-[30px] px-5 pt-6 pb-8 sm:p-5 sm:shadow-[0_24px_60px_rgba(15,23,42,0.28)] sm:border sm:border-white/90 text-center flex flex-col"
+          >
+            <div className="flex items-center justify-center gap-1.5 mb-4 sm:mb-3 shrink-0">
+              <span
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  wizardStep === 'select_stair' ? 'w-6 bg-[#1A63EB]' : 'w-2 bg-blue-200'
+                }`}
+              />
+              <span
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  wizardStep === 'climb_floor' ? 'w-6 bg-[#1A63EB]' : 'w-2 bg-slate-200'
+                }`}
+              />
+            </div>
+
+            <AnimatePresence mode="wait" initial={false}>
+              {wizardStep === 'select_stair' ? (
+                <motion.div
+                  key="c-step-select-stair"
+                  initial={{ x: -28, opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  exit={{ x: -28, opacity: 0 }}
+                  transition={{ duration: 0.24, ease: IOS_EASE }}
+                  className="flex-1 flex flex-col justify-between gap-4 sm:gap-3.5"
+                >
+                  <BuildingCGroundStairStage
+                    selectedStair={selectedStair}
+                    targetRoomCode={targetRoom.code}
+                    onSelectStair={handlePickStair}
+                  />
+
+                  <div className="space-y-1">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[11px] font-extrabold tracking-wide border border-blue-100">
+                      {targetRoom.code} • Tòa Nhà C ({targetFloorLabel})
+                    </span>
+                    <h2 className="text-[20px] font-extrabold text-slate-900 tracking-tight leading-snug">
+                      Chọn cầu thang đi lên
+                    </h2>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    {BUILDING_C_CLIMB_STAIRS.map((st) => {
+                      const isActive = selectedStair === st.id;
+                      const isNearestGate2 = st.id === 'CT1';
+                      return (
+                        <button
+                          key={st.id}
+                          type="button"
+                          onClick={() => handlePickStair(st.id)}
+                          className={`relative px-2.5 py-2.5 rounded-2xl border text-center transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-blue-50 border-[#1A63EB] ring-2 ring-blue-500/15'
+                              : 'bg-slate-50 border-slate-200/80 hover:bg-slate-100'
+                          }`}
+                        >
+                          {isNearestGate2 && (
+                            <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-1.5 py-0.2 rounded-full bg-emerald-500 text-white text-[9px] font-bold whitespace-nowrap shadow-xs">
+                              Gần Cổng 2
+                            </span>
+                          )}
+                          <div
+                            className={`text-xs font-extrabold ${
+                              isActive ? 'text-[#1A63EB]' : 'text-slate-900'
+                            }`}
+                          >
+                            Cầu thang {st.shortLabel}
+                          </div>
+                          <div className="text-[10.5px] text-slate-500 mt-0.5 truncate">
+                            {st.shortDesc}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-1.5 pt-0.5">
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.96 }}
+                      transition={{ duration: 0.12 }}
+                      onClick={() => setWizardStep('climb_floor')}
+                      className="w-full py-3.5 px-4 rounded-full bg-[#1A63EB] hover:bg-[#1554CC] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(26,99,235,0.35)] transition-colors cursor-pointer"
+                    >
+                      <span>Tiếp tục • Lên {targetFloorLabel}</span>
+                      <ArrowRight className="w-4 h-4" strokeWidth={2} />
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      transition={{ duration: 0.12 }}
+                      onClick={onCancel}
+                      className="w-full py-2 rounded-full text-slate-500 hover:text-slate-700 font-semibold text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <span>Quay lại bản đồ Tầng Trệt</span>
+                    </motion.button>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="c-step-climb-floor"
+                  initial={{ x: 28, opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  exit={{ x: 28, opacity: 0 }}
+                  transition={{ duration: 0.24, ease: IOS_EASE }}
+                  className="flex-1 flex flex-col justify-between gap-4 sm:gap-3.5"
+                >
+                  <ClimbingStairsAnimation targetFloor={targetFloorNum} />
+
+                  <div className="space-y-1">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[11px] font-extrabold tracking-wide border border-blue-100">
+                      Từ Cổng 2 • Cầu thang {selectedStair}
+                    </span>
+                    <h2 className="text-[20px] font-extrabold text-slate-900 tracking-tight leading-snug">
+                      Lên {targetFloorLabel}
+                    </h2>
+                  </div>
+
+                  <div className="space-y-1.5 pt-0.5">
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.96 }}
+                      transition={{ duration: 0.12 }}
+                      onClick={() => onConfirmClimbed(selectedStair)}
+                      className="w-full py-3.5 px-4 rounded-full bg-[#1A63EB] hover:bg-[#1554CC] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(26,99,235,0.35)] transition-colors cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4" strokeWidth={2} />
+                      <span>Đã lên {targetFloorLabel} • Mở 2D</span>
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      transition={{ duration: 0.12 }}
+                      onClick={() => setWizardStep('select_stair')}
+                      className="w-full py-2 rounded-full text-slate-500 hover:text-slate-700 font-semibold text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <span>Chọn lại cầu thang</span>
                     </motion.button>
                   </div>
                 </motion.div>

@@ -5,12 +5,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 /**
  * Shared 2D walking path simulation hook (requestAnimationFrame loop from progress 0 -> 1).
  */
-export function useIndoorWalkSimulator(initialProgress = 0.08, durationMs = 7500) {
+export function useIndoorWalkSimulator(
+  initialProgress = 0.08,
+  durationMs = 7500,
+  onComplete?: () => void
+) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [simProgress, setSimProgress] = useState(initialProgress);
   const animRef = useRef<number | null>(null);
   const startTimeRef = useRef<number | null>(null);
   const baseProgressRef = useRef<number>(initialProgress);
+  const onCompleteRef = useRef<(() => void) | undefined>(onComplete);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   const stopSimulation = useCallback(() => {
     setIsPlaying(false);
@@ -64,6 +73,7 @@ export function useIndoorWalkSimulator(initialProgress = 0.08, durationMs = 7500
       if (next >= 1) {
         setIsPlaying(false);
         animRef.current = null;
+        onCompleteRef.current?.();
         return;
       }
       animRef.current = requestAnimationFrame(tick);

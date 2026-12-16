@@ -213,6 +213,9 @@ function NavigationAppContent() {
   const [selectedBuildingBGate, setSelectedBuildingBGate] = useState<BuildingBGateId | undefined>(
     isQr1Landing ? 'gate1_parking' : undefined
   );
+  const [selectedEntryGateId, setSelectedEntryGateId] = useState<string | undefined>(
+    isQr1Landing ? 'gate1_parking' : undefined
+  );
   const [no2dNoticeRoom, setNo2dNoticeRoom] = useState<string | null>(null);
   const [live2dAutoMode, setLive2dAutoMode] = useState<'pdr' | 'simulator' | null>(null);
 
@@ -288,6 +291,9 @@ function NavigationAppContent() {
     setActive2dBuilding(bldCode);
     if (bldCode === 'toa_b' && gate) {
       setSelectedBuildingBGate(gate);
+      setSelectedEntryGateId(gate);
+    } else {
+      setSelectedEntryGateId(undefined);
     }
     setLive2dAutoMode(liveMode === 'simulator' ? 'simulator' : 'pdr');
     setShow2dModal(true);
@@ -296,6 +302,10 @@ function NavigationAppContent() {
   const handleClose2dModal = () => {
     setShow2dModal(false);
     setOpen2dWithoutRoomSelection(false);
+    setSelectedEntryGateId(undefined);
+    if (!isQr1AtB301A(currentQr)) {
+      setSelectedBuildingBGate(undefined);
+    }
     setLive2dAutoMode(null);
     if (isLiveActive) {
       stopLiveNavigation();
@@ -372,6 +382,7 @@ function NavigationAppContent() {
         if (matched) setTargetRoom(matched);
       }
       queueMicrotask(() => {
+        setSelectedEntryGateId(undefined);
         setActive2dBuilding(bld);
         setShow2dModal(true);
       });
@@ -505,9 +516,16 @@ function NavigationAppContent() {
     setShow2dModal(true);
   };
 
-  // Step 3: User confirms entry gate (+ floor climb) -> open 2D map from that exact gate & floor
-  const handleConfirmArrivedFloor = (entryGate: BuildingBGateId) => {
-    setSelectedBuildingBGate(entryGate);
+  // Step 3: User confirms entry gate (+ floor climb) -> open 2D map from that exact gate & nearest staircase
+  const handleConfirmArrivedFloor = (entryGate: string) => {
+    setSelectedEntryGateId(entryGate);
+    if (
+      entryGate === 'gate1_parking' ||
+      entryGate === 'gate2_north_south' ||
+      entryGate === 'gate3_north_east'
+    ) {
+      setSelectedBuildingBGate(entryGate);
+    }
     setShowFloorConfirmModal(false);
     setShow2dModal(true);
   };
@@ -602,6 +620,8 @@ function NavigationAppContent() {
                   campus: 'cs1',
                   buildingCode: bldCode,
                 });
+                setSelectedEntryGateId(undefined);
+                setSelectedBuildingBGate(undefined);
                 setActive2dBuilding(bldCode);
                 setShow2dModal(true);
               }}
@@ -616,6 +636,8 @@ function NavigationAppContent() {
               isActive={isAiTourActive}
               onClose={() => setIsAiTourActive(false)}
               onOpen2DMap={(bldCode) => {
+                setSelectedEntryGateId(undefined);
+                setSelectedBuildingBGate(undefined);
                 setActive2dBuilding(bldCode);
                 setShow2dModal(true);
               }}
@@ -926,6 +948,7 @@ function NavigationAppContent() {
                     initialRoomName={
                       targetRoom?.buildingCode === 'toa_a' ? targetRoom.name : undefined
                     }
+                    initialEntryGate={selectedEntryGateId}
                     onClose={handleClose2dModal}
                   />
                 ) : active2dBuilding === 'toa_c' ? (
@@ -935,6 +958,7 @@ function NavigationAppContent() {
                         ? normalizeBuildingCRoomCode(targetRoom.code)
                         : 'C101'
                     }
+                    initialEntryGate={selectedEntryGateId}
                     onClose={handleClose2dModal}
                   />
                 ) : active2dBuilding === 'toa_d' ? (
@@ -944,6 +968,7 @@ function NavigationAppContent() {
                         ? normalizeBuildingDRoomCode(targetRoom.code)
                         : 'D.101'
                     }
+                    initialEntryGate={selectedEntryGateId}
                     onClose={handleClose2dModal}
                   />
                 ) : active2dBuilding === 'toa_e' ? (
@@ -953,6 +978,7 @@ function NavigationAppContent() {
                         ? normalizeBuildingERoomCode(targetRoom.code)
                         : 'E.101'
                     }
+                    initialEntryGate={selectedEntryGateId}
                     onClose={handleClose2dModal}
                   />
                 ) : active2dBuilding === 'toa_f' ? (
@@ -962,6 +988,7 @@ function NavigationAppContent() {
                         ? normalizeBuildingFRoomCode(targetRoom.code)
                         : 'F.101'
                     }
+                    initialEntryGate={selectedEntryGateId}
                     onClose={handleClose2dModal}
                   />
                 ) : (

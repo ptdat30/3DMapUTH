@@ -14,6 +14,7 @@ import {
 import {
   BUILDING_C_GATES,
   BUILDING_C_STAIRS,
+  getNearestStairForGateBuildingC,
   getNearestStairIdBuildingC,
   UTH_2D_TOKENS,
   computeRouteBuildingC,
@@ -23,13 +24,36 @@ import { splitPolyline2D } from '@/lib/routing/indoorCorridorSnap';
 import { useIndoorWalkSimulator } from '@/hooks/useIndoorWalkSimulator';
 import { IndoorLiveTrackingLayer } from '@/components/navigation2d/IndoorLiveTrackingLayer';
 import { Indoor2DChrome } from '@/components/navigation2d/Indoor2DChrome';
+import {
+  BuildingCFloorClimbModal,
+  type BuildingCClimbStairId,
+} from '@/components/ui/FloorClimbTransitionModal';
 
 export interface BuildingC2DNavigatorProps {
   onClose?: () => void;
   initialRoomCode?: string;
+  initialEntryGate?: string;
 }
 
 type ViewMode = 'vector' | 'image';
+
+function buildGate2WalkToStairDirections(
+  stairId: BuildingCClimbStairId,
+  targetRoom: RoomCInfo
+): string[] {
+  if (stairId === 'CT2') {
+    return [
+      'Từ Cổng 2 (Góc giữa chữ L, Tầng Trệt), rẽ phải đi thẳng dọc hành lang nhánh ngang qua C004 – C010 tới Cầu thang 2 (CT2).',
+      `Đi lên Cầu thang 2 (CT2) tới ${targetRoom.floorLabel}.`,
+      `Bấm "Tiếp tục • Lên ${targetRoom.floorLabel}" để xem đường đi từ CT2 tới phòng ${targetRoom.code}.`,
+    ];
+  }
+  return [
+    'Từ Cổng 2 (Góc giữa chữ L, Tầng Trệt), rẽ trái đi dọc hành lang nhánh dọc qua C003 – C001 xuống Cầu thang 1 (CT1) — cầu thang gần Cổng 2 nhất.',
+    `Đi lên Cầu thang 1 (CT1) tới ${targetRoom.floorLabel}.`,
+    `Bấm "Tiếp tục • Lên ${targetRoom.floorLabel}" để xem đường đi từ CT1 tới phòng ${targetRoom.code}.`,
+  ];
+}
 
 // ============================================================================
 // Building C (4 Floors: Ground -> Floor 3, Inverted-L)
@@ -39,17 +63,40 @@ type ViewMode = 'vector' | 'image';
 export function BuildingC2DNavigator({
   onClose,
   initialRoomCode = 'C101',
+  initialEntryGate,
 }: BuildingC2DNavigatorProps) {
   const initialRoom = useMemo<RoomCInfo>(() => {
     return getRoomCByCode(initialRoomCode) ?? TOA_C_ROOMS['c_101'];
   }, [initialRoomCode]);
 
+  const resolvedInitialGateId = useMemo(() => {
+    if (initialEntryGate && BUILDING_C_GATES.some((g) => g.id === initialEntryGate)) {
+      return initialEntryGate;
+    }
+    return undefined;
+  }, [initialEntryGate]);
+
+  const needsInitialGate2WalkStage =
+    resolvedInitialGateId === 'c_gate_2' && initialRoom.floor !== 'ground';
+
   const [selectedRoomId, setSelectedRoomId] = useState<string>(initialRoom.id);
-  const [currentFloor, setCurrentFloor] = useState<BuildingCFloor>(initialRoom.floor);
-  const [activeGateId, setActiveGateId] = useState<string>(BUILDING_C_GATES[2].id);
-  const [activeStairId, setActiveStairId] = useState<string>(() =>
-    getNearestStairIdBuildingC(initialRoom)
+  const [currentFloor, setCurrentFloor] = useState<BuildingCFloor>(
+    needsInitialGate2WalkStage ? 'ground' : initialRoom.floor
   );
+  const [activeGateId, setActiveGateId] = useState<string>(
+    resolvedInitialGateId ?? BUILDING_C_GATES[2].id
+  );
+  const [activeStairId, setActiveStairId] = useState<string>(() =>
+    resolvedInitialGateId
+      ? getNearestStairForGateBuildingC(resolvedInitialGateId)
+      : getNearestStairIdBuildingC(initialRoom)
+  );
+  const [hasPinnedStart, setHasPinnedStart] = useState<boolean>(Boolean(resolvedInitialGateId));
+  const [gate2ClimbPhase, setGate2ClimbPhase] = useState<
+    'none' | 'walk_to_stair' | 'arrived_target_floor'
+  >(needsInitialGate2WalkStage ? 'walk_to_stair' : 'none');
+  const [climbStair, setClimbStair] = useState<BuildingCClimbStairId>('CT1');
+  const [showClimbModal, setShowClimbModal] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<ViewMode>('vector');
 
   const [isFloorMenuOpen, setIsFloorMenuOpen] = useState<boolean>(false);
@@ -67,15 +114,33 @@ export function BuildingC2DNavigator({
     bindHandlers,
   } = useMapPinchZoom({ minZoom: 0.65, maxZoom: 3.2, initialZoom: 1 });
 
-  const { isPlaying, simProgress, toggleSimulation, resetProgress } =
-    useIndoorWalkSimulator(0.08, 7000);
-
   const selectedRoom: RoomCInfo = useMemo(() => {
     return TOA_C_ROOMS[selectedRoomId] ?? initialRoom;
   }, [selectedRoomId, initialRoom]);
 
   const isGround = currentFloor === 'ground';
   const isSelectedRoomGround = selectedRoom.floor === 'ground';
+  const isGate2WalkToStairStage =
+    gate2ClimbPhase === 'walk_to_stair' && !isSelectedRoomGround && isGround;
+
+  const handleWalkComplete = useCallback(() => {
+    if (isGate2WalkToStairStage) {
+      window.setTimeout(() => setShowClimbModal(true), 280);
+    }
+  }, [isGate2WalkToStairStage]);
+
+  const { isPlaying, simProgress, toggleSimulation, resetProgress } =
+    useIndoorWalkSimulator(0.08, 7000, handleWalkComplete);
+
+  const climbStairRoom: RoomCInfo | null = useMemo(() => {
+    if (!isGate2WalkToStairStage) return null;
+    return TOA_C_ROOMS[climbStair === 'CT2' ? 'c_0_ct2' : 'c_0_ct1'] ?? TOA_C_ROOMS['c_0_ct1'];
+  }, [isGate2WalkToStairStage, climbStair]);
+
+  const routeTargetRoom: RoomCInfo =
+    isGate2WalkToStairStage && climbStairRoom ? climbStairRoom : selectedRoom;
+  const isRouteVisibleInActiveView =
+    isGate2WalkToStairStage || selectedRoom.floor === currentFloor;
 
   const activeGate = useMemo(() => {
     return BUILDING_C_GATES.find((g) => g.id === activeGateId) ?? BUILDING_C_GATES[0];
@@ -85,11 +150,39 @@ export function BuildingC2DNavigator({
     return BUILDING_C_STAIRS.find((s) => s.id === activeStairId) ?? BUILDING_C_STAIRS[0];
   }, [activeStairId]);
 
-  const activeStartOption = isSelectedRoomGround ? activeGate : activeStair;
+  const activeStartOption = isGate2WalkToStairStage
+    ? activeGate
+    : isSelectedRoomGround
+      ? activeGate
+      : activeStair;
 
   const computedRoute = useMemo(() => {
-    return computeRouteBuildingC(activeStartOption, selectedRoom);
-  }, [activeStartOption, selectedRoom]);
+    const base = computeRouteBuildingC(activeStartOption, routeTargetRoom);
+    if (isGate2WalkToStairStage) {
+      return {
+        ...base,
+        instructions: buildGate2WalkToStairDirections(climbStair, selectedRoom),
+      };
+    }
+    if (gate2ClimbPhase === 'arrived_target_floor' && !isSelectedRoomGround) {
+      return {
+        ...base,
+        instructions: [
+          `Đã lên Cầu thang ${climbStair} tới ${selectedRoom.floorLabel} (từ Cổng 2).`,
+          ...base.instructions,
+        ],
+      };
+    }
+    return base;
+  }, [
+    activeStartOption,
+    routeTargetRoom,
+    isGate2WalkToStairStage,
+    climbStair,
+    selectedRoom,
+    gate2ClimbPhase,
+    isSelectedRoomGround,
+  ]);
 
   const routeTrack = useMemo(
     () => splitPolyline2D(computedRoute.waypoints, simProgress),
@@ -128,20 +221,65 @@ export function BuildingC2DNavigator({
     [currentFloorRooms]
   );
 
+  const handleSelectGate = useCallback(
+    (gateId: string) => {
+      setActiveGateId(gateId);
+      const nearestStair = getNearestStairForGateBuildingC(gateId);
+      setActiveStairId(nearestStair);
+      setClimbStair(nearestStair === 'c_stair_ct2' ? 'CT2' : 'CT1');
+      setHasPinnedStart(true);
+      resetProgress(0.08);
+    },
+    [resetProgress]
+  );
+
+  const handleConfirmClimbed = useCallback(
+    (chosenStair: BuildingCClimbStairId) => {
+      setClimbStair(chosenStair);
+      setShowClimbModal(false);
+      setGate2ClimbPhase('arrived_target_floor');
+      setCurrentFloor(selectedRoom.floor);
+      setActiveStairId(chosenStair === 'CT2' ? 'c_stair_ct2' : 'c_stair_ct1');
+      setHasPinnedStart(true);
+      resetProgress(0.08);
+      handleRecenter();
+    },
+    [selectedRoom.floor, resetProgress, handleRecenter]
+  );
+
   const handleSelectRoomById = useCallback(
     (roomId: string) => {
       const room = TOA_C_ROOMS[roomId];
       if (!room) return;
+      const shouldStartGate2Walk =
+        room.floor !== 'ground' &&
+        activeGateId === 'c_gate_2' &&
+        (currentFloor === 'ground' || gate2ClimbPhase === 'walk_to_stair');
+
       setSelectedRoomId(room.id);
-      setCurrentFloor(room.floor);
-      if (room.floor !== 'ground') {
-        setActiveStairId(getNearestStairIdBuildingC(room));
-      }
       setIsFloorMenuOpen(false);
       resetProgress(0.08);
       handleRecenter();
+
+      if (shouldStartGate2Walk) {
+        setCurrentFloor('ground');
+        setClimbStair('CT1');
+        setActiveStairId('c_stair_ct1');
+        setGate2ClimbPhase('walk_to_stair');
+        setShowClimbModal(false);
+        return;
+      }
+
+      if (room.floor === 'ground') {
+        setGate2ClimbPhase('none');
+      }
+
+      setCurrentFloor(room.floor);
+      if (room.floor !== 'ground' && !hasPinnedStart) {
+        setActiveStairId(getNearestStairIdBuildingC(room));
+      }
     },
-    [handleRecenter, resetProgress]
+    [handleRecenter, resetProgress, hasPinnedStart, activeGateId, currentFloor, gate2ClimbPhase]
   );
 
   const handleSelectFloor = useCallback(
@@ -233,8 +371,7 @@ export function BuildingC2DNavigator({
                     <g
                       onClick={(e) => {
                         e.stopPropagation();
-                        setActiveGateId('c_gate_1');
-                        resetProgress(0.08);
+                        handleSelectGate('c_gate_1');
                       }}
                       className="cursor-pointer"
                     >
@@ -275,8 +412,7 @@ export function BuildingC2DNavigator({
                     <g
                       onClick={(e) => {
                         e.stopPropagation();
-                        setActiveGateId('c_gate_2');
-                        resetProgress(0.08);
+                        handleSelectGate('c_gate_2');
                       }}
                       className="cursor-pointer"
                     >
@@ -318,8 +454,7 @@ export function BuildingC2DNavigator({
                     <g
                       onClick={(e) => {
                         e.stopPropagation();
-                        setActiveGateId('c_gate_3');
-                        resetProgress(0.08);
+                        handleSelectGate('c_gate_3');
                       }}
                       className="cursor-pointer"
                     >
@@ -360,7 +495,7 @@ export function BuildingC2DNavigator({
 
                 {/* Render All Rooms & Facilities */}
                 {currentFloorRooms.map((room) => {
-                  const isSelected = room.id === selectedRoomId;
+                  const isSelected = room.id === routeTargetRoom.id;
                   const { x, y, width, height, doors } = room.coords;
                   const isStairs = room.category === 'stairs';
                   const isWc = room.category === 'restroom';
@@ -450,7 +585,7 @@ export function BuildingC2DNavigator({
                           x={x + width / 2}
                           y={y + height / 2 + 6}
                           fill={UTH_2D_TOKENS.textDark}
-                          fontSize={width > 200 ? '25' : width < 85 ? '14' : '17.5'}
+                          fontSize={width > 200 || height > 200 ? '25' : width < 85 ? '14' : '17.5'}
                           fontWeight="800"
                           textAnchor="middle"
                           pointerEvents="none"
@@ -463,7 +598,7 @@ export function BuildingC2DNavigator({
                 })}
 
                 {/* Deep Teal 2D Route Overlay + Live Avatar Tracking */}
-                {selectedRoom.floor === currentFloor && (
+                {isRouteVisibleInActiveView && (
                   <g pointerEvents="none">
                     <path
                       d={computedRoute.pathD}
@@ -495,8 +630,8 @@ export function BuildingC2DNavigator({
                     />
 
                     <g
-                      transform={`translate(${selectedRoom.coords.x + selectedRoom.coords.width / 2}, ${
-                        selectedRoom.coords.y + Math.min(36, selectedRoom.coords.height / 2)
+                      transform={`translate(${routeTargetRoom.coords.x + routeTargetRoom.coords.width / 2}, ${
+                        routeTargetRoom.coords.y + Math.min(36, routeTargetRoom.coords.height / 2)
                       })`}
                       filter="url(#pinShadowC)"
                     >
@@ -531,12 +666,28 @@ export function BuildingC2DNavigator({
       <Indoor2DChrome
         buildingLabel="Tòa C"
         roomCode={selectedRoom.code}
-        roomName={selectedRoom.name}
+        roomName={
+          isGate2WalkToStairStage
+            ? `Chặng 1/2: Đến Cầu Thang ${climbStair} → Lên ${selectedRoom.floorLabel}`
+            : selectedRoom.name
+        }
         shortBadge={selectedRoom.shortBadge}
         floorLabel={FLOOR_C_INFO[currentFloor].label}
-        floorShortLabel={FLOOR_C_INFO[selectedRoom.floor].shortLabel}
-        nearestAccess={selectedRoom.nearestAccess}
-        description={selectedRoom.description}
+        floorShortLabel={
+          isGate2WalkToStairStage
+            ? `Trệt → ${FLOOR_C_INFO[selectedRoom.floor].shortLabel}`
+            : FLOOR_C_INFO[selectedRoom.floor].shortLabel
+        }
+        nearestAccess={
+          isGate2WalkToStairStage
+            ? `Từ ${activeGate.shortLabel} → ${climbStair} (Lên ${selectedRoom.floorLabel})`
+            : selectedRoom.nearestAccess
+        }
+        description={
+          isGate2WalkToStairStage
+            ? `Đích đến ${selectedRoom.code} (${selectedRoom.name}) nằm ở ${selectedRoom.floorLabel}. Vì Cổng 2 chưa có cầu thang trực tiếp, hãy đi dọc hành lang Tầng Trệt tới Cầu Thang ${climbStair} (gần Cổng 2 nhất), sau đó bấm "Tiếp tục • Lên ${selectedRoom.floorLabel}".`
+            : selectedRoom.description
+        }
         floors={FLOOR_C_ORDER.map((fk) => ({
           key: fk,
           label: FLOOR_C_INFO[fk].label,
@@ -549,11 +700,12 @@ export function BuildingC2DNavigator({
         gateSectionTitle={isGround ? 'Chọn cổng bạn đi vào' : 'Điểm xuất phát (Cầu thang)'}
         onSelectGate={(id) => {
           if (isGround) {
-            setActiveGateId(id);
+            handleSelectGate(id);
           } else {
             setActiveStairId(id);
+            setHasPinnedStart(true);
+            resetProgress(0.08);
           }
-          resetProgress(0.08);
         }}
         viewMode={viewMode}
         onToggleViewMode={() => setViewMode((v) => (v === 'vector' ? 'image' : 'vector'))}
@@ -576,19 +728,42 @@ export function BuildingC2DNavigator({
         instructions={computedRoute.instructions}
         isSimulating={isPlaying}
         onToggleSimulation={() => {
-          if (selectedRoom.floor !== currentFloor) {
+          if (!isRouteVisibleInActiveView) {
             setCurrentFloor(selectedRoom.floor);
             handleRecenter();
           }
           toggleSimulation();
         }}
-        hasArrived={simProgress >= 0.96}
+        hasArrived={!isGate2WalkToStairStage && simProgress >= 0.96}
         onZoomIn={zoomIn}
         onZoomOut={zoomOut}
         onRecenter={handleRecenter}
         onClose={onClose}
+        extraFooterAction={
+          isGate2WalkToStairStage ? (
+            <button
+              type="button"
+              onClick={() => setShowClimbModal(true)}
+              className="h-9 px-2.5 rounded-xl bg-[#1A63EB] hover:bg-[#1554CC] text-white font-bold text-[11px] flex items-center justify-center gap-1 shadow-sm transition cursor-pointer active:scale-[0.98]"
+            >
+              <span className="truncate">Tiếp tục • Lên {selectedRoom.floorLabel} →</span>
+            </button>
+          ) : undefined
+        }
         extraHeaderPill={
-          selectedRoom.floor !== currentFloor ? (
+          isGate2WalkToStairStage ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowClimbModal(true);
+              }}
+              className="h-8 bg-[#1A63EB] hover:bg-[#1554CC] text-white rounded-full px-3 text-[11px] font-bold shadow-sm flex items-center gap-1 active:scale-95 transition cursor-pointer"
+              title="Mở hướng dẫn đi lên tầng"
+            >
+              <span>Lên {selectedRoom.floorLabel} ({selectedRoom.code}) →</span>
+            </button>
+          ) : !isRouteVisibleInActiveView ? (
             <button
               type="button"
               onClick={(e) => {
@@ -603,6 +778,16 @@ export function BuildingC2DNavigator({
             </button>
           ) : null
         }
+      />
+
+      {/* 2-Step Floor Climb Modal (Tầng Trệt Cổng 2 -> Cầu thang CT1/CT2 -> Animation leo tầng -> Mở tầng đích) */}
+      <BuildingCFloorClimbModal
+        isOpen={showClimbModal}
+        targetRoom={selectedRoom}
+        initialStair={climbStair}
+        onSelectStairChange={(nextStair) => setClimbStair(nextStair)}
+        onConfirmClimbed={handleConfirmClimbed}
+        onCancel={() => setShowClimbModal(false)}
       />
     </div>
   );

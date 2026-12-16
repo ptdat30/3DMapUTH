@@ -14,6 +14,7 @@ import {
 import {
   BUILDING_A_GATES,
   BUILDING_A_STAIRS,
+  getNearestStairForGateBuildingA,
   getNearestStairIdBuildingA,
   UTH_2D_TOKENS,
   computeRouteBuildingA,
@@ -28,6 +29,7 @@ export interface BuildingA2DNavigatorProps {
   onClose?: () => void;
   initialRoomCode?: string;
   initialRoomName?: string;
+  initialEntryGate?: string;
 }
 
 type ViewMode = 'vector' | 'image';
@@ -41,17 +43,30 @@ export function BuildingA2DNavigator({
   onClose,
   initialRoomCode = 'A001A',
   initialRoomName,
+  initialEntryGate,
 }: BuildingA2DNavigatorProps) {
   const initialRoom = useMemo<RoomAInfo>(() => {
     return getRoomAByCode(initialRoomCode, initialRoomName) ?? TOA_A_ROOMS['a_001a'];
   }, [initialRoomCode, initialRoomName]);
 
+  const resolvedInitialGateId = useMemo(() => {
+    if (initialEntryGate && BUILDING_A_GATES.some((g) => g.id === initialEntryGate)) {
+      return initialEntryGate;
+    }
+    return undefined;
+  }, [initialEntryGate]);
+
   const [selectedRoomId, setSelectedRoomId] = useState<string>(initialRoom.id);
   const [currentFloor, setCurrentFloor] = useState<BuildingAFloor>(initialRoom.floor);
-  const [activeGateId, setActiveGateId] = useState<string>(BUILDING_A_GATES[0].id);
-  const [activeStairId, setActiveStairId] = useState<string>(() =>
-    getNearestStairIdBuildingA(initialRoom)
+  const [activeGateId, setActiveGateId] = useState<string>(
+    resolvedInitialGateId ?? BUILDING_A_GATES[0].id
   );
+  const [activeStairId, setActiveStairId] = useState<string>(() =>
+    resolvedInitialGateId
+      ? getNearestStairForGateBuildingA(resolvedInitialGateId)
+      : getNearestStairIdBuildingA(initialRoom)
+  );
+  const [hasPinnedStart, setHasPinnedStart] = useState<boolean>(Boolean(resolvedInitialGateId));
   const [viewMode, setViewMode] = useState<ViewMode>('vector');
 
   const [isFloorMenuOpen, setIsFloorMenuOpen] = useState<boolean>(false);
@@ -130,20 +145,30 @@ export function BuildingA2DNavigator({
     [currentFloorRooms]
   );
 
+  const handleSelectGate = useCallback(
+    (gateId: string) => {
+      setActiveGateId(gateId);
+      setActiveStairId(getNearestStairForGateBuildingA(gateId));
+      setHasPinnedStart(true);
+      resetProgress(0.08);
+    },
+    [resetProgress]
+  );
+
   const handleSelectRoomById = useCallback(
     (roomId: string) => {
       const room = TOA_A_ROOMS[roomId];
       if (!room) return;
       setSelectedRoomId(room.id);
       setCurrentFloor(room.floor);
-      if (room.floor !== 'ground') {
+      if (room.floor !== 'ground' && !hasPinnedStart) {
         setActiveStairId(getNearestStairIdBuildingA(room));
       }
       setIsFloorMenuOpen(false);
       resetProgress(0.08);
       handleRecenter();
     },
-    [handleRecenter, resetProgress]
+    [handleRecenter, resetProgress, hasPinnedStart]
   );
 
   const handleSelectFloor = useCallback(
@@ -294,8 +319,7 @@ export function BuildingA2DNavigator({
                           key={g.id}
                           onClick={(e) => {
                             e.stopPropagation();
-                            setActiveGateId(g.id);
-                            resetProgress(0.08);
+                            handleSelectGate(g.id);
                           }}
                           className="cursor-pointer"
                         >
@@ -590,11 +614,12 @@ export function BuildingA2DNavigator({
         gateSectionTitle={isGround ? 'Chọn cổng bạn đi vào' : 'Điểm xuất phát (Cầu thang)'}
         onSelectGate={(id) => {
           if (isGround) {
-            setActiveGateId(id);
+            handleSelectGate(id);
           } else {
             setActiveStairId(id);
+            setHasPinnedStart(true);
+            resetProgress(0.08);
           }
-          resetProgress(0.08);
         }}
         viewMode={viewMode}
         onToggleViewMode={() => setViewMode((v) => (v === 'vector' ? 'image' : 'vector'))}

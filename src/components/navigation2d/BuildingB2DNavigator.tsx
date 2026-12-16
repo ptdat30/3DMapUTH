@@ -203,6 +203,25 @@ function resolveNearestStair(code: string): BuildingBStairId {
   return 'CT1';
 }
 
+function buildFromStairDirections(stair: BuildingBStairInfo, room: RoomBInfo): string[] {
+  if (room.category === 'stairs' && room.code === stair.id) {
+    return [`Bạn đang ở ngay ${stair.name} (${room.floorLabel} • Tòa B).`];
+  }
+  const corridorMove =
+    room.part === 'part3'
+      ? stair.onEastSpine
+        ? 'Đi dọc Hành lang Cánh Đông về phía phòng đích.'
+        : 'Đi thẳng dọc hành lang chính tới góc chữ L (CT3), rồi rẽ phải vào Hành lang Cánh Đông.'
+      : stair.onEastSpine
+        ? 'Đi dọc Hành lang Cánh Đông về góc chữ L (CT3), sau đó rẽ trái đi dọc Hành lang Bắc – Nam.'
+        : 'Đi thẳng dọc Hành lang Bắc – Nam hướng về phía phòng đích.';
+  return [
+    `Từ ${stair.name} tại ${room.floorLabel}, bước ra hành lang chính.`,
+    corridorMove,
+    `Tới trước cửa ${room.code} (${room.name}).`,
+  ];
+}
+
 /**
  * Resolve room geometry on the unified L-shape Building B floorplan.
  * Positions CT4 cleanly at the bottom end of the East wing (below B.x11) so it never
@@ -288,7 +307,9 @@ export function BuildingB2DNavigator({
     ? resolvedInitialFloor === 'floor3'
       ? 'QR1'
       : 'CT1'
-    : resolveNearestStair(initialRoom.nearestStairs);
+    : initialEntryGate
+      ? resolveNearestStair(BUILDING_B_GATES[initialEntryGate].stairsCode)
+      : resolveNearestStair(initialRoom.nearestStairs);
 
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(
     startWithoutSelection ? null : initialRoom.id
@@ -298,6 +319,7 @@ export function BuildingB2DNavigator({
   const [activeStair, setActiveStair] = useState<BuildingBUpperStartId>(
     resolvedInitialUpperStart
   );
+  const [hasPinnedStart, setHasPinnedStart] = useState<boolean>(Boolean(initialEntryGate));
   const [viewMode, setViewMode] = useState<ViewMode>('vector');
 
   const [isFloorMenuOpen, setIsFloorMenuOpen] = useState<boolean>(false);
@@ -425,23 +447,27 @@ export function BuildingB2DNavigator({
         setQr1DescentPhase('none');
         setCurrentFloor('floor3');
         setActiveStair((prev) =>
-          originFromQr1 || prev === 'QR1' ? 'QR1' : resolveNearestStair(room.nearestStairs)
+          originFromQr1 || prev === 'QR1'
+            ? 'QR1'
+            : hasPinnedStart
+              ? prev
+              : resolveNearestStair(room.nearestStairs)
         );
         return;
       }
 
       setCurrentFloor(room.floor);
       if (room.floor !== 'ground') {
-        setActiveStair(
-          originFromQr1
-            ? descentStair
-            : resolveNearestStair(room.nearestStairs)
-        );
+        if (originFromQr1) {
+          setActiveStair(descentStair);
+        } else if (!hasPinnedStart) {
+          setActiveStair(resolveNearestStair(room.nearestStairs));
+        }
       } else if (originFromQr1) {
         setEntryGate(STAIR_TO_GROUND_GATE[descentStair]);
       }
     },
-    [handleRecenter, originFromQr1, activeStair, qr1DescentPhase, currentFloor, descentStair]
+    [handleRecenter, originFromQr1, activeStair, qr1DescentPhase, currentFloor, descentStair, hasPinnedStart]
   );
 
   const handleConfirmDescended = useCallback(
@@ -474,6 +500,8 @@ export function BuildingB2DNavigator({
   const handleSwitchEntryGate = useCallback(
     (nextGate: BuildingBGateId) => {
       setEntryGate(nextGate);
+      setActiveStair(resolveNearestStair(BUILDING_B_GATES[nextGate].stairsCode));
+      setHasPinnedStart(true);
       setSimProgress(0.1);
       setIsPlaying(false);
     },
@@ -483,6 +511,7 @@ export function BuildingB2DNavigator({
   const handleSwitchStartStair = useCallback(
     (nextStair: BuildingBUpperStartId) => {
       setActiveStair(nextStair);
+      setHasPinnedStart(true);
       setSimProgress(0.1);
       setIsPlaying(false);
     },
@@ -581,14 +610,20 @@ export function BuildingB2DNavigator({
     return pts;
   }, [currentFloor, routeTargetRoom, entryGate, effectiveUpperStart, isUpperFloor]);
 
+  const isCustomUpperStair =
+    isUpperFloor &&
+    effectiveUpperStart !== 'QR1' &&
+    routeTargetRoom !== null &&
+    effectiveUpperStart !== resolveNearestStair(routeTargetRoom.nearestStairs);
+
   const totalRouteMeters = useMemo(() => {
     if (!routeTargetRoom) return 0;
-    if ((isStartingFromQr1 || isQr1WalkToStairStage) && routeWaypoints.length >= 2) {
+    if ((isStartingFromQr1 || isQr1WalkToStairStage || isCustomUpperStair) && routeWaypoints.length >= 2) {
       return computePolylineMeters(routeWaypoints);
     }
     const crossWingExtra = isCrossWing ? 36 : 0;
     return Math.max(routeTargetRoom.estimatedDistanceMeters, 10) + crossWingExtra;
-  }, [routeTargetRoom, isStartingFromQr1, isQr1WalkToStairStage, routeWaypoints, isCrossWing]);
+  }, [routeTargetRoom, isStartingFromQr1, isQr1WalkToStairStage, isCustomUpperStair, routeWaypoints, isCrossWing]);
 
   const remainingMeters = useMemo(() => {
     return Math.max(0, Math.round(totalRouteMeters * (1 - simProgress)));
@@ -596,7 +631,7 @@ export function BuildingB2DNavigator({
 
   const etaMinutes = useMemo(() => {
     if (!routeTargetRoom) return 0;
-    if (isStartingFromQr1 || isQr1WalkToStairStage) {
+    if (isStartingFromQr1 || isQr1WalkToStairStage || isCustomUpperStair) {
       const remainingSeconds = (totalRouteMeters / 1.15) * (1 - simProgress);
       return Math.max(1, Math.ceil(remainingSeconds / 60));
     }
@@ -604,7 +639,7 @@ export function BuildingB2DNavigator({
     const remainingSeconds =
       (routeTargetRoom.walkingSeconds + crossWingExtraSec) * (1 - simProgress);
     return Math.max(1, Math.ceil(remainingSeconds / 60));
-  }, [routeTargetRoom, isStartingFromQr1, isQr1WalkToStairStage, totalRouteMeters, simProgress, isCrossWing]);
+  }, [routeTargetRoom, isStartingFromQr1, isQr1WalkToStairStage, isCustomUpperStair, totalRouteMeters, simProgress, isCrossWing]);
 
   const routeTrack = useMemo(
     () => splitPolyline2D(routeWaypoints, simProgress),
@@ -687,7 +722,11 @@ export function BuildingB2DNavigator({
     const baseSteps =
       !isUpperFloor && isCrossWing
         ? selectedRoom.directions.fromGroundGate
-        : selectedRoom.directions.fromNearestStairs;
+        : isUpperFloor &&
+            effectiveUpperStart !== 'QR1' &&
+            effectiveUpperStart !== resolveNearestStair(selectedRoom.nearestStairs)
+          ? buildFromStairDirections(activeStairInfo, selectedRoom)
+          : selectedRoom.directions.fromNearestStairs;
     if (originFromQr1 && selectedRoom.floor !== 'floor3') {
       return [
         `Đã xuống Cầu Thang ${descentStair} tới ${FLOOR_INFO[selectedRoom.floor].label} (từ QR 1 trước B.301A).`,
@@ -701,6 +740,8 @@ export function BuildingB2DNavigator({
     isStartingFromQr1,
     isUpperFloor,
     isCrossWing,
+    effectiveUpperStart,
+    activeStairInfo,
     selectedRoom,
     originFromQr1,
   ]);
