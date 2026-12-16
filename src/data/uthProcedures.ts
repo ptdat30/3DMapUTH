@@ -167,7 +167,7 @@ export const UTH_PROCEDURES_KB: UthProcedureEntry[] = [
     suggestedGate: 'Cổng 1',
     officeHours: 'Thứ 2 – Thứ 6 (07:30 – 11:30 & 13:30 – 16:30)',
     requiredDocs: 'Thẻ sinh viên + Giấy giới thiệu thực tập / Phiếu đăng ký đồ án (nếu xin ký xác nhận)',
-    stepsSummary: 'Khu giảng đường và các phòng Lab Khoa CNTT tập trung tại Tòa B (ngay cạnh lối vào QR 1). Bạn có thể mở bản đồ 2D Tòa B để chọn đúng cánh Nam/Bắc/Đông.',
+    stepsSummary: 'Khu giảng đường và các phòng Lab Khoa CNTT tập trung tại Tòa B (vào Cổng 1 sảnh mái xanh Nam; trạm QR 1 đặt tại Tầng 3 trước cửa thư viện B.301A). Bạn có thể mở bản đồ 2D Tòa B để chọn đúng cánh Nam/Bắc/Đông.',
   },
 ];
 

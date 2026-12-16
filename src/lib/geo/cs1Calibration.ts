@@ -99,8 +99,8 @@ export const DEFAULT_CS1_GCP_TEMPLATE: GroundControlPoint[] = [
   },
   {
     id: 'GCP_02',
-    label: 'QR 1 • Lối vào A – B',
-    description: 'Khu vực lối vào giữa Tòa A và sảnh mái xanh Tòa B',
+    label: 'Lối vào sảnh A – B (Khối Nam)',
+    description: 'Khu vực lối vào ngoài trời giữa Tòa A và sảnh mái xanh Tòa B',
     worldX: -16.2,
     worldZ: 16.2,
     lat: null,

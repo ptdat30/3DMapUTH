@@ -6,6 +6,7 @@ import {
   MOCK_STEPS_CS1_TO_B302,
   MOCK_ROUTE_CS3_H_TO_J,
 } from '@/data/mockNavigationData';
+import { buildCs1OutdoorRoute, isQr1AtB301A } from '@/data/cs1OutdoorRouting';
 import {
   NavigationStep,
   DirectionType,
@@ -214,6 +215,22 @@ export async function POST(request: NextRequest) {
       // DB not connected; fallback to mock logic
     }
 
+    const matchedRoom =
+      MOCK_ROOMS.find((r) => r.code === targetRoomCode) || MOCK_ROOMS[0];
+    const matchedQr =
+      MOCK_QR_NODES.find((q) => q.code === originQrCode) || MOCK_QR_NODES[0];
+
+    // Use updated QR 1 (trước cửa B.301A • Tầng 3 Tòa B) routing when originating from cs1_qr_1
+    if (isQr1AtB301A(matchedQr)) {
+      const qr1Steps = buildCs1OutdoorRoute(matchedQr, matchedRoom);
+      return NextResponse.json({
+        success: true,
+        source: 'mock_qr1',
+        steps: qr1Steps,
+        totalSteps: qr1Steps.length,
+      });
+    }
+
     // Default mock response
     if (targetRoomCode === 'B302') {
       return NextResponse.json({
@@ -223,11 +240,6 @@ export async function POST(request: NextRequest) {
         totalSteps: MOCK_STEPS_CS1_TO_B302.length,
       });
     }
-
-    const matchedRoom =
-      MOCK_ROOMS.find((r) => r.code === targetRoomCode) || MOCK_ROOMS[0];
-    const matchedQr =
-      MOCK_QR_NODES.find((q) => q.code === originQrCode) || MOCK_QR_NODES[0];
 
     // Fallback dynamic 2-step route
     const fallbackSteps: NavigationStep[] = [

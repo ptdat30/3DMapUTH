@@ -50,6 +50,8 @@ export interface Indoor2DChromeProps {
   roomCode: string;
   roomName: string;
   shortBadge: string;
+  hasSelectedRoom?: boolean;
+  emptyPromptText?: string;
   floorLabel: string;
   floorShortLabel: string;
   nearestAccess: string;
@@ -107,6 +109,8 @@ export function Indoor2DChrome({
   roomCode,
   roomName,
   shortBadge,
+  hasSelectedRoom = true,
+  emptyPromptText = 'Chạm phòng trên bản đồ hoặc bấm Tìm phòng',
   floorLabel,
   floorShortLabel,
   nearestAccess,
@@ -173,7 +177,7 @@ export function Indoor2DChrome({
               </span>
             </div>
             <div className="text-[11.5px] text-[#605B55] truncate leading-snug">
-              {roomName} • Bấm để đổi phòng
+              {hasSelectedRoom ? `${roomName} • Bấm để đổi phòng` : emptyPromptText}
             </div>
           </button>
 
@@ -395,7 +399,9 @@ export function Indoor2DChrome({
               return (
                 <div
                   title={roomCode}
-                  className={`min-w-10 max-w-[64px] h-10 px-1.5 rounded-xl bg-[#0F4C5C] text-white flex items-center justify-center shrink-0 font-extrabold shadow-xs overflow-hidden text-center leading-[1.1] tracking-tight ${badgeSizeClass}`}
+                  className={`min-w-10 max-w-[64px] h-10 px-1.5 rounded-xl ${
+                    hasSelectedRoom ? 'bg-[#0F4C5C]' : 'bg-[#1D4ED8]'
+                  } text-white flex items-center justify-center shrink-0 font-extrabold shadow-xs overflow-hidden text-center leading-[1.1] tracking-tight ${badgeSizeClass}`}
                 >
                   <span
                     className={
@@ -419,13 +425,19 @@ export function Indoor2DChrome({
                 {roomName}
               </div>
               <div className="text-[11.5px] text-[#605B55] truncate mt-0.5 flex items-center gap-1.5">
-                <span className="font-bold text-[#0F4C5C]">
-                  {distanceMeters}m (~{etaMinutes}p)
-                </span>
-                <span>•</span>
-                <span className="truncate">
-                  {activeGate ? `Từ ${activeGate.shortLabel}` : nearestAccess}
-                </span>
+                {hasSelectedRoom ? (
+                  <>
+                    <span className="font-bold text-[#0F4C5C]">
+                      {distanceMeters}m (~{etaMinutes}p)
+                    </span>
+                    <span>•</span>
+                    <span className="truncate">
+                      {activeGate ? `Từ ${activeGate.shortLabel}` : nearestAccess}
+                    </span>
+                  </>
+                ) : (
+                  <span className="truncate">{emptyPromptText}</span>
+                )}
               </div>
             </button>
 
@@ -443,7 +455,7 @@ export function Indoor2DChrome({
             </button>
           </div>
 
-          {hasArrived && (
+          {hasSelectedRoom && hasArrived && (
             <div className="mt-2 rounded-xl bg-emerald-50 border border-emerald-300 px-2.5 py-1 text-[11px] font-bold text-emerald-800 flex items-center gap-1.5">
               <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600" strokeWidth={1.5} />
               <span>Đã tới trước cửa {roomCode}!</span>
@@ -451,28 +463,30 @@ export function Indoor2DChrome({
           )}
 
           {/* Primary Slim 1-Row Quick Controls (Always reachable without bloating screen) */}
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={onToggleSimulation}
-              className={`h-9 px-2 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer ${
-                isSimulating
-                  ? 'bg-[#0F4C5C] text-white shadow-xs'
-                  : 'bg-[#E8F2F4] hover:bg-[#D5E8EC] text-[#0F4C5C]'
-              }`}
-            >
-              {isSimulating ? (
-                <>
-                  <Pause className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-                  <span>Tạm dừng</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-                  <span>Đi thử 2D</span>
-                </>
-              )}
-            </button>
+          <div className={`mt-2.5 grid gap-2 ${hasSelectedRoom ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {hasSelectedRoom && (
+              <button
+                type="button"
+                onClick={onToggleSimulation}
+                className={`h-9 px-2 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer ${
+                  isSimulating
+                    ? 'bg-[#0F4C5C] text-white shadow-xs'
+                    : 'bg-[#E8F2F4] hover:bg-[#D5E8EC] text-[#0F4C5C]'
+                }`}
+              >
+                {isSimulating ? (
+                  <>
+                    <Pause className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+                    <span>Tạm dừng</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+                    <span>Đi thử 2D</span>
+                  </>
+                )}
+              </button>
+            )}
 
             {extraFooterAction ?? (
               <button

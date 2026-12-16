@@ -122,7 +122,7 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
     entrances: [
       {
         id: 'toa_b_gate1',
-        name: 'Cổng 1 Tòa B (Sảnh mái xanh Nam • Gần QR 1)',
+        name: 'Cổng 1 Tòa B (Sảnh mái xanh Nam • Cầu thang CT1)',
         shortLabel: 'Cổng 1 (Nam)',
         x: -20.0,
         z: 18.2,

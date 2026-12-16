@@ -47,7 +47,9 @@ export interface QrNodeData {
   name: string;
   campusId: string;
   buildingId?: string | null;
+  buildingCode?: string | null;
   floorLevel?: number | null;
+  roomCode?: string | null;
   coordinates: Vector3Tuple;
   initialCameraPos: Vector3Tuple;
   initialCameraTarget: Vector3Tuple;

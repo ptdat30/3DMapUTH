@@ -15,7 +15,7 @@ import {
  * CS1 OUTDOOR QR STATIONS & BUILDING ENTRANCE ROUTING ENGINE
  * ============================================================================
  * 2 physical QR stations marked by user on CS1 campus:
- *   - QR 1 (cs1_qr_1): Khu vực lối vào giữa Tòa A & sảnh mái xanh Tòa B
+ *   - QR 1 (cs1_qr_1): Trước cửa phòng B.301A (Tầng 3 • Khối Nam Tòa B, cạnh CT1)
  *   - QR 2 (cs1_qr_2): Khu vực sảnh bậc tam cấp phía Đông (Tòa A – Tòa E)
  */
 
@@ -37,13 +37,16 @@ export const CS1_QR_STATIONS: QrNodeData[] = [
   {
     id: 'qr_cs1_pos_1',
     code: 'cs1_qr_1',
-    name: 'QR 1 • Lối Vào Sảnh Tòa A – B',
+    name: 'QR 1 • Trước cửa B.301A (T3 • Tòa B)',
     campusId: 'campus_cs1',
-    buildingId: null,
-    floorLevel: null,
-    coordinates: [-16.2, 0.25, 16.2],
-    initialCameraPos: [-4, 24, 34],
-    initialCameraTarget: [-14, 2, 10],
+    buildingId: 'bld_toa_b',
+    buildingCode: 'toa_b',
+    floorLevel: 3,
+    roomCode: 'B.301A',
+    // Đặt biểu tượng 3D dưới mặt đất ngay trước cửa sảnh mái xanh Cổng 1 Tòa B (cạnh CT1 dẫn lên B.301A), thấy trọn vòng tròn
+    coordinates: [-20.6, 0.25, 17.0],
+    initialCameraPos: [-5, 22, 35],
+    initialCameraTarget: [-20.6, 2.0, 17.0],
   },
   {
     id: 'qr_cs1_pos_2',
@@ -71,7 +74,7 @@ export const CS1_BUILDING_ENTRANCES: Record<string, BuildingEntranceInfo> = {
   toa_b: {
     buildingCode: 'toa_b',
     buildingName: 'Tòa Nhà B',
-    entranceName: 'Cổng 1 Tòa B (Sảnh mái xanh Nam • Gần QR 1)',
+    entranceName: 'Cổng 1 Tòa B (Sảnh mái xanh Nam • Cầu thang CT1)',
     coordinates: getLayoutEntrances('toa_b')[0]?.coordinates ?? [-20.0, 0.35, 18.2],
     entrances: getLayoutEntrances('toa_b'),
     cameraPos: [-6, 22, 28],
@@ -200,9 +203,33 @@ function buildWalkwayPoints(origin: Vector3Tuple, entrance: Vector3Tuple, target
 }
 
 /**
- * Build a clean 1-step prompt highlighting the target building on the 3D campus.
- * No outdoor path tube needed — user simply walks to the highlighted building,
- * confirms arrival, then confirms going up to the target floor (if floor > 0) before opening 2D map.
+ * Outdoor exit coordinates for QR 1 (B.301A, Tầng 3 Tòa B -> xuống CT1 -> ra Cổng 1 Tòa B).
+ */
+export const QR1_OUTDOOR_EXIT_COORDS: Vector3Tuple = [-20.0, 0.35, 18.2];
+
+/**
+ * Helper to detect if a QR node is QR 1 (placed in front of room B.301A, Floor 3, Building B).
+ */
+export function isQr1AtB301A(qr: QrNodeData | null | undefined): boolean {
+  return qr?.code === 'cs1_qr_1';
+}
+
+/**
+ * Resolve the outdoor 3D starting point (X, Z) when launching GPS/Demo outdoor navigation from a QR station.
+ * For QR 1 (inside Tòa B Tầng 3, trước cửa B.301A), outdoor walking starts at Cổng 1 Tòa B (foot of CT1).
+ */
+export function getQrOutdoorStartPoint(qr: QrNodeData | null | undefined): { x: number; z: number } {
+  if (!qr) return { x: 2.0, z: 29.0 };
+  if (isQr1AtB301A(qr)) {
+    return { x: QR1_OUTDOOR_EXIT_COORDS[0], z: QR1_OUTDOOR_EXIT_COORDS[2] };
+  }
+  return { x: qr.coordinates[0], z: qr.coordinates[2] };
+}
+
+/**
+ * Build navigation steps from the active QR station to the target room in CS1.
+ * Handles QR 1 (located inside Building B, Floor 3, in front of room B.301A) with
+ * indoor-aware routing for same-floor, other-floor in Building B, and inter-building trips.
  */
 export function buildCs1OutdoorRoute(
   originQr: QrNodeData | null,
@@ -210,20 +237,116 @@ export function buildCs1OutdoorRoute(
 ): NavigationStep[] {
   const buildingCode = targetRoom.buildingCode ?? 'toa_b';
   const entrance = CS1_BUILDING_ENTRANCES[buildingCode] ?? CS1_BUILDING_ENTRANCES.toa_b;
-  const floorLabel =
-    targetRoom.floorLevel === undefined || targetRoom.floorLevel === 0
-      ? 'Tầng Trệt'
-      : `Tầng ${targetRoom.floorLevel}`;
+  const targetFloor = targetRoom.floorLevel ?? 0;
+  const floorLabel = targetFloor === 0 ? 'Tầng Trệt' : `Tầng ${targetFloor}`;
 
   let gateHint = '';
   let preferredGateB: BuildingBGateId | undefined;
+  let matchedRoomB: ReturnType<typeof getRoomByCode> | undefined;
   if (buildingCode === 'toa_b') {
-    const matchedRoomB = getRoomByCode(targetRoom.code);
+    matchedRoomB = getRoomByCode(targetRoom.code);
     if (matchedRoomB) {
       preferredGateB = getRecommendedGateForPart(matchedRoomB.part);
       const recGate = BUILDING_B_GATES[preferredGateB];
       gateHint = ` • Thuộc ${matchedRoomB.partLabel}, gần ${recGate.name}`;
     }
+  }
+
+  // ==========================================================================
+  // SPECIAL ROUTING FOR QR 1 (Trước cửa phòng B.301A • Tầng 3 • Tòa B)
+  // ==========================================================================
+  if (isQr1AtB301A(originQr)) {
+    const normalizedTargetB = normalizeBuildingBRoomCode(targetRoom.code);
+
+    // Case 1: Target is room B.301A itself
+    if (buildingCode === 'toa_b' && normalizedTargetB === 'B.301A') {
+      return [
+        {
+          id: `qr1_arrived_b301a`,
+          stepOrder: 1,
+          stage: 'INDOOR',
+          instruction: 'Bạn đang đứng ngay trước cửa phòng B.301A (Tầng 3 • Tòa B)',
+          subText:
+            'Mã QR 1 đặt ngay trước cửa Trung tâm Thông tin – Thư viện B.301A. Bước thẳng vào cửa phòng hoặc mở bản đồ 2D để xem vị trí.',
+          directionType: 'ARRIVED',
+          viewMode: 'OVERALL_CAMPUS',
+          buildingCode: 'toa_b',
+          floorLevel: 3,
+          pathPoints: [],
+          cameraPos: [-5, 22, 38],
+          cameraTarget: [-20.8, 5.0, 20.0],
+          distanceMeters: 2,
+        },
+      ];
+    }
+
+    // Case 2: Target is another room on Tầng 3 of Tòa B (same floor as QR 1)
+    if (buildingCode === 'toa_b' && targetFloor === 3) {
+      const partSuffix = matchedRoomB ? ` (${matchedRoomB.partLabel})` : '';
+      return [
+        {
+          id: `qr1_same_floor_${targetRoom.code}`,
+          stepOrder: 1,
+          stage: 'INDOOR',
+          instruction: `Từ QR 1 (trước B.301A • Tầng 3), đi dọc hành lang tới ${targetRoom.code}`,
+          subText: `Cùng Tầng 3 Tòa B${partSuffix} • Không cần đổi tầng. Mở bản đồ 2D để xem đường đi trực tiếp từ QR 1.`,
+          directionType: 'STRAIGHT',
+          viewMode: 'OVERALL_CAMPUS',
+          buildingCode: 'toa_b',
+          floorLevel: 3,
+          pathPoints: [],
+          cameraPos: [-6, 24, 38],
+          cameraTarget: [-18.9, 5.0, 10.0],
+        },
+      ];
+    }
+
+    // Case 3: Target is on another floor (Trệt / Tầng 1 / Tầng 2) of Tòa B
+    if (buildingCode === 'toa_b') {
+      const partSuffix = matchedRoomB ? ` • ${matchedRoomB.partLabel}` : '';
+      return [
+        {
+          id: `qr1_stairs_down_${targetRoom.code}`,
+          stepOrder: 1,
+          stage: 'INDOOR',
+          instruction: `Từ QR 1 (trước B.301A • Tầng 3), xuống Cầu Thang 1 (CT1) tới ${floorLabel}`,
+          subText: `Phòng ${targetRoom.code} ở ${floorLabel} Tòa B${partSuffix}. Cầu Thang 1 nằm ngay bên phải cửa B.301A.`,
+          directionType: 'STAIRS_DOWN',
+          viewMode: 'OVERALL_CAMPUS',
+          buildingCode: 'toa_b',
+          floorLevel: targetFloor,
+          pathPoints: [],
+          cameraPos: [-6, 22, 36],
+          cameraTarget: [-20.0, 3.5, 18.2],
+        },
+      ];
+    }
+
+    // Case 4: Target is in ANOTHER building of CS1 (Tòa A, C, D, E, F)
+    // Keep 1 clean step so Dẫn đường 3D Live / Đi thử 3D → 2D / AR / Mở 2D appear immediately
+    const bestDoorFromB = selectBestBuildingEntrance(
+      QR1_OUTDOOR_EXIT_COORDS[0],
+      QR1_OUTDOOR_EXIT_COORDS[2],
+      buildingCode
+    );
+    const doorCoordFromB: Vector3Tuple = bestDoorFromB?.coordinates ?? entrance.coordinates;
+
+    return [
+      {
+        id: `highlight_building_${buildingCode}_${targetRoom.code}`,
+        stepOrder: 1,
+        stage: 'OUTDOOR',
+        instruction: `Từ QR 1 (B.301A • T3 Tòa B), xuống CT1 ra Cổng 1 → tới ${bestDoorFromB ? bestDoorFromB.name : entrance.buildingName}`,
+        subText: `Xuống Cầu Thang 1 cạnh B.301A ra Cổng 1 Tòa B rồi đi qua sân. Phòng ${targetRoom.code} ở ${floorLabel}.`,
+        directionType: 'ARRIVED',
+        viewMode: 'OVERALL_CAMPUS',
+        buildingCode,
+        floorLevel: targetRoom.floorLevel,
+        pathPoints: [],
+        cameraPos: entrance.cameraPos,
+        cameraTarget: doorCoordFromB,
+      },
+    ];
   }
 
   const originX = originQr?.coordinates[0] ?? 2.0;

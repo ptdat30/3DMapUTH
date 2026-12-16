@@ -2,6 +2,17 @@
 
 ## 1. Các tính năng đã hoàn thành (Completed Features)
 
+- [x] **Di dời vị trí Mã QR 1 (`cs1_qr_1`) vào trước cửa phòng B.301A (Tầng 3 • Tòa B) & Cập nhật Chỉ đường (2026-12-16):**
+  - **Chỉ cập nhật đúng QR 1 (`cs1_qr_1`), giữ nguyên QR 2 (`cs1_qr_2`) và không đụng Database:**
+    - Cập nhật siêu dữ liệu & tọa độ 3D của `cs1_qr_1`: giữ nguyên địa điểm gốc là trước cửa `B.301A` (`buildingId: 'bld_toa_b'`, `floorLevel: 3`, `roomCode: 'B.301A'`), còn biểu tượng pin 3D đặt gọn dưới mặt sân trước cửa sảnh mái xanh Cổng 1 Tòa B (`[-20.6, 0.25, 17.0]`, hiển thị trọn vòng tròn) tại `src/data/cs1OutdoorRouting.ts`, đồng thời cập nhật `CampusMaquetteScene.tsx` để tự tính lại lộ trình khi đổi trạm QR.
+    - Cập nhật `buildCs1OutdoorRoute()` (`src/data/cs1OutdoorRouting.ts`) và `/api/route-path` hỗ trợ đầy đủ 4 kịch bản từ QR 1: tới chính `B.301A`, tới phòng khác cùng Tầng 3 Tòa B, xuống Cầu Thang 1 (`CT1`) tới Trệt/T1/T2 Tòa B, và lộ trình 2 chặng (xuống CT1 ra Cổng 1 Tòa B → đi qua sân tới tòa khác).
+    - Bổ sung điểm xuất phát **QR 1** ngay trước cửa phòng `B.301A` (`{ x: 190, y: 234 }` trên Hành lang Nam Tầng 3) trong `src/components/navigation2d/BuildingB2DNavigator.tsx`, tự chọn làm điểm xuất phát mặc định khi quét QR 1 (tính khoảng cách thực theo đường đi và sinh chỉ dẫn tiếng Việt từ QR 1).
+    - Nối luồng chuyển cảnh 3D ↔ 2D & Live Demo (`src/app/page.tsx`, `src/components/ui/StepBottomSheet.tsx`): bỏ qua modal hỏi chọn cổng/leo tầng khi ở QR 1 tìm phòng trong Tòa B; xuất phát Live GPS/Demo từ Cổng 1 Tòa B (`-20.0, 18.2`) khi đi sang tòa khác.
+    - Quét QR 1 hoặc mở thẳng URL `/?campus=cs1&qr=cs1_qr_1` sẽ hiện màn hình chờ khởi động 3D (`CampusSplashLoader`) rồi chuyển mượt sang bản đồ 2D **Tòa B • Tầng 3 • QR 1** ở trạng thái **chưa chọn phòng nào** (không vẽ tuyến/ghim đỏ, nổi bật mốc `QR 1` trước cửa `B.301A`, sẵn sàng chạm phòng hoặc bấm Tìm phòng); QR 2 giữ nguyên luồng cũ.
+    - **Luồng dẫn đường đa tầng 2 chặng từ QR 1 (Tầng 3 → Tầng 2 / Tầng 1 / Tầng Trệt) trong Tòa B:**
+      - Tạo component [BuildingBFloorDescentModal.tsx](file:///c:/Users/lmh20/3DMapUTH/src/components/navigation2d/BuildingBFloorDescentModal.tsx) gồm 2 bước: (1) Sơ đồ `Tầng 3 • Tòa B` chọn cầu thang đi xuống (`CT1` gắn nhãn `Gần QR 1`, `CT2`, `CT3`) với hiệu ứng radar & điểm chạy từ `QR 1` vào cầu thang; (2) Animation nhân vật đi **XUỐNG** cầu thang 3D (`DescendingStairsAnimation`) từ `Tầng 3` (trên trái) xuống tầng đích (dưới phải) đồng bộ 100% phong cách Apple Pictogram với animation đi lên.
+      - Tích hợp vào [BuildingB2DNavigator.tsx](file:///c:/Users/lmh20/3DMapUTH/src/components/navigation2d/BuildingB2DNavigator.tsx): khi xuất phát từ QR 1 (Tầng 3) và chọn phòng ở tầng thấp hơn (VD `B.107`), Chặng 1/2 giữ nguyên Tầng 3 vẽ tuyến `QR 1 → CT1` kèm nút `Tiếp tục • Xuống Tầng X →` (tự mở modal sau khi `Đi thử 2D` tới CT1); sau khi xác nhận `Đã xuống Tầng X • Mở 2D`, tự chuyển sang tầng đích và vẽ Chặng 2/2 từ đúng cầu thang vừa xuống (`CT1`/`CT2`/`CT3` hoặc cổng tương ứng ở Trệt) tới phòng đích.
+    - Kiểm chứng `tsc --noEmit` đạt 0 lỗi.
 - [x] **Tối ưu hóa Toàn diện Chức năng WiFi Digital Twin NOC trên Mobile:**
   - **Triệt tiêu hiện tượng 2 panel 380px đè lấp toàn bộ màn hình 3D:**
     - Cấu hình cả 2 dock `LeftAnalyticsDock.tsx` và `RightInspectorDock.tsx` mặc định **thu gọn (collapsed)** khi mở trên màn hình di động (< 1024px). Sa bàn 3D (cột sáng cảnh báo, quả cầu AP, heatmap) hiển thị trọn vẹn 100% tầm nhìn.

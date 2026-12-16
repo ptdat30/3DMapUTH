@@ -41,7 +41,7 @@ import {
   CS1_PARKINGS_LAYOUT,
   CS1BuildingConfig,
 } from '@/data/cs1Layout';
-import { CS1_QR_STATIONS } from '@/data/cs1OutdoorRouting';
+import { buildCs1OutdoorRoute, CS1_QR_STATIONS } from '@/data/cs1OutdoorRouting';
 
 // Preload 3D models for instant, stutter-free display
 useGLTF.preload('/models/cs1/toa_a.glb');
@@ -454,6 +454,7 @@ function PerimeterAndGate({ materials }: { materials: ReturnType<typeof useMaque
 function Cs1QrAndOutdoorRouteLayer({ timeOfDay }: { timeOfDay: ResolvedTimeOfDay }) {
   const currentQr = useNavigationStore((state) => state.currentQr);
   const setCurrentQr = useNavigationStore((state) => state.setCurrentQr);
+  const setRouteSteps = useNavigationStore((state) => state.setRouteSteps);
   const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
   const targetRoom = useNavigationStore((state) => state.targetRoom);
   const isNavigating = useNavigationStore((state) => state.isNavigating);
@@ -467,16 +468,19 @@ function Cs1QrAndOutdoorRouteLayer({ timeOfDay }: { timeOfDay: ResolvedTimeOfDay
 
   return (
     <group>
-      {/* 2 Physical QR Stations on CS1 Courtyard (Clickable to test switching origin) */}
+      {/* 2 Physical QR Stations on CS1 (Clickable to test switching origin) */}
       {CS1_QR_STATIONS.map((qr) => {
         const isHere = currentQr?.code === qr.code;
         return (
           <group
             key={qr.id}
-            position={[qr.coordinates[0], 0.2, qr.coordinates[2]]}
+            position={[qr.coordinates[0], qr.coordinates[1], qr.coordinates[2]]}
             onClick={(e) => {
               e.stopPropagation();
               setCurrentQr(qr);
+              if (isNavigating && targetRoom && (targetRoom.campus ?? 'cs1') === 'cs1') {
+                setRouteSteps(buildCs1OutdoorRoute(qr, targetRoom));
+              }
             }}
           >
             <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>

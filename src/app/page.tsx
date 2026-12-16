@@ -29,6 +29,8 @@ import { MOCK_QR_NODES } from '@/data/mockNavigationData';
 import {
   buildCs1OutdoorRoute,
   CS1_BUILDING_ENTRANCES,
+  getQrOutdoorStartPoint,
+  isQr1AtB301A,
   normalizeBuildingBRoomCode,
 } from '@/data/cs1OutdoorRouting';
 import { matchRoomFromCatalog } from '@/lib/ai/roomMatcher';
@@ -188,7 +190,9 @@ function NavigationAppContent() {
     setPendingAiPrompt(prompt);
     setShowAiCopilot(true);
   };
-  const [show2dModal, setShow2dModal] = useState(false);
+  const isQr1Landing = qrParam === 'cs1_qr_1';
+  const [show2dModal, setShow2dModal] = useState(isQr1Landing);
+  const [open2dWithoutRoomSelection, setOpen2dWithoutRoomSelection] = useState(isQr1Landing);
   const [active2dBuilding, setActive2dBuilding] = useState<
     'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f'
   >('toa_b');
@@ -207,7 +211,7 @@ function NavigationAppContent() {
   const requestAiNavigationFlow = useNavigationStore((state) => state.requestAiNavigationFlow);
   const fetchPublicState = useCampusOpsStore((state) => state.fetchPublicState);
   const [selectedBuildingBGate, setSelectedBuildingBGate] = useState<BuildingBGateId | undefined>(
-    undefined
+    isQr1Landing ? 'gate1_parking' : undefined
   );
   const [no2dNoticeRoom, setNo2dNoticeRoom] = useState<string | null>(null);
   const [live2dAutoMode, setLive2dAutoMode] = useState<'pdr' | 'simulator' | null>(null);
@@ -247,13 +251,30 @@ function NavigationAppContent() {
 
   const handleStartLiveGps = async () => {
     await requestMobileSensors();
-    const startPt = currentQr
-      ? { x: currentQr.coordinates[0], z: currentQr.coordinates[2] }
-      : { x: 2.0, z: 29.0 };
+    if (isQr1AtB301A(currentQr) && targetRoom?.buildingCode === 'toa_b') {
+      setActive2dBuilding('toa_b');
+      setSelectedBuildingBGate('gate1_parking');
+      setLive2dAutoMode('pdr');
+      setShow2dModal(true);
+      return;
+    }
+    const startPt = getQrOutdoorStartPoint(currentQr);
     startLiveNavigation('gps', startPt);
   };
 
   const handleStartLiveDemo = () => {
+    if (isQr1AtB301A(currentQr)) {
+      if (targetRoom?.buildingCode === 'toa_b') {
+        setActive2dBuilding('toa_b');
+        setSelectedBuildingBGate('gate1_parking');
+        setLive2dAutoMode('simulator');
+        setShow2dModal(true);
+        return;
+      }
+      // Start outdoor simulator at Cổng 1 Tòa B (exit below QR 1 • B.301A Tầng 3)
+      startLiveNavigation('simulator', getQrOutdoorStartPoint(currentQr));
+      return;
+    }
     // Always start simulator cleanly at Võ Oanh main gate (or scanned QR station)
     const startPt = { x: 2.0, z: 29.0 };
     startLiveNavigation('simulator', startPt);
@@ -274,6 +295,7 @@ function NavigationAppContent() {
 
   const handleClose2dModal = () => {
     setShow2dModal(false);
+    setOpen2dWithoutRoomSelection(false);
     setLive2dAutoMode(null);
     if (isLiveActive) {
       stopLiveNavigation();
@@ -298,14 +320,23 @@ function NavigationAppContent() {
     if (qrParam) {
       const matchedQr = MOCK_QR_NODES.find((node) => node.code === qrParam);
       if (matchedQr) {
-        setCurrentQr(matchedQr);
         resetNavigation();
+        setCurrentQr(matchedQr);
         trackTelemetry({
           eventType: 'qr_scan',
           campus: campusParam === 'cs3' ? 'cs3' : 'cs1',
           qrCode: matchedQr.code,
         });
-        queueMicrotask(() => setAutoOpenSearch(true));
+        if (isQr1AtB301A(matchedQr)) {
+          queueMicrotask(() => {
+            setActive2dBuilding('toa_b');
+            setSelectedBuildingBGate('gate1_parking');
+            setOpen2dWithoutRoomSelection(true);
+            setShow2dModal(true);
+          });
+        } else {
+          queueMicrotask(() => setAutoOpenSearch(true));
+        }
       }
     }
   }, [campusParam, qrParam, setCampus, setCurrentQr, resetNavigation]);
@@ -446,6 +477,19 @@ function NavigationAppContent() {
       return;
     }
 
+    // When user scanned QR 1 (already inside Building B, Floor 3, in front of B.301A),
+    // skip the ground-gate / climb-up wizard and open Building B 2D directly!
+    if (
+      currentCampusCode === 'cs1' &&
+      isQr1AtB301A(currentQr) &&
+      (!bldCode || bldCode === 'toa_b')
+    ) {
+      setActive2dBuilding('toa_b');
+      setSelectedBuildingBGate('gate1_parking');
+      setShow2dModal(true);
+      return;
+    }
+
     // Always ask which of the 3 Building B gates the user entered (+ floor climb if floor > 0)
     if (currentCampusCode === 'cs1' && (!bldCode || bldCode === 'toa_b')) {
       setActive2dBuilding('toa_b');
@@ -473,7 +517,7 @@ function NavigationAppContent() {
       className={`w-full h-[100dvh] relative overflow-hidden select-none transition-colors duration-500 ${isTwinMode ? 'bg-[#090D16]' : 'bg-[#e9eef4]'
         }`}
     >
-      {/* Màn hình chờ khởi động 3D ấn tượng (tự ẩn mượt khi sa bàn .glb tải xong) */}
+      {/* Màn hình chờ khởi động 3D ấn tượng (tự ẩn mượt rồi hiện giao diện bên dưới) */}
       <CampusSplashLoader />
       {/* ==================================================================== */}
       {/* DIGITAL TWIN NOC HUD OVERLAYS (ACTIVE WHEN isTwinMode === true)      */}
@@ -925,9 +969,14 @@ function NavigationAppContent() {
                     initialRoomCode={
                       targetRoom?.buildingCode === 'toa_b' && targetRoom?.code
                         ? normalizeBuildingBRoomCode(targetRoom.code)
-                        : 'B.003'
+                        : isQr1AtB301A(currentQr)
+                          ? 'B.301A'
+                          : 'B.003'
                     }
+                    initialFloor={open2dWithoutRoomSelection ? 'floor3' : undefined}
+                    startWithoutSelection={open2dWithoutRoomSelection}
                     initialEntryGate={selectedBuildingBGate}
+                    originFromQr1={isQr1AtB301A(currentQr) || open2dWithoutRoomSelection}
                     autoStartLiveMode={live2dAutoMode}
                     onClose={handleClose2dModal}
                   />

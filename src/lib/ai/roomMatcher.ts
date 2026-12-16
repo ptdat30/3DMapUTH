@@ -177,7 +177,7 @@ export function buildCampusKnowledgeContext(): string {
 THÔNG TIN KHÔNG GIAN ĐẠI HỌC GIAO THÔNG VẬN TẢI TP.HCM (UTH):
 
 1. CƠ SỞ 1 (campus: "cs1", số 2 Võ Oanh, Bình Thạnh):
-Trạm QR ngoài sân trường:
+Trạm QR định vị Cơ sở 1:
 ${qrSummary}
 
 Các tòa nhà Cơ sở 1:

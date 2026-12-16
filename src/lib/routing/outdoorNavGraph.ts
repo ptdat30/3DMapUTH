@@ -77,7 +77,7 @@ const WALKWAY_JUNCTION_NODES: OutdoorNavNode[] = [
 
   // Western Corridor between Tòa B (X max vertical = -21.2) and Tòa A (X min = -15.78)
   { id: 'j_west_b1', label: 'Trước Cổng 1 Tòa B', kind: 'JUNCTION', x: -18.2, z: 18.2 },
-  { id: 'qr_1', label: 'QR 1 • Lối vào Tòa A – B', kind: 'QR_ANCHOR', x: -17.5, z: 16.2, qrCode: 'cs1_qr_1' },
+  { id: 'qr_1', label: 'Lối ra Cổng 1 Tòa B (từ QR 1 • B.301A T3)', kind: 'QR_ANCHOR', x: -20.0, z: 18.2, qrCode: 'cs1_qr_1' },
   { id: 'j_sw_court', label: 'Góc Tây Nam sân trung tâm', kind: 'JUNCTION', x: -18.2, z: 13.1 },
   { id: 'j_west_mid', label: 'Dọc hành lang ngoài Tòa B', kind: 'JUNCTION', x: -18.2, z: 7.0 },
   { id: 'j_nw_court', label: 'Góc Tây Bắc sân (trước Cổng 3 Tòa B)', kind: 'JUNCTION', x: -18.2, z: -4.5 },
@@ -113,7 +113,7 @@ export const CS1_OUTDOOR_EDGES: OutdoorNavEdge[] = [
   { id: 'e_fw_wb1', from: 'j_front_west', to: 'j_west_b1', isAccessible: true },
   { id: 'e_wb1_bg1', from: 'j_west_b1', to: 'ent_toa_b_gate1', isAccessible: true, isCovered: true },
   { id: 'e_wb1_qr1', from: 'j_west_b1', to: 'qr_1', isAccessible: true, isCovered: true },
-  { id: 'e_qr1_sw', from: 'qr_1', to: 'j_sw_court', isAccessible: true, isCovered: true },
+  { id: 'e_wb1_sw', from: 'j_west_b1', to: 'j_sw_court', isAccessible: true, isCovered: true },
   { id: 'e_sw_wmid', from: 'j_sw_court', to: 'j_west_mid', isAccessible: true, isCovered: true },
   { id: 'e_wmid_bg2', from: 'j_west_mid', to: 'ent_toa_b_gate2', isAccessible: true, isCovered: true },
   { id: 'e_wmid_nw', from: 'j_west_mid', to: 'j_nw_court', isAccessible: true, isCovered: true },

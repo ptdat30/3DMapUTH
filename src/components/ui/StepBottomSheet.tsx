@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   TrendingUp,
+  TrendingDown,
   CheckCircle2,
   CornerUpRight,
   CornerUpLeft,
@@ -54,6 +55,7 @@ export function StepBottomSheet({
 
   const isLiveActive = useLiveNavStore((state) => state.isLiveActive);
   const currentCampusCode = useNavigationStore((state) => state.currentCampusCode);
+  const currentQr = useNavigationStore((state) => state.currentQr);
 
   const activeSteps = useNavigationStore((state) => state.activeSteps);
   const activeRoute = useNavigationStore((state) => state.activeRoute);
@@ -71,9 +73,23 @@ export function StepBottomSheet({
   const totalSteps = activeSteps.length;
   const isFirstStep = currentStepIndex === 0;
   const isLastStep = currentStepIndex === totalSteps - 1;
+  const isQr1IndoorBuildingB =
+    currentCampusCode === 'cs1' &&
+    currentQr?.code === 'cs1_qr_1' &&
+    step.stage === 'INDOOR' &&
+    targetRoom?.buildingCode === 'toa_b';
 
   const renderStepIcon = (small = false) => {
     const iconClass = small ? 'w-5 h-5 text-slate-800' : 'w-7 h-7 text-slate-900';
+    if (step.directionType === 'STAIRS_DOWN') {
+      return <TrendingDown className={iconClass} strokeWidth={2} />;
+    }
+    if (step.directionType === 'STAIRS_UP') {
+      return <TrendingUp className={iconClass} strokeWidth={2} />;
+    }
+    if (step.directionType === 'ARRIVED') {
+      return <CheckCircle2 className={`${iconClass} text-emerald-600`} strokeWidth={2} />;
+    }
     if (step.directionType === 'STRAIGHT' || step.stepOrder === 1) {
       return <WalkingPersonIcon className={small ? 'w-5 h-5 text-slate-900' : 'w-7 h-7 text-slate-900'} />;
     }
@@ -83,7 +99,7 @@ export function StepBottomSheet({
     if (step.directionType === 'RIGHT' || step.stepOrder === 2) {
       return <CornerUpRight className={iconClass} strokeWidth={2} />;
     }
-    if (step.directionType === 'STAIRS_UP' || step.stepOrder === 3) {
+    if (step.stepOrder === 3) {
       return <TrendingUp className={iconClass} strokeWidth={2} />;
     }
     return <CheckCircle2 className={`${iconClass} text-emerald-600`} strokeWidth={2} />;
@@ -287,7 +303,7 @@ export function StepBottomSheet({
           {/* Action Buttons */}
           {totalSteps === 1 && onConfirmArrivedBuilding ? (
             <div className="space-y-2">
-              {currentCampusCode === 'cs1' && (onStartLiveGps || onStartLiveDemo) && (
+              {currentCampusCode === 'cs1' && !isQr1IndoorBuildingB && (onStartLiveGps || onStartLiveDemo) && (
                 <div className="grid grid-cols-2 gap-2">
                   {onStartLiveGps && (
                     <button
@@ -316,7 +332,7 @@ export function StepBottomSheet({
               )}
 
               <div className="flex items-center gap-2">
-                {currentCampusCode === 'cs1' && onOpenArCompass && (
+                {currentCampusCode === 'cs1' && !isQr1IndoorBuildingB && onOpenArCompass && (
                   <button
                     type="button"
                     onClick={onOpenArCompass}
@@ -327,18 +343,56 @@ export function StepBottomSheet({
                     <span>AR</span>
                   </button>
                 )}
+                {isQr1IndoorBuildingB && onStartLiveDemo && (
+                  <button
+                    type="button"
+                    onClick={onStartLiveDemo}
+                    className="shrink-0 py-2.5 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white active:scale-[0.98]"
+                    title="Mở bản đồ 2D Tòa B và mô phỏng đi bộ từ điểm QR 1"
+                  >
+                    <Play className="w-3.5 h-3.5" strokeWidth={1.8} />
+                    <span>Đi thử 2D</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   data-swarm-target="step-open-2d-btn"
                   onClick={onConfirmArrivedBuilding}
                   className="flex-1 py-2.5 px-3.5 rounded-xl font-bold text-xs sm:text-sm transition-all text-center shadow-sm cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white active:scale-[0.98]"
                 >
-                  ✓ Tôi đã tới {targetRoom?.buildingName ?? 'tòa nhà'} (Mở 2D)
+                  {isQr1IndoorBuildingB
+                    ? `✓ Mở bản đồ 2D ${targetRoom?.floorLevel === 0 ? 'Tầng Trệt' : `Tầng ${targetRoom?.floorLevel ?? 3}`} Tòa B`
+                    : `✓ Tôi đã tới ${targetRoom?.buildingName ?? 'tòa nhà'} (Mở 2D)`}
                 </button>
               </div>
             </div>
           ) : (
             <div className="space-y-2">
+              {currentCampusCode === 'cs1' && step.stage === 'OUTDOOR' && (onStartLiveGps || onStartLiveDemo) && (
+                <div className="grid grid-cols-2 gap-2">
+                  {onStartLiveGps && (
+                    <button
+                      type="button"
+                      onClick={onStartLiveGps}
+                      className="py-2.5 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-md cursor-pointer bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/30 active:scale-[0.98]"
+                    >
+                      <Navigation className="w-3.5 h-3.5" strokeWidth={1.8} />
+                      <span>Dẫn đường 3D Live</span>
+                    </button>
+                  )}
+                  {onStartLiveDemo && (
+                    <button
+                      type="button"
+                      data-swarm-target="step-live-demo-btn"
+                      onClick={onStartLiveDemo}
+                      className="py-2.5 px-3 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white active:scale-[0.98]"
+                    >
+                      <Play className="w-3.5 h-3.5" strokeWidth={1.8} />
+                      <span>Đi thử 3D → 2D</span>
+                    </button>
+                  )}
+                </div>
+              )}
               {currentCampusCode === 'cs1' && step.stage === 'OUTDOOR' && onOpenArCompass && (
                 <button
                   type="button"
