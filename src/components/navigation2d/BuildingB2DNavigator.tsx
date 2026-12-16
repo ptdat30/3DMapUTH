@@ -17,7 +17,7 @@ import {
   getRoomByCode,
 } from '@/data/buildingB2dData';
 import { useMapPinchZoom } from '@/hooks/useMapPinchZoom';
-import { useIndoorLiveNavigation } from '@/hooks/useIndoorLiveNavigation';
+import { splitPolyline2D } from '@/lib/routing/indoorCorridorSnap';
 import { IndoorLiveTrackingLayer } from '@/components/navigation2d/IndoorLiveTrackingLayer';
 import { Indoor2DChrome } from '@/components/navigation2d/Indoor2DChrome';
 import type { IndoorGateOption } from '@/lib/navigation2d/indoor2dRouting';
@@ -425,16 +425,11 @@ export function BuildingB2DNavigator({
     return Math.max(1, Math.ceil(remainingSeconds / 60));
   }, [selectedRoom.walkingSeconds, simProgress, isCrossWing]);
 
-  // Real-time Indoor 2D PDR (Step Pedometer + Compass + Zero-Drift Room Re-Anchor)
-  const indoorLive = useIndoorLiveNavigation({
-    buildingCode: 'toa_b',
-    waypoints: routeWaypoints,
-    totalRouteMeters,
-    targetRoomLabel: `${selectedRoom.code} (${selectedRoom.name})`,
-    autoStartPdr: autoStartLiveMode === 'pdr',
-    progress: simProgress,
-    onProgressChange: (next) => setSimProgress(next),
-  });
+  // Split route into completed/remaining corridor segments for 2D walk simulation
+  const routeTrack = useMemo(
+    () => splitPolyline2D(routeWaypoints, simProgress),
+    [routeWaypoints, simProgress]
+  );
 
   // Auto-start state cleanly initialized from autoStartLiveMode without setState in effect
   const [simProgressInitialized] = useState<boolean>(() => {
@@ -1141,18 +1136,18 @@ export function BuildingB2DNavigator({
                   </g>
                 )}
 
-                {/* Real-time 2D Live Moving Puck + Split Completed/Remaining Corridor Path */}
+                {/* 2D Moving Puck + Split Completed/Remaining Corridor Path */}
                 <IndoorLiveTrackingLayer
                   visible={
                     isRouteVisibleInActiveView &&
                     routeWaypoints.length >= 2 &&
-                    (indoorLive.isLivePdrActive || isPlaying || simProgress > 0.01)
+                    (isPlaying || simProgress > 0.01)
                   }
-                  completedPathD={indoorLive.completedPathD}
-                  remainingPathD={indoorLive.remainingPathD}
-                  userPoint={indoorLive.userPoint}
-                  headingDeg={indoorLive.displaySvgHeadingDeg}
-                  isWalkingWrongWay={indoorLive.isWalkingWrongWay}
+                  completedPathD={routeTrack.completedPathD}
+                  remainingPathD={routeTrack.remainingPathD}
+                  userPoint={{ x: routeTrack.pose.x, y: routeTrack.pose.y }}
+                  headingDeg={routeTrack.pose.tangentSvgAngleDeg}
+                  isWalkingWrongWay={false}
                   scale={activePart === 'master' ? 1.05 : 0.92}
                 />
               </svg>
@@ -1248,33 +1243,7 @@ export function BuildingB2DNavigator({
         instructions={activeSteps}
         isSimulating={isPlaying}
         onToggleSimulation={handlePrimaryNavigationCta}
-        isLivePdrActive={indoorLive.isLivePdrActive}
-        stepCount={indoorLive.stepCount}
-        isWalkingWrongWay={indoorLive.isWalkingWrongWay}
-        hasArrived={indoorLive.hasArrived}
-        lastAnchoredLabel={indoorLive.lastAnchoredLabel}
-        onToggleLivePdr={() => {
-          setIsPlaying(false);
-          if (!isRouteVisibleInActiveView && !indoorLive.isLivePdrActive) {
-            setCurrentFloor(selectedRoom.floor);
-            setActivePart(isCrossWing ? 'master' : selectedRoom.part);
-            handleRecenter();
-          }
-          void indoorLive.toggleLivePdr();
-        }}
-        onTriggerManualStep={indoorLive.triggerManualStep}
-        onReAnchorRoom={(rId) => {
-          if (!isRouteVisibleInActiveView || routeWaypoints.length < 2) return;
-          const r = TOA_B_ROOMS[rId];
-          if (!r) return;
-          if (activePart !== 'master' && (r.part !== selectedRoom.part || r.floor !== selectedRoom.floor)) {
-            return;
-          }
-          indoorLive.reAnchorToPoint(
-            activePart === 'master' ? r.masterCoords.door : r.partCoords.door,
-            r.code
-          );
-        }}
+        hasArrived={simProgress >= 0.96}
         onZoomIn={zoomIn}
         onZoomOut={zoomOut}
         onRecenter={handleRecenter}

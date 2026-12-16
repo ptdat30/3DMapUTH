@@ -19,7 +19,7 @@ import {
   computeRouteBuildingC,
 } from '@/lib/navigation2d/indoor2dRouting';
 import { useMapPinchZoom } from '@/hooks/useMapPinchZoom';
-import { useIndoorLiveNavigation } from '@/hooks/useIndoorLiveNavigation';
+import { splitPolyline2D } from '@/lib/routing/indoorCorridorSnap';
 import { useIndoorWalkSimulator } from '@/hooks/useIndoorWalkSimulator';
 import { IndoorLiveTrackingLayer } from '@/components/navigation2d/IndoorLiveTrackingLayer';
 import { Indoor2DChrome } from '@/components/navigation2d/Indoor2DChrome';
@@ -67,7 +67,7 @@ export function BuildingC2DNavigator({
     bindHandlers,
   } = useMapPinchZoom({ minZoom: 0.65, maxZoom: 3.2, initialZoom: 1 });
 
-  const { isPlaying, simProgress, setSimProgress, toggleSimulation, resetProgress } =
+  const { isPlaying, simProgress, toggleSimulation, resetProgress } =
     useIndoorWalkSimulator(0.08, 7000);
 
   const selectedRoom: RoomCInfo = useMemo(() => {
@@ -91,14 +91,10 @@ export function BuildingC2DNavigator({
     return computeRouteBuildingC(activeStartOption, selectedRoom);
   }, [activeStartOption, selectedRoom]);
 
-  const indoorLive = useIndoorLiveNavigation({
-    buildingCode: 'toa_c',
-    waypoints: computedRoute.waypoints,
-    totalRouteMeters: computedRoute.distanceMeters,
-    targetRoomLabel: selectedRoom.code,
-    progress: simProgress,
-    onProgressChange: setSimProgress,
-  });
+  const routeTrack = useMemo(
+    () => splitPolyline2D(computedRoute.waypoints, simProgress),
+    [computedRoute.waypoints, simProgress]
+  );
 
   const currentFloorRooms = useMemo(() => {
     return Object.values(TOA_C_ROOMS).filter((r) => r.floor === currentFloor);
@@ -490,11 +486,11 @@ export function BuildingC2DNavigator({
 
                     <IndoorLiveTrackingLayer
                       visible
-                      completedPathD={indoorLive.completedPathD}
-                      remainingPathD={indoorLive.remainingPathD}
-                      userPoint={indoorLive.userPoint}
-                      headingDeg={indoorLive.displaySvgHeadingDeg}
-                      isWalkingWrongWay={indoorLive.isWalkingWrongWay}
+                      completedPathD={routeTrack.completedPathD}
+                      remainingPathD={routeTrack.remainingPathD}
+                      userPoint={{ x: routeTrack.pose.x, y: routeTrack.pose.y }}
+                      headingDeg={routeTrack.pose.tangentSvgAngleDeg}
+                      isWalkingWrongWay={false}
                       scale={0.95}
                     />
 
@@ -586,28 +582,7 @@ export function BuildingC2DNavigator({
           }
           toggleSimulation();
         }}
-        isLivePdrActive={indoorLive.isLivePdrActive}
-        stepCount={indoorLive.stepCount}
-        isWalkingWrongWay={indoorLive.isWalkingWrongWay}
-        hasArrived={indoorLive.hasArrived}
-        lastAnchoredLabel={indoorLive.lastAnchoredLabel}
-        onToggleLivePdr={() => {
-          if (isPlaying) toggleSimulation();
-          if (selectedRoom.floor !== currentFloor && !indoorLive.isLivePdrActive) {
-            setCurrentFloor(selectedRoom.floor);
-            handleRecenter();
-          }
-          void indoorLive.toggleLivePdr();
-        }}
-        onTriggerManualStep={indoorLive.triggerManualStep}
-        onReAnchorRoom={(rId) => {
-          const r = TOA_C_ROOMS[rId];
-          if (!r) return;
-          indoorLive.reAnchorToPoint(
-            { x: r.coords.x + r.coords.width / 2, y: r.coords.y + r.coords.height / 2 },
-            r.code
-          );
-        }}
+        hasArrived={simProgress >= 0.96}
         onZoomIn={zoomIn}
         onZoomOut={zoomOut}
         onRecenter={handleRecenter}

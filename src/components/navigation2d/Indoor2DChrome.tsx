@@ -5,8 +5,8 @@
 // Zero UI Collision design matching `uth-2d-wayfinding-design-system`:
 // - Compact single-row Top Bar + slim Floor/Gate pills (max ~96px top footprint)
 // - Slim far-right 36px vertical map tools (Zoom + / - & Recenter)
-// - Default ~98px compact Bottom Sheet (1-tap expandable for directions, PDR,
-//   zero-drift re-anchor, quick room chips, & original blueprint toggle)
+// - Default ~98px compact Bottom Sheet (1-tap expandable for directions,
+//   quick room chips, & original blueprint toggle)
 // - Guarantees >= 68% unobstructed 2D floorplan area on 375px mobile & laptop!
 // ============================================================================
 
@@ -26,10 +26,7 @@ import {
   Minus,
   Play,
   Pause,
-  Footprints,
-  LocateFixed,
   DoorOpen,
-  AlertTriangle,
 } from 'lucide-react';
 import type { IndoorGateOption } from '@/lib/navigation2d/indoor2dRouting';
 
@@ -93,14 +90,7 @@ export interface Indoor2DChromeProps {
 
   isSimulating: boolean;
   onToggleSimulation: () => void;
-  isLivePdrActive: boolean;
-  stepCount: number;
-  isWalkingWrongWay: boolean;
-  hasArrived: boolean;
-  lastAnchoredLabel: string | null;
-  onToggleLivePdr: () => void;
-  onTriggerManualStep: () => void;
-  onReAnchorRoom: (roomId: string) => void;
+  hasArrived?: boolean;
 
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -149,14 +139,7 @@ export function Indoor2DChrome({
   instructions,
   isSimulating,
   onToggleSimulation,
-  isLivePdrActive,
-  stepCount,
-  isWalkingWrongWay,
-  hasArrived,
-  lastAnchoredLabel,
-  onToggleLivePdr,
-  onTriggerManualStep,
-  onReAnchorRoom,
+  hasArrived = false,
   onZoomIn,
   onZoomOut,
   onRecenter,
@@ -165,7 +148,6 @@ export function Indoor2DChrome({
   extraMenuSection,
   extraFooterAction,
 }: Indoor2DChromeProps) {
-  const [showReAnchor, setShowReAnchor] = React.useState(false);
   const activeGate = gates.find((g) => g.id === activeGateId) ?? gates[0];
 
   return (
@@ -461,13 +443,6 @@ export function Indoor2DChrome({
             </button>
           </div>
 
-          {/* Alerts when Live Walking */}
-          {isWalkingWrongWay && (
-            <div className="mt-2 rounded-xl bg-amber-50 border border-amber-300 px-2.5 py-1 text-[11px] font-bold text-amber-800 flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" strokeWidth={1.5} />
-              <span>Đang đi ngược hướng — Quay đầu lại nhé!</span>
-            </div>
-          )}
           {hasArrived && (
             <div className="mt-2 rounded-xl bg-emerald-50 border border-emerald-300 px-2.5 py-1 text-[11px] font-bold text-emerald-800 flex items-center gap-1.5">
               <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600" strokeWidth={1.5} />
@@ -476,7 +451,7 @@ export function Indoor2DChrome({
           )}
 
           {/* Primary Slim 1-Row Quick Controls (Always reachable without bloating screen) */}
-          <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={onToggleSimulation}
@@ -499,22 +474,6 @@ export function Indoor2DChrome({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={onToggleLivePdr}
-              className={`h-9 px-2 rounded-xl font-bold text-[11px] flex items-center justify-center gap-1 transition cursor-pointer ${
-                isLivePdrActive
-                  ? 'bg-[#0F766E] text-white shadow-xs'
-                  : 'bg-[#F3EFEA] hover:bg-[#E8E0D5] text-[#4A4540]'
-              }`}
-              title="Đếm bước chân + la bàn thực tế"
-            >
-              <Footprints className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-              <span className="truncate">
-                {isLivePdrActive ? `${stepCount} bước` : 'Bước thật'}
-              </span>
-            </button>
-
             {extraFooterAction ?? (
               <button
                 type="button"
@@ -527,7 +486,7 @@ export function Indoor2DChrome({
             )}
           </div>
 
-          {/* EXPANDABLE DRAWER: Step-by-Step Instructions + Re-Anchor + Quick Floor Switcher */}
+          {/* EXPANDABLE DRAWER: Step-by-Step Instructions + Quick Floor Switcher */}
           {isBottomExpanded && (
             <div className="mt-2.5 pt-2.5 border-t border-[#EFEAE2] space-y-2.5 max-h-[42dvh] overflow-y-auto pr-0.5">
               <p className="text-[11.5px] text-[#605B55] leading-relaxed">{description}</p>
@@ -548,62 +507,6 @@ export function Indoor2DChrome({
                       </li>
                     ))}
                   </ol>
-                </div>
-              )}
-
-              {/* Live PDR Extra Controls (+1 step & Re-anchor) */}
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowReAnchor((prev) => !prev)}
-                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer transition ${
-                      showReAnchor
-                        ? 'bg-[#1A1817] text-white'
-                        : 'bg-[#F3EFEA] hover:bg-[#E8E0D5] text-[#4A4540]'
-                    }`}
-                  >
-                    <LocateFixed className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    <span>Chốt biển phòng</span>
-                  </button>
-                  {lastAnchoredLabel && (
-                    <span className="text-[10.5px] font-semibold text-[#605B55]">
-                      Neo: {lastAnchoredLabel}
-                    </span>
-                  )}
-                </div>
-
-                {isLivePdrActive && (
-                  <button
-                    type="button"
-                    onClick={onTriggerManualStep}
-                    className="px-2.5 py-1.5 rounded-xl bg-[#E8F2F4] text-[#0F4C5C] text-[11px] font-bold cursor-pointer"
-                  >
-                    +1 bước thử
-                  </button>
-                )}
-              </div>
-
-              {showReAnchor && (
-                <div className="rounded-xl bg-[#FAF7F2] border border-[#E5DDD3] p-2 space-y-1.5">
-                  <div className="text-[10.5px] font-bold text-[#605B55]">
-                    Chạm phòng bạn đang đứng trước mặt để chốt sai số 0m:
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {quickFloorRooms.map((r) => (
-                      <button
-                        key={`anchor-${r.id}`}
-                        type="button"
-                        onClick={() => {
-                          onReAnchorRoom(r.id);
-                          setShowReAnchor(false);
-                        }}
-                        className="px-2 py-1 rounded-lg bg-white hover:bg-[#0F4C5C] hover:text-white border border-[#E5DDD3] text-[11px] font-bold text-[#1A1817] cursor-pointer transition"
-                      >
-                        {r.code}
-                      </button>
-                    ))}
-                  </div>
                 </div>
               )}
 
