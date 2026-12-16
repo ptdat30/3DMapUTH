@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, ArrowLeft, ArrowRight, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, ArrowLeft, ArrowRight } from 'lucide-react';
 import { RoomData } from '@/types/navigation';
 import {
   BUILDING_B_GATES,
@@ -891,9 +891,6 @@ export function FloorClimbTransitionModal({
     simpleGateOptions[overviewBuilding][0];
 
   const selectedGateInfo = BUILDING_B_GATES[selectedGate];
-  const isDifferentWing = Boolean(
-    roomBInfo && selectedGateInfo.primaryPart !== roomBInfo.part
-  );
   const targetPart: BuildingPart = roomBInfo?.part ?? 'part1';
 
   return (
@@ -1117,14 +1114,6 @@ export function FloorClimbTransitionModal({
                       Lên Tầng {targetFloor}
                     </h2>
                   </div>
-
-                  {/* Single-line cross-wing hint only when entering a different wing */}
-                  {isBuildingB && isDifferentWing && roomBInfo && (
-                    <div className="rounded-xl bg-amber-50 border border-amber-200/80 px-3 py-2 flex items-center justify-center gap-1.5 text-[11.5px] font-semibold text-amber-800">
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" strokeWidth={1.8} />
-                      <span>Khác cánh • Sẽ mở sơ đồ tổng thể 3 khối</span>
-                    </div>
-                  )}
 
                   {/* Step 2 Action Buttons */}
                   <div className="space-y-1.5 pt-0.5">
