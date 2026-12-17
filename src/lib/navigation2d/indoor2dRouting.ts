@@ -430,8 +430,8 @@ export const BUILDING_F_GATES: IndoorGateOption[] = [
     id: 'f_gate_1',
     shortLabel: 'Cổng Đông',
     name: 'Cổng Chân Tháp • Cánh Đông (Gần Tòa D)',
-    groundPoint: { x: 920, y: 436 },
-    upperPoint: { x: 910, y: 294 },
+    groundPoint: { x: 944, y: 82 },
+    upperPoint: { x: 907, y: 340 },
     stairsHint: 'CT2 / Thang máy',
   },
   {
@@ -439,7 +439,7 @@ export const BUILDING_F_GATES: IndoorGateOption[] = [
     shortLabel: 'Cổng Tây',
     name: 'Cổng 1 • Hành lang Tây (Gần CT1)',
     groundPoint: { x: 34, y: 441 },
-    upperPoint: { x: 160, y: 294 },
+    upperPoint: { x: 159, y: 340 },
     stairsHint: 'CT1',
   },
 ];
@@ -449,24 +449,24 @@ export const BUILDING_F_STAIRS: IndoorGateOption[] = [
     id: 'f_stair_ct1',
     shortLabel: 'CT1',
     name: 'Cầu thang 1 • Cánh Tây (WC, F*01)',
-    groundPoint: { x: 159, y: 294 },
-    upperPoint: { x: 159, y: 294 },
+    groundPoint: { x: 159, y: 340 },
+    upperPoint: { x: 159, y: 340 },
     stairsHint: 'CT1',
   },
   {
     id: 'f_stair_ct2',
     shortLabel: 'CT2',
     name: 'Cầu thang 2 • Cánh Đông (F*02 – F*03)',
-    groundPoint: { x: 907, y: 294 },
-    upperPoint: { x: 907, y: 294 },
+    groundPoint: { x: 907, y: 340 },
+    upperPoint: { x: 907, y: 340 },
     stairsHint: 'CT2',
   },
   {
     id: 'f_stair_tm',
     shortLabel: 'Thang máy',
     name: 'Thang máy • Cánh Đông',
-    groundPoint: { x: 1006, y: 294 },
-    upperPoint: { x: 1006, y: 294 },
+    groundPoint: { x: 960, y: 340 },
+    upperPoint: { x: 960, y: 340 },
     stairsHint: 'Thang máy',
   },
 ];
@@ -1191,25 +1191,110 @@ export function computeRouteBuildingF(
 ): ComputedIndoorRoute {
   const isGround = room.floor === 'ground';
   const start = isGround ? gate.groundPoint : gate.upperPoint;
-  const corridorY = isGround ? 436 : 294;
+  const corridorY = isGround ? 436 : 340;
+  const topZoneY = 82;
 
-  const door = room.coords.doors?.[0] ?? {
-    x: room.coords.x + room.coords.width / 2,
-    y: room.coords.y + room.coords.height,
-    side: 'bottom' as const,
-  };
+  const bottomDoors = (room.coords.doors ?? []).filter((d) => d.side === 'bottom');
+  const topDoors = (room.coords.doors ?? []).filter((d) => d.side === 'top');
 
-  const waypoints: Point2D[] = [
-    start,
-    { x: start.x, y: corridorY },
-    { x: door.x, y: corridorY },
-    { x: door.x, y: Math.min(corridorY, door.y) },
-  ];
+  const pickClosestDoor = (
+    list: Array<{ x: number; y: number; side: 'top' | 'bottom' | 'left' }>,
+    refX: number
+  ) =>
+    list.reduce((best, curr) =>
+      Math.abs(curr.x - refX) < Math.abs(best.x - refX) ? curr : best
+    );
 
+  const isCanteenTopZone = isGround && room.coords.y < 100 && room.coords.width > 500;
+  const isElevator = room.code === 'TM' || room.coords.x >= 950;
+  const startsFromEastTopGate = isGround && gate.id === 'f_gate_1';
+
+  let waypoints: Point2D[];
+
+  if (isGround && startsFromEastTopGate) {
+    // Cổng Đông (x=944, y=82) mở trực tiếp vào Khu Căn tin phía trên
+    if (isCanteenTopZone) {
+      waypoints = [start, { x: 700, y: topZoneY }];
+    } else if (topDoors.length > 0) {
+      // F.001, F.002, F.003: đi dọc khu trên tới đúng cửa trên của phòng
+      const topDoor = pickClosestDoor(topDoors, start.x);
+      waypoints = [start, { x: topDoor.x, y: topZoneY }, { x: topDoor.x, y: topDoor.y }];
+    } else {
+      // WC, CT1, CT2, Thang máy (nằm ở hành lang dưới): xuyên qua đúng 2 cửa của F.003 (trên x=700 -> dưới x=794)
+      const targetX = isElevator ? room.coords.x : room.coords.x + room.coords.width / 2;
+      const targetY = isElevator ? corridorY : Math.min(corridorY, room.coords.y + room.coords.height);
+      waypoints = [
+        start,
+        { x: 700, y: topZoneY },
+        { x: 700, y: 195 },
+        { x: 794, y: 195 },
+        { x: 794, y: corridorY },
+        { x: targetX, y: corridorY },
+        { x: targetX, y: targetY },
+      ];
+    }
+  } else if (isGround) {
+    // Cổng Tây (x=34, y=441) đi dọc hành lang dưới (y=436)
+    if (isCanteenTopZone) {
+      // Lên Khu Căn tin qua đúng 2 cửa thẳng trục của F.002 (x=576) — không cắt tường
+      waypoints = [
+        start,
+        { x: start.x, y: corridorY },
+        { x: 576, y: corridorY },
+        { x: 576, y: 376 },
+        { x: 576, y: 138 },
+      ];
+    } else if (bottomDoors.length > 0) {
+      // F.001 (x=356), F.002 (x=576), F.003 (x=794): dừng đúng cửa dưới mở ra hành lang
+      const bottomDoor = pickClosestDoor(bottomDoors, start.x);
+      waypoints = [
+        start,
+        { x: start.x, y: corridorY },
+        { x: bottomDoor.x, y: corridorY },
+        { x: bottomDoor.x, y: bottomDoor.y },
+      ];
+    } else {
+      const targetX = isElevator ? room.coords.x : room.coords.x + room.coords.width / 2;
+      const targetY = isElevator ? corridorY : Math.min(corridorY, room.coords.y + room.coords.height);
+      waypoints = [
+        start,
+        { x: start.x, y: corridorY },
+        { x: targetX, y: corridorY },
+        { x: targetX, y: targetY },
+      ];
+    }
+  } else {
+    // Tầng 1 → Tầng 6: đi dọc hành lang (y=340, thẳng tâm cửa Thang máy) tới cửa gần nhất của phòng
+    const isSameStartTarget =
+      (gate.id === 'f_stair_tm' && isElevator) ||
+      (gate.id === 'f_stair_ct1' && room.code === 'CT1') ||
+      (gate.id === 'f_stair_ct2' && room.code === 'CT2');
+
+    if (isSameStartTarget) {
+      waypoints = [start];
+    } else {
+      const door =
+        bottomDoors.length > 0
+          ? pickClosestDoor(bottomDoors, start.x)
+          : {
+              x: isElevator ? room.coords.x : room.coords.x + room.coords.width / 2,
+              y: isElevator ? corridorY : Math.min(corridorY, room.coords.y + room.coords.height),
+              side: 'bottom' as const,
+            };
+      waypoints = [
+        start,
+        { x: start.x, y: corridorY },
+        { x: door.x, y: corridorY },
+        { x: door.x, y: Math.min(corridorY, door.y) },
+      ];
+    }
+  }
+
+  const lastPt = waypoints[waypoints.length - 1] ?? start;
   const levelMatch = /\d+/.exec(room.floor);
   const level = levelMatch ? Number(levelMatch[0]) : 0;
 
-  const dirWord = door.x >= start.x ? 'đi về hướng Đông (Thang máy)' : 'đi về hướng Tây (CT1)';
+  const dirWord = lastPt.x >= start.x ? 'đi về hướng Đông (Thang máy)' : 'đi về hướng Tây (CT1)';
   const instructions =
     level === 0
       ? [

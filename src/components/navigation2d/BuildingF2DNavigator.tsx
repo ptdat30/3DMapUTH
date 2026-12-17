@@ -487,7 +487,7 @@ export function BuildingF2DNavigator({
                     ))}
 
                     <IndoorLiveTrackingLayer
-                      visible
+                      visible={computedRoute.waypoints.length >= 2}
                       completedPathD={routeTrack.completedPathD}
                       remainingPathD={routeTrack.remainingPathD}
                       userPoint={{ x: routeTrack.pose.x, y: routeTrack.pose.y }}
