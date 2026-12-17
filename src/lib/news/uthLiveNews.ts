@@ -8,12 +8,14 @@ import type {
 } from '@/types/news';
 
 const CACHE_TTL_MS = 15 * 60 * 1000; // Auto-refresh every 15 minutes from official Portal UTH
+const EMPTY_PORTAL_RETRY_TTL_MS = 30 * 1000; // Retry quickly if Portal UTH temporarily timed out
+const PORTAL_FETCH_TIMEOUT_MS = 8000;
 const PORTAL_API_BASE = 'https://portal.ut.edu.vn/api/v1';
 
 const PORTAL_CATEGORIES = [
-  { id: 368, label: 'Thông báo chung', size: 10, priority: 1 },
-  { id: 418, label: 'CTCT - QL Sinh viên', size: 4, priority: 2 },
-  { id: 419, label: 'Thông tin đào tạo', size: 4, priority: 3 },
+  { id: 368, label: 'Thông báo chung', size: 10 },
+  { id: 419, label: 'Thông tin đào tạo', size: 8 },
+  { id: 418, label: 'CTCT - QL Sinh viên', size: 4 },
 ] as const;
 
 interface PortalNotificationDto {
@@ -139,70 +141,97 @@ function buildPortalSummary(title: string, categoryLabel: string): string {
   return `Thông báo chính thức từ mục ${categoryLabel} trên cổng sinh viên portal.ut.edu.vn.`;
 }
 
+async function fetchPortalNotificationList(url: string): Promise<PortalNotificationDto[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PORTAL_FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as PortalNotificationResponse;
+    return Array.isArray(json.body?.content) ? json.body.content : [];
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
- * Source 1 (TOP PRIORITY): Official public Portal UTH notifications API
- * Prioritizes categoryId=368 ("Thông báo chung") first, followed by 418 (CTCT-QLSV) & 419 (Đào tạo).
+ * Source 1 (TOP PRIORITY): Official public Portal UTH notifications API.
+ * Fetches the global latest feed (all categories) + specific category feeds (368, 419, 418)
+ * in parallel, merges by notification ID so exact category labels/URLs are preserved,
+ * and sorts strictly newest-first without dropping newer categories.
  */
 async function fetchOfficialPortalUthNotifications(): Promise<UthNewsItem[]> {
-  const results = await Promise.all(
-    PORTAL_CATEGORIES.map(async (cat) => {
-      try {
-        const url = `${PORTAL_API_BASE}/notification?categoryId=${cat.id}&page=1&size=${cat.size}`;
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
-        const res = await fetch(url, {
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-          cache: 'no-store',
-        });
-        clearTimeout(timer);
-        if (!res.ok) return [] as Array<{ priority: number; item: UthNewsItem }>;
+  const [globalRows, ...categoryRowLists] = await Promise.all([
+    fetchPortalNotificationList(`${PORTAL_API_BASE}/notification?page=1&size=16`),
+    ...PORTAL_CATEGORIES.map((cat) =>
+      fetchPortalNotificationList(
+        `${PORTAL_API_BASE}/notification?categoryId=${cat.id}&page=1&size=${cat.size}`
+      )
+    ),
+  ]);
 
-        const json = (await res.json()) as PortalNotificationResponse;
-        const rows = Array.isArray(json.body?.content) ? json.body.content : [];
+  // Map each notification ID to its known category metadata (368 / 419 / 418)
+  const byId = new Map<number, { row: PortalNotificationDto; catId: number; catLabel: string }>();
 
-        return rows
-          .filter((row) => row && row.id && row.tieuDe)
-          .map((row) => {
-            const title = row.tieuDe.trim();
-            const iso = row.ngayHienThi ?? undefined;
-            const item: UthNewsItem = {
-              id: `portal_${cat.id}_${row.id}`,
-              title,
-              summary: buildPortalSummary(title, cat.label),
-              url: `https://portal.ut.edu.vn/newfeeds/${cat.id}/${row.id}`,
-              sourceName: `${cat.label} · Portal UTH`,
-              sourceKind: 'uth_portal',
-              category: classifyCategory(title),
-              publishedAt: iso,
-              publishedLabel: formatViDateLabel(iso),
-              isNew: isWithinRecentDays(iso, 21),
-              portalCategoryId: cat.id,
-            };
-            return { priority: cat.priority, item };
-          });
-      } catch {
-        return [] as Array<{ priority: number; item: UthNewsItem }>;
+  PORTAL_CATEGORIES.forEach((cat, idx) => {
+    const rows = categoryRowLists[idx] ?? [];
+    for (const row of rows) {
+      if (!row?.id || !row.tieuDe) continue;
+      if (!byId.has(row.id)) {
+        byId.set(row.id, { row, catId: cat.id, catLabel: cat.label });
       }
-    })
-  );
-
-  // Deduplicate keeping highest priority category (368 "Thông báo chung" always wins!)
-  const seen = new Set<string>();
-  const flat = results.flat().sort((a, b) => {
-    if (a.priority !== b.priority) return a.priority - b.priority;
-    return (b.item.publishedAt ?? '').localeCompare(a.item.publishedAt ?? '');
+    }
   });
 
-  const unique: UthNewsItem[] = [];
-  for (const entry of flat) {
-    const key = entry.item.title.toLowerCase().slice(0, 64);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    unique.push(entry.item);
+  // Merge all-category latest items so notices outside 368/418/419 are never missed
+  for (const row of globalRows) {
+    if (!row?.id || !row.tieuDe) continue;
+    if (!byId.has(row.id)) {
+      byId.set(row.id, { row, catId: 0, catLabel: 'Thông báo mới' });
+    }
   }
 
-  return unique.slice(0, 14);
+  const seenTitle = new Set<string>();
+  const items: Array<{ idNum: number; item: UthNewsItem }> = [];
+
+  for (const { row, catId, catLabel } of byId.values()) {
+    const title = row.tieuDe.trim();
+    const titleKey = title.toLowerCase().slice(0, 72);
+    if (seenTitle.has(titleKey)) continue;
+    seenTitle.add(titleKey);
+
+    const iso = row.ngayHienThi ?? undefined;
+    const urlCatId = catId > 0 ? catId : 368;
+    const item: UthNewsItem = {
+      id: `portal_${urlCatId}_${row.id}`,
+      title,
+      summary: buildPortalSummary(title, catLabel),
+      url: `https://portal.ut.edu.vn/newfeeds/${urlCatId}/${row.id}`,
+      sourceName: `${catLabel} · Portal UTH`,
+      sourceKind: 'uth_portal',
+      category: classifyCategory(title),
+      publishedAt: iso,
+      publishedLabel: formatViDateLabel(iso),
+      isNew: isWithinRecentDays(iso, 21),
+      portalCategoryId: catId > 0 ? catId : undefined,
+    };
+    items.push({ idNum: row.id, item });
+  }
+
+  // Sort strictly newest-first (by publishedAt, then by numeric Portal ID descending)
+  items.sort((a, b) => {
+    const dateCmp = (b.item.publishedAt ?? '').localeCompare(a.item.publishedAt ?? '');
+    if (dateCmp !== 0) return dateCmp;
+    return b.idNum - a.idNum;
+  });
+
+  return items.slice(0, 24).map((entry) => entry.item);
 }
 
 /**
@@ -341,11 +370,15 @@ export async function getUthLiveNews(options?: {
     };
   }
 
-  const [adminItems, portalItems, pressItems] = await Promise.all([
+  const [adminItems, portalItemsFresh, pressItems] = await Promise.all([
     fetchAdminPinnedNews(),
     fetchOfficialPortalUthNotifications(),
     fetchUthPressNews(),
   ]);
+
+  // If Portal temporarily timed out, preserve previous non-empty portal items rather than serving empty list
+  const previousPortalItems = cached?.payload.items.filter((i) => i.sourceKind === 'uth_portal') ?? [];
+  const portalItems = portalItemsFresh.length > 0 ? portalItemsFresh : previousPortalItems;
 
   const combined: UthNewsItem[] = [...adminItems, ...portalItems, ...pressItems];
   const payload: UthLiveNewsResponse = {
@@ -361,7 +394,7 @@ export async function getUthLiveNews(options?: {
 
   globalForNewsCache.uthLiveNewsCache = {
     payload,
-    expiresAt: now + CACHE_TTL_MS,
+    expiresAt: now + (portalItemsFresh.length > 0 ? CACHE_TTL_MS : EMPTY_PORTAL_RETRY_TTL_MS),
   };
 
   return payload;

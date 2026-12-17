@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Clock,
@@ -49,7 +49,7 @@ export function UthLiveNewsModal({
   const isNight = timeOfDay === 'night';
   const glassSheet = getIosGlassClass(timeOfDay, 'sheet');
 
-  const [filter, setFilter] = useState<'portal_368' | 'uth_portal' | 'press'>('portal_368');
+  const [filter, setFilter] = useState<'portal_latest' | 'portal_368' | 'uth_portal' | 'press'>('portal_latest');
   const [data, setData] = useState<UthLiveNewsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -75,17 +75,30 @@ export function UthLiveNewsModal({
     }
   }, []);
 
+  const lastFetchAttemptRef = useRef<number>(0);
+
   useEffect(() => {
     if (!isOpen) return;
-    if (data) return;
+    const now = Date.now();
+    // Guard against refetch loops when offline (at most 1 automatic check every 30s)
+    if (now - lastFetchAttemptRef.current < 30_000) return;
+    const isStale =
+      !data ||
+      data.sourcesStatus.portalAiCount === 0 ||
+      now - Date.parse(data.updatedAt) > 5 * 60 * 1000;
+    if (!isStale) return;
+    lastFetchAttemptRef.current = now;
     const timer = window.setTimeout(() => {
-      void loadNews(false);
+      void loadNews(data?.sourcesStatus.portalAiCount === 0);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [isOpen, data, loadNews]);
 
   const filteredItems = useMemo(() => {
     const items = data?.items ?? [];
+    if (filter === 'portal_latest') {
+      return items.filter((i) => i.sourceKind === 'admin' || i.sourceKind === 'uth_portal');
+    }
     if (filter === 'portal_368') {
       return items.filter(
         (i) => i.sourceKind === 'admin' || (i.sourceKind === 'uth_portal' && i.portalCategoryId === 368)
@@ -93,7 +106,7 @@ export function UthLiveNewsModal({
     }
     if (filter === 'uth_portal') {
       return items.filter(
-        (i) => i.sourceKind === 'uth_portal' && i.portalCategoryId !== 368
+        (i) => i.sourceKind === 'uth_portal' && (i.portalCategoryId === 419 || i.portalCategoryId === 418)
       );
     }
     return items.filter((i) => i.sourceKind === 'press');
@@ -194,10 +207,11 @@ export function UthLiveNewsModal({
                 </div>
               </div>
 
-              {/* Filter Tabs (Prioritize Official Thông báo chung from portal.ut.edu.vn/newfeeds/368) */}
+              {/* Filter Tabs (Prioritize Latest Official Notices across all Portal UTH categories) */}
               <div className="mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {(
                   [
+                    { id: 'portal_latest', label: 'Mới nhất (Portal)' },
                     { id: 'portal_368', label: 'Thông báo chung' },
                     { id: 'uth_portal', label: 'Đào tạo & CTSV' },
                     { id: 'press', label: 'Báo chí UTH' },
