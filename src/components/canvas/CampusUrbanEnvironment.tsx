@@ -63,9 +63,23 @@ function buildUrbanContextBlocks(): CityBlockSpec[] {
         const skylineBoost = distFromCampus > 82 && rand() > 0.72 ? 8 + rand() * 11 : 0;
         const h = zone.hMin + rand() * (zone.hMax - zone.hMin) + skylineBoost;
 
+        const bx = x + (rand() - 0.5) * 2.2;
+        const bz = z + (rand() - 0.5) * 2.2;
+        const halfW = w / 2;
+        const halfD = d / 2;
+
+        // Keep all surrounding blocks strictly clear of West road (x=-41, w=6.8),
+        // East road (x=+41, w=6.8, z in [-95, 39]) and Võ Oanh street (z=38.3, d=8.8) with 2.5m setback
+        const roadMargin = 2.5;
+        const inSideRoadZ = bz + halfD > -95 - roadMargin && bz - halfD < 39 + roadMargin;
+        const hitsWestRoad = inSideRoadZ && bx + halfW > -44.4 - roadMargin && bx - halfW < -37.6 + roadMargin;
+        const hitsEastRoad = inSideRoadZ && bx + halfW > 37.6 - roadMargin && bx - halfW < 44.4 + roadMargin;
+        const hitsVoOanh = bz + halfD > 31.8 - roadMargin && bz - halfD < 44.8 + roadMargin;
+        if (hitsWestRoad || hitsEastRoad || hitsVoOanh) continue;
+
         blocks.push({
-          x: x + (rand() - 0.5) * 2.2,
-          z: z + (rand() - 0.5) * 2.2,
+          x: bx,
+          z: bz,
           w,
           h,
           d,
