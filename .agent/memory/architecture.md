@@ -127,7 +127,7 @@ Quản lý tập trung qua `src/data/cs1Layout.ts` và render tại `src/compone
 | `toa_b` | Tòa Nhà B (Chữ L) | `[-18.9, 4.25, 8.0]` | `/models/cs1/toa_b.glb` | 4.26 MB (gốc 96.6MB) | Giảng đường B, Khoa CNTT & Hệ thống Lab máy tính / AI |
 | `toa_c` | Tòa Nhà C (Chữ L) | `[14.9, 4.05, 0.4]` | `/models/cs1/toa_c.glb` | 2.60 MB (gốc 60.6MB) | Giảng đường C đa ngành & Văn phòng các Viện |
 | `toa_d` | Tòa Nhà D | `[-3.6, 4.0, -21.5]` | `/models/cs1/toa_d.glb` | 4.12 MB (gốc 82.5MB) | Giảng đường chuyên đề phía sau (cuối hành lang thông gió B-C) |
-| `toa_f` | Tòa Nhà F | `[-19.9, 3.5, -17.3]` | `/models/cs1/toa_f.glb` | 5.22 MB (gốc 120.8MB) | Phòng học chuyên ngành & Sau đại học (Góc Tây Bắc) |
+| `toa_f` | Tòa Nhà F | `[-19.9, 5.74, -18.2]` | `/models/cs1/toa_f.glb?v=7` | 0.48 MB (gốc 8.44 MB, 60.6k tris) | Phòng học chuyên ngành & Sau đại học (Góc Tây Bắc) |
 | `toa_e` | Tòa Nhà E | `[27.9, 4.63, 12.7]` | `/models/cs1/toa_e.glb?v=6` | 0.23 MB (gốc 3.42 MB, 17.2k tris) | Viện Đào Tạo Quốc Tế (Chạy dọc mép ranh giới phía Đông) |
 | `pkg_cs1_center` | Bãi Xe Trung Tâm | `[-5.1, 0.05, 4.7]` | Sàn đỏ `#ff3131` | - | Sân sinh hoạt chung & Bãi xe trung tâm lớn |
 | `pkg_cs1_front` | Bãi Xe Mặt Tiền | `[2.0, 0.05, 25.7]` | Sàn đỏ `#ff3131` | - | Dải bãi đỗ xe dọc cổng chính đường Võ Oanh |

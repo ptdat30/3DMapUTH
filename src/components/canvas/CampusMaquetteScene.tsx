@@ -50,7 +50,7 @@ useGLTF.preload('/models/cs1/toa_b.glb');
 useGLTF.preload('/models/cs1/toa_c.glb');
 useGLTF.preload('/models/cs1/toa_d.glb');
 useGLTF.preload('/models/cs1/toa_e.glb?v=6');
-useGLTF.preload('/models/cs1/toa_f.glb');
+useGLTF.preload('/models/cs1/toa_f.glb?v=7');
 
 // ============================================================================
 // SHARED MATERIALS (Clay Maquette Style - Pure Performance & Elegance)
@@ -269,7 +269,7 @@ function BuildingF({
 
   return (
     <CADBuildingModel
-      modelUrl={config.modelUrl || '/models/cs1/toa_f.glb'}
+      modelUrl={config.modelUrl || '/models/cs1/toa_f.glb?v=7'}
       position={config.position}
       rotation={config.rotation}
       scale={config.scale}
