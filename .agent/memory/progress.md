@@ -2,6 +2,11 @@
 
 ## 1. Các tính năng đã hoàn thành (Completed Features)
 
+- [x] **Thay thế mô hình 3D Tòa D bản đã sửa (`toa_d.glb`) cho Cơ sở 1 (2026-12-19):**
+  - Tối ưu hóa `toa_d.glb` bản đã sửa (`8.61 MB → 0.83 MB`, giảm 90.3%) bằng hàn đỉnh không mất hình học (`65,526 → 33,861` vertices, giữ nguyên 100% 21,842 tam giác), nén `KHR_draco_mesh_compression` 14-bit, chuyển toàn bộ 41 texture sang `EXT_texture_webp` giữ nguyên độ phân giải gốc (ưu tiên chất lượng 92 cho tranh `Hoa_Mai_Banner_Art`, cửa sổ `Rose_Window_Tracery`, bảng `Building_D_Signboard` và bảng `Outer_Gate_UTH_Sign`), chuẩn hóa tâm & trục dài nhất `Y ∈ [-0.95, +0.95]`; ghi đè trực tiếp vào `public/models/cs1/toa_d.glb`.
+  - Căn chỉnh tỷ lệ đồng nhất `scale: [7.5, 7.5, 7.5]`, `position: [-3.6, 7.16, -19.2]`, `rotation: [0, 0, 0]`, `height: 14.3`, `heightOffset: -0.35` trong `src/data/cs1Layout.ts`.
+  - Thêm cache-busting `?v=9` trong `src/data/cs1Layout.ts` & `src/components/canvas/CampusMaquetteScene.tsx` và nâng `CACHE_NAME` của `public/sw.js` lên `uth-3dmap-offline-v9`.
+  - Kiểm chứng `tsc --noEmit` (0 lỗi), `vitest run tests/unit` (34/34 pass) và chụp ảnh xác thực 3D trực tiếp trên `http://localhost:3000`.
 - [x] **Thay thế mô hình 3D Tòa F mới (`toa_f.glb`) cho Cơ sở 1 (2026-12-18):**
   - Tối ưu hóa `toa_f.glb` (`8.44 MB → 0.48 MB`, giảm 94.4%) bằng hàn đỉnh không mất hình học (`181,740 → 98,612` vertices, giữ nguyên 100% 60,580 tam giác), nén `KHR_draco_mesh_compression` 14-bit, chuyển toàn bộ 23 texture sang `EXT_texture_webp` giữ nguyên độ phân giải gốc (ưu tiên chất lượng 92 cho mặt đồng hồ `Clock_Tower_Dial` và bảng hiệu `Building_F_Signboard`), chuẩn hóa tâm & tỷ lệ `X ∈ [-0.95, +0.95]`; ghi đè trực tiếp vào `public/models/cs1/toa_f.glb`.
   - Căn chỉnh tỷ lệ đồng nhất `scale: [10.5, 10.5, 10.5]`, `position: [-19.9, 5.74, -18.2]`, `rotation: [0, 0, 0]`, `height: 11.4`, `heightOffset: -0.9` trong `src/data/cs1Layout.ts` (Tháp đồng hồ nằm đúng góc Đông-Nam cạnh `toa_f_main` & Tòa D, tách gọn sau nhánh Bắc Tòa B và áp sát mặt sân).
@@ -164,6 +169,13 @@
 
 ## 2. Các lỗi đã giải quyết (Resolved Bugs)
 
+- **Lỗi 16 (Mất nhãn tên Tòa A / nhãn QR do xung đột React 19 Strict Mode với `@react-three/drei` `<Html>` — 2026-12-19):**
+  - *Nguyên nhân:* `<Html>` của `@react-three/drei` tái sử dụng cùng một thẻ `<div>` qua 2 lượt mount của React 19 Strict Mode và gọi `currentRoot.unmount()` đồng bộ trong cleanup, khiến lượt unmount #1 bị React 19 trì hoãn và chạy đè lên thẻ `<div>` của lượt mount #2 làm rỗng hoàn toàn `innerHTML` (nhãn `A • Hiệu Bộ` hoặc `QR 1` bị mất kèm 8 lỗi console `Attempted to synchronously unmount a root...`). Ngoài ra `BuildingA`/`BuildingE` còn có `<Html>` trùng trong `proceduralFallback` và `heightOffset` Tòa A (`-1.25`) đặt nhãn hơi cao so với đỉnh mái vòm vàng.
+  - *Khắc phục:*
+    1. Xây dựng component dùng chung `SafeHtmlOverlay` trong [CADBuildingModel.tsx](file:///c:/Users/lmh20/3DMapUTH/src/components/canvas/CADBuildingModel.tsx) (cấp phát thẻ `<div>` mới độc lập cho mỗi lượt `useEffect`, giải phóng `root.unmount()` qua `queueMicrotask`, chiếu tọa độ 3D → 2D trong `useFrame` với biến `THREE.Vector3` tĩnh zero-allocation) và tách `BuildingNameBadge` ra ngoài `<Suspense>` áp dụng đồng bộ cho cả CS1 và CS3.
+    2. Gỡ 2 thẻ `<Html>` trùng trong `proceduralFallback` của `BuildingA` & `BuildingE`, đồng thời chuyển nhãn `QR 1 / QR 2` và ghim `ĐÍCH ĐẾN` trong [CampusMaquetteScene.tsx](file:///c:/Users/lmh20/3DMapUTH/src/components/canvas/CampusMaquetteScene.tsx) sang dùng `SafeHtmlOverlay`.
+    3. Tinh chỉnh `toa_a.heightOffset` trong [cs1Layout.ts](file:///c:/Users/lmh20/3DMapUTH/src/data/cs1Layout.ts) từ `-1.25` → `-1.48` để nhãn `A • Hiệu Bộ` nằm gọn ngay trên chóp mái vòm vàng.
+    4. Kiểm chứng 3/3 lượt tải lại liên tiếp trên `http://localhost:3000`: **6/6 nhãn tòa nhà A–F**, đủ **QR 1 & QR 2**, **0 lỗi console**, `tsc --noEmit` 0 lỗi, 34/34 unit test pass.
 - **Lỗi 15 (Mô phỏng "Đi thử 3D → 2D" bị đứng tại khúc cua đầu, xoay vòng liên tục khi đi lệch / camera, hiện nhầm Geofence tòa cũ và cắt chéo bãi xe khi dẫn đường sang Tòa D / Tòa F — 2026-12-18):**
   - *Nguyên nhân:*
     1. `OutdoorMapMatcher.match` dùng so sánh `<` nghiêm ngặt và không khử điểm trùng đầu `remainingPoints` tại góc cua (`t ≈ 1`), kết hợp vòng lặp mô phỏng dùng `rem[1]` với ngưỡng `segDist > 0.05` khiến chấm xanh đứng chết ở ngay góc cua đầu tiên; mỗi lần bấm sang tòa khác làm `page.tsx` re-render truyền ref mới của `onHandoffTo2D` kích hoạt lại `useEffect` A* nên chỉ nhích thêm 1 đoạn rồi lại đứng.
