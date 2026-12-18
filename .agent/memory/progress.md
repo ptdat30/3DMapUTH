@@ -2,6 +2,11 @@
 
 ## 1. Các tính năng đã hoàn thành (Completed Features)
 
+- [x] **Thay thế mô hình 3D Tòa A & Tòa E bản mới cho Cơ sở 1 (2026-12-18):**
+  - **Tòa A (`public/models/cs1/toa_a.glb`):** Tối ưu hóa bản mới (`16.57 MB → 1.08 MB`, giảm 93.5%, hàn đỉnh `274,308 → 146,306` giữ nguyên 100% 91,436 tam giác, Draco 14-bit, 62 texture WebP giữ nguyên độ phân giải gốc, chuẩn hóa `X ∈ [-0.95, +0.95]`); cấu hình tỷ lệ đồng nhất `scale: [18.2, 18.2, 18.2]`, `position: [2.0, 5.02, 20.35]`, `height: 10.0`, `heightOffset: -1.25` tại `src/data/cs1Layout.ts`; đồng thời nhích Bãi xe mặt tiền (`Z: 25.7 → 27.5`), Cổng chính & tường rào mặt tiền (`Z: 29.0 → 30.8`) tiến về phía đường Võ Oanh thêm `+1.8m` (căn gọn vỉa hè Bắc `Z: 32.4, depth: 3.2`) để mở thoáng hoàn toàn khoảng sân và vòng tròn `QR 2` (`[16.8, 0.25, 14.5]`).
+  - **Tòa E (`public/models/cs1/toa_e.glb`):** Tối ưu hóa bản mới (`3.42 MB → 0.23 MB`, giảm 93.3%, hàn đỉnh `51,636 → 29,022` giữ nguyên 100% 17,212 tam giác, Draco 14-bit, 15 texture WebP giữ nguyên độ phân giải gốc, chuẩn hóa `X ∈ [-0.95, +0.95]`); cấu hình tỷ lệ đồng nhất `scale: [15.2, 15.2, 15.2]`, `position: [27.9, 4.63, 12.7]`, `rotation: [0, -Math.PI / 2, 0]`, `height: 9.2`, `heightOffset: -1.15` tại `src/data/cs1Layout.ts`.
+  - Gắn cache-busting `?v=6` trong `src/data/cs1Layout.ts` & `src/components/canvas/CampusMaquetteScene.tsx` và nâng `CACHE_NAME` trong `public/sw.js` lên `uth-3dmap-offline-v6`.
+  - Kiểm chứng `tsc --noEmit` (0 lỗi), `vitest run tests/unit` (34/34 pass) và chụp ảnh xác thực 3D trực tiếp trên `http://localhost:3000`.
 - [x] **Di dời vị trí Mã QR 1 (`cs1_qr_1`) vào trước cửa phòng B.301A (Tầng 3 • Tòa B) & Cập nhật Chỉ đường (2026-12-16):**
   - **Chỉ cập nhật đúng QR 1 (`cs1_qr_1`), giữ nguyên QR 2 (`cs1_qr_2`) và không đụng Database:**
     - Cập nhật siêu dữ liệu & tọa độ 3D của `cs1_qr_1`: giữ nguyên địa điểm gốc là trước cửa `B.301A` (`buildingId: 'bld_toa_b'`, `floorLevel: 3`, `roomCode: 'B.301A'`), còn biểu tượng pin 3D đặt gọn dưới mặt sân trước cửa sảnh mái xanh Cổng 1 Tòa B (`[-20.6, 0.25, 17.0]`, hiển thị trọn vòng tròn) tại `src/data/cs1OutdoorRouting.ts`, đồng thời cập nhật `CampusMaquetteScene.tsx` để tự tính lại lộ trình khi đổi trạm QR.

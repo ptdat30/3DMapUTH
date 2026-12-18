@@ -497,7 +497,7 @@ function VoOanhBoulevardAndGate({
   return (
     <group>
       {/* Cổng Chính UTH nổi bật với dầm xanh Royal Blue */}
-      <group position={[3.2, 0, 29.0]}>
+      <group position={[3.2, 0, 30.8]}>
         <mesh position={[0, 3.65, 0]} castShadow>
           <boxGeometry args={[8.4, 0.92, 0.65]} />
           <meshStandardMaterial
@@ -523,8 +523,8 @@ function VoOanhBoulevardAndGate({
       </group>
 
       {/* Vỉa hè phía Bắc (sát tường rào trường) & phía Nam đường Võ Oanh */}
-      <mesh position={[0, 0.04, 31.8]} receiveShadow>
-        <boxGeometry args={[240, 0.08, 4.4]} />
+      <mesh position={[0, 0.04, 32.4]} receiveShadow>
+        <boxGeometry args={[240, 0.08, 3.2]} />
         <meshStandardMaterial color={sidewalkColor} roughness={0.85} />
       </mesh>
       <mesh position={[0, 0.04, 44.8]} receiveShadow>

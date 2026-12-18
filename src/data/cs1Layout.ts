@@ -75,8 +75,8 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
     name: 'Tòa Nhà A (Hiệu Bộ & Đào Tạo)',
     shortName: 'Tòa A',
     subTitle: 'Khu Trung Tâm Hành Chính, Hiệu Bộ, Hội Trường & Phòng Đào Tạo',
-    modelUrl: '/models/cs1/toa_a.glb',
-    position: [2.0, 4.3, 18.2],
+    modelUrl: '/models/cs1/toa_a.glb?v=6',
+    position: [2.0, 5.02, 20.35],
     entrances: [
       {
         id: 'toa_a_south',
@@ -96,11 +96,11 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
       },
     ],
     rotation: [0, 0, 0],
-    scale: [18.7, 13.2, 8.5],
+    scale: [18.2, 18.2, 18.2],
     plotSize: [35.6, 8.3],
-    height: 8.5,
+    height: 10.0,
     floors: 5,
-    heightOffset: -1,
+    heightOffset: -1.25,
     category: 'ADMIN',
     primaryColor: '#f8fafc',
     accentColor: '#3b82f6',
@@ -312,8 +312,8 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
     name: 'Tòa Nhà E (Khu Đào Tạo Phía Đông)',
     shortName: 'Tòa E',
     subTitle: 'Viện Đào Tạo Quốc Tế & Khu Văn Phòng Khoa',
-    modelUrl: '/models/cs1/toa_e.glb',
-    position: [27.9, 4.25, 12.7],
+    modelUrl: '/models/cs1/toa_e.glb?v=6',
+    position: [27.9, 4.63, 12.7],
     entrances: [
       {
         id: 'toa_e_north',
@@ -332,12 +332,12 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
         coordinates: [22.7, 0.35, 20.5],
       },
     ],
-    rotation: [0, -Math.PI / 2, 0], // Xoay 180 độ so với góc ban đầu để mặt tiền/hành lang hướng chuẩn vào sân trường
-    scale: [15.2, 13.5, 11.4],
+    rotation: [0, -Math.PI / 2, 0], // Xoay -90 độ để mặt tiền bậc thang & cửa kính hướng Tây vào hành lang sân trường
+    scale: [15.2, 15.2, 15.2],
     plotSize: [8.3, 28.9],
-    height: 8.5,
+    height: 9.2,
     floors: 5,
-    heightOffset: -1,
+    heightOffset: -1.15,
     category: 'CLASSROOM',
     primaryColor: '#f8fafc',
     accentColor: '#94a3b8',
@@ -367,7 +367,7 @@ export const CS1_PARKINGS_LAYOUT: CS1ParkingConfig[] = [
     id: 'pkg_cs1_front',
     code: 'bai_xe_cong_chinh',
     name: 'Bãi Xe Mặt Tiền Cổng Chính',
-    position: [2.0, 0.05, 25.7],
+    position: [2.0, 0.05, 27.5],
     size: [35.6, 6.7],
     color: '#ff3131',
     relativeLocationComment:

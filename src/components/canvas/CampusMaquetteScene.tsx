@@ -45,11 +45,11 @@ import {
 import { buildCs1OutdoorRoute, CS1_QR_STATIONS } from '@/data/cs1OutdoorRouting';
 
 // Preload 3D models for instant, stutter-free display
-useGLTF.preload('/models/cs1/toa_a.glb');
+useGLTF.preload('/models/cs1/toa_a.glb?v=6');
 useGLTF.preload('/models/cs1/toa_b.glb');
 useGLTF.preload('/models/cs1/toa_c.glb');
 useGLTF.preload('/models/cs1/toa_d.glb');
-useGLTF.preload('/models/cs1/toa_e.glb');
+useGLTF.preload('/models/cs1/toa_e.glb?v=6');
 useGLTF.preload('/models/cs1/toa_f.glb');
 
 // ============================================================================
@@ -169,7 +169,7 @@ function BuildingA({
 
   return (
     <CADBuildingModel
-      modelUrl={config.modelUrl || '/models/cs1/toa_a.glb'}
+      modelUrl={config.modelUrl || '/models/cs1/toa_a.glb?v=6'}
       position={config.position}
       rotation={config.rotation}
       scale={config.scale}
@@ -351,7 +351,7 @@ function BuildingE({
 
   return (
     <CADBuildingModel
-      modelUrl={config.modelUrl || '/models/cs1/toa_e.glb'}
+      modelUrl={config.modelUrl || '/models/cs1/toa_e.glb?v=6'}
       position={config.position}
       rotation={config.rotation}
       scale={config.scale}
@@ -415,24 +415,24 @@ function ParkingZones({
 function PerimeterAndGate({ materials }: { materials: ReturnType<typeof useMaquetteMaterials> }) {
   return (
     <group>
-      {/* Tường rào mặt tiền phía Nam (Z = 29) */}
-      <mesh position={[-7.9, 1.0, 29]} castShadow material={materials.clayWhite}>
+      {/* Tường rào mặt tiền phía Nam (Z = 30.8) */}
+      <mesh position={[-7.9, 1.0, 30.8]} castShadow material={materials.clayWhite}>
         <boxGeometry args={[16, 2.0, 0.3]} />
       </mesh>
-      <mesh position={[13, 1.0, 29]} castShadow material={materials.clayWhite}>
+      <mesh position={[13, 1.0, 30.8]} castShadow material={materials.clayWhite}>
         <boxGeometry args={[13.6, 2.0, 0.3]} />
       </mesh>
 
-      {/* Cột Cổng Chính (Lối vào rộng 6m tại X = 0, Z = 29) */}
-      <mesh position={[0, 1.6, 29]} castShadow material={materials.clayDarker}>
+      {/* Cột Cổng Chính (Lối vào rộng 6m tại X = 0, Z = 30.8) */}
+      <mesh position={[0, 1.6, 30.8]} castShadow material={materials.clayDarker}>
         <boxGeometry args={[0.7, 3.2, 0.7]} />
       </mesh>
-      <mesh position={[6.4, 1.6, 29]} castShadow material={materials.clayDarker}>
+      <mesh position={[6.4, 1.6, 30.8]} castShadow material={materials.clayDarker}>
         <boxGeometry args={[0.7, 3.2, 0.7]} />
       </mesh>
 
       {/* Bảng tên trường trên cổng */}
-      <mesh position={[3.2, 3.3, 29]} material={materials.clayDarker}>
+      <mesh position={[3.2, 3.3, 30.8]} material={materials.clayDarker}>
         <boxGeometry args={[7.2, 0.5, 0.35]} />
       </mesh>
 
