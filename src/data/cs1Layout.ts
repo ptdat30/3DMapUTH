@@ -100,7 +100,7 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
     plotSize: [35.6, 8.3],
     height: 10.0,
     floors: 5,
-    heightOffset: -1.48,
+    heightOffset: -1.25,
     category: 'ADMIN',
     primaryColor: '#f8fafc',
     accentColor: '#3b82f6',
