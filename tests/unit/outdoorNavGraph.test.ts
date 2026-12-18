@@ -161,4 +161,29 @@ describe('CS1 Outdoor NavGraph & Nearest Entrance A* Routing', () => {
       }
     }
   });
+
+  it('routes QR 1 to Tòa D and Tòa F along Building B perimeter walkway without cutting across central parking', () => {
+    const routeToF = computeOutdoorRouteAStar(-20.0, 18.2, 'toa_f');
+    const routeToD = computeOutdoorRouteAStar(-20.0, 18.2, 'toa_d');
+
+    const hasCenterPlaza = (pts: Array<[number, number, number]>) =>
+      pts.some(([x, , z]) => Math.hypot(x - -3.6, z - 2.5) < 0.5);
+    const hasPoint = (pts: Array<[number, number, number]>, tx: number, tz: number) =>
+      pts.some(([x, , z]) => Math.hypot(x - tx, z - tz) < 0.2);
+
+    // Neither route may cut diagonally across the central parking lot
+    expect(hasCenterPlaza(routeToF.points)).toBe(false);
+    expect(hasCenterPlaza(routeToD.points)).toBe(false);
+
+    // Both routes hug Building B west corridor up to inner L-corner (-18.2, -4.5) then east along north wing (-6.8, -4.5)
+    expect(hasPoint(routeToF.points, -18.2, -4.5)).toBe(true);
+    expect(hasPoint(routeToF.points, -6.8, -4.5)).toBe(true);
+    expect(hasPoint(routeToF.points, -6.8, -13.895)).toBe(true);
+    expect(routeToF.targetNode.id).toBe('ent_toa_f_main');
+
+    expect(hasPoint(routeToD.points, -18.2, -4.5)).toBe(true);
+    expect(hasPoint(routeToD.points, -6.8, -4.5)).toBe(true);
+    expect(hasPoint(routeToD.points, -3.6, -4.5)).toBe(true);
+    expect(routeToD.targetNode.id).toBe('ent_toa_d_main');
+  });
 });

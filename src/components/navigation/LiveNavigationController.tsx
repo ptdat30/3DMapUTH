@@ -87,7 +87,8 @@ function pickCourtyardDeviationHeading(
 export interface LiveNavigationControllerProps {
   onHandoffTo2D: (
     buildingCode: 'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
-    buildingBGate?: BuildingBGateId
+    buildingBGate?: BuildingBGateId,
+    entranceId?: string
   ) => void;
 }
 

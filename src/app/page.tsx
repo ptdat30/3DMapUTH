@@ -216,6 +216,7 @@ function NavigationAppContent() {
   const [selectedEntryGateId, setSelectedEntryGateId] = useState<string | undefined>(
     isQr1Landing ? 'gate1_parking' : undefined
   );
+  const [handoffEntranceId, setHandoffEntranceId] = useState<string | undefined>(undefined);
   const [no2dNoticeRoom, setNo2dNoticeRoom] = useState<string | null>(null);
   const [live2dAutoMode, setLive2dAutoMode] = useState<'pdr' | 'simulator' | null>(null);
 
@@ -284,11 +285,12 @@ function NavigationAppContent() {
 
   const handleHandoffTo2D = (
     bldCode: 'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
-    gate?: BuildingBGateId
+    gate?: BuildingBGateId,
+    entranceId?: string
   ) => {
     const currentMode = useLiveNavStore.getState().mode;
-    setLivePhase('INDOOR_2D');
     setActive2dBuilding(bldCode);
+    setHandoffEntranceId(entranceId);
     if (bldCode === 'toa_b' && gate) {
       setSelectedBuildingBGate(gate);
       setSelectedEntryGateId(gate);
@@ -296,6 +298,15 @@ function NavigationAppContent() {
       setSelectedEntryGateId(undefined);
     }
     setLive2dAutoMode(currentMode === 'simulator' ? 'simulator' : 'pdr');
+
+    // Open the same Gate Picker & Floor Climb wizard as "Tôi đã tới Tòa nhà (Mở 2D)"
+    // so users confirm their entry gate and climb the nearest staircase to the target floor.
+    if (targetRoom) {
+      setShowFloorConfirmModal(true);
+      return;
+    }
+
+    setLivePhase('INDOOR_2D');
     setShow2dModal(true);
   };
 
@@ -474,6 +485,7 @@ function NavigationAppContent() {
     }
 
     setNo2dNoticeRoom(null);
+    setHandoffEntranceId(undefined);
 
     if (
       currentCampusCode === 'cs1' &&
@@ -527,6 +539,10 @@ function NavigationAppContent() {
       setSelectedBuildingBGate(entryGate);
     }
     setShowFloorConfirmModal(false);
+    setHandoffEntranceId(undefined);
+    if (useLiveNavStore.getState().isLiveActive) {
+      setLivePhase('INDOOR_2D');
+    }
     setShow2dModal(true);
   };
 
@@ -670,8 +686,12 @@ function NavigationAppContent() {
             <FloorClimbTransitionModal
               isOpen={showFloorConfirmModal}
               targetRoom={targetRoom}
+              initialEntranceId={handoffEntranceId}
               onConfirmArrivedFloor={handleConfirmArrivedFloor}
-              onCancel={() => setShowFloorConfirmModal(false)}
+              onCancel={() => {
+                setShowFloorConfirmModal(false);
+                setHandoffEntranceId(undefined);
+              }}
             />
           )}
 

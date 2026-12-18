@@ -79,6 +79,7 @@ export interface CampusGeofenceStatus {
 }
 
 export interface DoorHandoffCandidate {
+  entranceId: string;
   buildingCode: 'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f';
   buildingName: string;
   entranceName: string;
@@ -484,6 +485,7 @@ export function detectNearbyBuildingEntrance(
         Math.hypot(worldX - door.x, worldZ - door.z) * matrix.metersPerUnit;
       if (distM <= radiusMeters) {
         candidates.push({
+          entranceId: door.id,
           buildingCode: code,
           buildingName: info.buildingName,
           entranceName: door.name,

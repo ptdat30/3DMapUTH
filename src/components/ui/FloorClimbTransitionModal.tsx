@@ -17,6 +17,7 @@ import { FLOOR_C_INFO, RoomCInfo } from '@/data/buildingC2dData';
 export interface FloorClimbTransitionModalProps {
   isOpen: boolean;
   targetRoom: RoomData | null;
+  initialEntranceId?: string | null;
   onConfirmArrivedFloor: (entryGate: string) => void;
   onCancel: () => void;
 }
@@ -813,9 +814,47 @@ export function ClimbingStairsAnimation({ targetFloor }: { targetFloor: number }
   );
 }
 
+function resolveBuildingBGateFromEntrance(
+  entranceId: string | null | undefined,
+  fallback: BuildingBGateId
+): BuildingBGateId {
+  if (entranceId === 'toa_b_gate1') return 'gate1_parking';
+  if (entranceId === 'toa_b_gate2') return 'gate2_north_south';
+  if (entranceId === 'toa_b_gate3') return 'gate3_north_east';
+  return fallback;
+}
+
+function resolveSimpleGateFromEntrance(
+  buildingCode: 'toa_a' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
+  entranceId: string | null | undefined
+): SimpleGateId {
+  if (!entranceId) return 'gate_1';
+  if (buildingCode === 'toa_a') {
+    if (entranceId === 'toa_a_south') return 'gate_3';
+    if (entranceId === 'toa_a_north') return 'gate_1';
+  }
+  if (buildingCode === 'toa_c') {
+    if (entranceId === 'toa_c_west') return 'gate_1';
+    if (entranceId === 'toa_c_corner') return 'gate_2';
+    if (entranceId === 'toa_c_south') return 'gate_3';
+  }
+  if (buildingCode === 'toa_d') {
+    if (entranceId === 'toa_d_main') return 'gate_2';
+  }
+  if (buildingCode === 'toa_e') {
+    if (entranceId === 'toa_e_north') return 'gate_2';
+    if (entranceId === 'toa_e_south') return 'gate_1';
+  }
+  if (buildingCode === 'toa_f') {
+    if (entranceId === 'toa_f_main') return 'gate_2';
+  }
+  return 'gate_1';
+}
+
 export function FloorClimbTransitionModal({
   isOpen,
   targetRoom,
+  initialEntranceId,
   onConfirmArrivedFloor,
   onCancel,
 }: FloorClimbTransitionModalProps) {
@@ -843,20 +882,29 @@ export function FloorClimbTransitionModal({
     return getRecommendedGateForPart(roomBInfo.part);
   }, [roomBInfo]);
 
-  const [selectedGate, setSelectedGate] = useState<BuildingBGateId>(recommendedGateId);
-  const [selectedSimpleGate, setSelectedSimpleGate] = useState<SimpleGateId>('gate_1');
+  const initialGateB = useMemo(
+    () => resolveBuildingBGateFromEntrance(initialEntranceId, recommendedGateId),
+    [initialEntranceId, recommendedGateId]
+  );
+  const initialSimpleGate = useMemo(
+    () => resolveSimpleGateFromEntrance(overviewBuilding, initialEntranceId),
+    [overviewBuilding, initialEntranceId]
+  );
+
+  const [selectedGate, setSelectedGate] = useState<BuildingBGateId>(initialGateB);
+  const [selectedSimpleGate, setSelectedSimpleGate] = useState<SimpleGateId>(initialSimpleGate);
   const [wizardStep, setWizardStep] = useState<'select_gate' | 'climb_floor'>('select_gate');
 
-  // Every supported building (B, D, E, F) starts at Step 1: Overview map + Gate picker
+  // Every supported building (A, B, C, D, E, F) starts at Step 1: Overview map + Gate picker
   useEffect(() => {
     if (isOpen) {
       queueMicrotask(() => {
-        setSelectedGate(recommendedGateId);
-        setSelectedSimpleGate('gate_1');
+        setSelectedGate(initialGateB);
+        setSelectedSimpleGate(initialSimpleGate);
         setWizardStep('select_gate');
       });
     }
-  }, [isOpen, recommendedGateId]);
+  }, [isOpen, initialGateB, initialSimpleGate]);
 
   const simpleGateOptions: Record<
     'toa_a' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',

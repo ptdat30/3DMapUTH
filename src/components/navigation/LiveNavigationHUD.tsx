@@ -34,7 +34,8 @@ export interface LiveNavigationHUDProps {
   onRequestSensorPermissions: () => Promise<void>;
   onEnterBuilding2D: (
     buildingCode: 'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
-    buildingBGate?: BuildingBGateId
+    buildingBGate?: BuildingBGateId,
+    entranceId?: string
   ) => void;
 }
 
@@ -304,7 +305,7 @@ export function LiveNavigationHUD({
                     Bạn đã tới {handoffCandidate.entranceName}
                   </h3>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Chuyển sang bản đồ 2D trong nhà — chấm xanh sẽ tiếp tục di chuyển theo từng bước chân của bạn.
+                    Chọn cổng vào và cầu thang gần cổng đó để lên đúng tầng, rồi mở bản đồ 2D dẫn tới cửa phòng.
                   </p>
                 </div>
               </div>
@@ -314,14 +315,19 @@ export function LiveNavigationHUD({
                 onClick={() =>
                   onEnterBuilding2D(
                     handoffCandidate.buildingCode,
-                    handoffCandidate.suggestedBuildingBGate
+                    handoffCandidate.suggestedBuildingBGate,
+                    handoffCandidate.entranceId
                   )
                 }
                 className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
               >
                 <DoorOpen className="w-4 h-4" strokeWidth={1.8} />
                 <span>
-                  Vào Bản đồ 2D {handoffCandidate.buildingName} (Dẫn trực tiếp)
+                  {targetRoom &&
+                  targetRoom.buildingCode === handoffCandidate.buildingCode &&
+                  (targetRoom.floorLevel ?? 0) > 0
+                    ? `Vào ${handoffCandidate.buildingName} • Chọn cổng & Lên Tầng ${targetRoom.floorLevel}`
+                    : `Vào ${handoffCandidate.buildingName} • Chọn cổng & Mở 2D`}
                 </span>
               </button>
             </div>

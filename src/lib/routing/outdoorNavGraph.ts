@@ -36,6 +36,7 @@ export interface OutdoorNavEdge {
   to: string;
   isCovered?: boolean;
   isAccessible?: boolean;
+  isParkingCrossing?: boolean;
 }
 
 export interface OutdoorRouteOptions {
@@ -91,8 +92,10 @@ const WALKWAY_JUNCTION_NODES: OutdoorNavNode[] = [
   // Central Courtyard & Inner Tòa C Courtyard Walkways
   { id: 'j_center_plaza', label: 'Giữa sân trung tâm CS1', kind: 'JUNCTION', x: -3.6, z: 2.5 },
   { id: 'j_east_c_mid', label: 'Sân trước cánh Đông Tòa C', kind: 'JUNCTION', x: 11.6, z: 2.5 },
+  { id: 'j_b_ne_corner', label: 'Góc Đông cánh Bắc Tòa B', kind: 'JUNCTION', x: -6.8, z: -4.5 },
   { id: 'j_north_entry', label: 'Đầu lối rẽ hành lang Tòa B – C', kind: 'JUNCTION', x: -3.6, z: -4.5 },
   { id: 'j_north_spine', label: 'Cửa ngõ lối đi giữa Tòa B – C', kind: 'JUNCTION', x: -3.6, z: -6.5 },
+  { id: 'j_b_north_pass', label: 'Lối đi khe Tòa B – Tòa D (hướng Tòa F)', kind: 'JUNCTION', x: -6.8, z: -13.895 },
   { id: 'j_d_west_pass', label: 'Lối rẽ Tây trước Tòa D', kind: 'JUNCTION', x: -8.0, z: -13.895 },
   { id: 'j_f_east_pass', label: 'Hành lang nối Tòa D – Tháp đồng hồ Tòa F', kind: 'JUNCTION', x: -8.55, z: -13.895 },
 ];
@@ -131,19 +134,22 @@ export const CS1_OUTDOOR_EDGES: OutdoorNavEdge[] = [
   { id: 'e_sc_qr2', from: 'j_south_c', to: 'qr_2', isAccessible: true, isCovered: true },
   { id: 'e_qr2_se', from: 'qr_2', to: 'j_se_court', isAccessible: true },
 
-  // Central Plaza & 3 Building C courtyard entrances
-  { id: 'e_ss_center', from: 'j_south_spine', to: 'j_center_plaza', isAccessible: true },
-  { id: 'e_wmid_center', from: 'j_west_mid', to: 'j_center_plaza', isAccessible: true },
-  { id: 'e_center_ecmid', from: 'j_center_plaza', to: 'j_east_c_mid', isAccessible: true },
+  // Central Plaza & 3 Building C courtyard entrances (parking crossings penalized so normal routes hug perimeter walkways)
+  { id: 'e_ss_center', from: 'j_south_spine', to: 'j_center_plaza', isAccessible: true, isParkingCrossing: true },
+  { id: 'e_wmid_center', from: 'j_west_mid', to: 'j_center_plaza', isAccessible: true, isParkingCrossing: true },
+  { id: 'e_center_ecmid', from: 'j_center_plaza', to: 'j_east_c_mid', isAccessible: true, isParkingCrossing: true },
   { id: 'e_sc_csouth', from: 'j_south_c', to: 'ent_toa_c_south', isAccessible: true, isCovered: true },
   { id: 'e_csouth_ecmid', from: 'ent_toa_c_south', to: 'j_east_c_mid', isAccessible: true, isCovered: true },
   { id: 'e_ecmid_ccorner', from: 'j_east_c_mid', to: 'ent_toa_c_corner', isAccessible: true, isCovered: true },
   { id: 'e_ccorner_cwest', from: 'ent_toa_c_corner', to: 'ent_toa_c_west', isAccessible: true, isCovered: true },
   { id: 'e_cwest_nspine', from: 'ent_toa_c_west', to: 'j_north_spine', isAccessible: true, isCovered: true },
 
-  // North Courtyard & Breezeway to Tòa D & Tòa F (Clock Tower East entrance)
-  { id: 'e_nw_nentry', from: 'j_nw_court', to: 'j_north_entry', isAccessible: true, isCovered: true },
-  { id: 'e_center_nentry', from: 'j_center_plaza', to: 'j_north_entry', isAccessible: true },
+  // North Courtyard & Breezeway hugging Tòa B north wing to Tòa D & Tòa F (Clock Tower East entrance)
+  { id: 'e_nw_bne', from: 'j_nw_court', to: 'j_b_ne_corner', isAccessible: true, isCovered: true },
+  { id: 'e_bne_nentry', from: 'j_b_ne_corner', to: 'j_north_entry', isAccessible: true, isCovered: true },
+  { id: 'e_bne_bnpass', from: 'j_b_ne_corner', to: 'j_b_north_pass', isAccessible: true, isCovered: true },
+  { id: 'e_bnpass_dpass', from: 'j_b_north_pass', to: 'j_d_west_pass', isAccessible: true, isCovered: true },
+  { id: 'e_center_nentry', from: 'j_center_plaza', to: 'j_north_entry', isAccessible: true, isParkingCrossing: true },
   { id: 'e_nentry_nspine', from: 'j_north_entry', to: 'j_north_spine', isAccessible: true, isCovered: true },
   { id: 'e_nspine_dmain', from: 'j_north_spine', to: 'ent_toa_d_main', isAccessible: true, isCovered: true },
   { id: 'e_dmain_dpass', from: 'ent_toa_d_main', to: 'j_d_west_pass', isAccessible: true },
@@ -408,7 +414,8 @@ export function computeOutdoorRouteAStar(
     u: string,
     v: string,
     isCovered?: boolean,
-    isAccessible?: boolean
+    isAccessible?: boolean,
+    isParkingCrossing?: boolean
   ) => {
     const cu = nodeCoords.get(u);
     const cv = nodeCoords.get(v);
@@ -416,6 +423,9 @@ export function computeOutdoorRouteAStar(
     if (options.accessibleOnly && isAccessible === false) return;
 
     let weight = Math.hypot(cv.x - cu.x, cv.z - cu.z);
+    if (isParkingCrossing) {
+      weight *= 1.65;
+    }
     if (options.preferCovered && isCovered) {
       weight *= 0.82;
     }
@@ -425,20 +435,28 @@ export function computeOutdoorRouteAStar(
 
   for (const edge of CS1_OUTDOOR_EDGES) {
     if (blockedSet.has(edge.id)) continue;
-    addBidirectional(edge.from, edge.to, edge.isCovered, edge.isAccessible);
+    addBidirectional(
+      edge.from,
+      edge.to,
+      edge.isCovered,
+      edge.isAccessible,
+      edge.isParkingCrossing
+    );
   }
 
   addBidirectional(
     VIRTUAL_START_ID,
     snapped.edge.from,
     snapped.edge.isCovered,
-    snapped.edge.isAccessible
+    snapped.edge.isAccessible,
+    snapped.edge.isParkingCrossing
   );
   addBidirectional(
     VIRTUAL_START_ID,
     snapped.edge.to,
     snapped.edge.isCovered,
-    snapped.edge.isAccessible
+    snapped.edge.isAccessible,
+    snapped.edge.isParkingCrossing
   );
 
   // Run A* to EVERY candidate entrance of target building & pick shortest actual graph path
