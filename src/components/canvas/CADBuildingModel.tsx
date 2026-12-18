@@ -1,8 +1,9 @@
 'use client';
 
-import React, { Suspense, useMemo, useRef, Component, ErrorInfo, ReactNode } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, Component, ErrorInfo, ReactNode } from 'react';
+import { createRoot, Root } from 'react-dom/client';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useGLTF, Html } from '@react-three/drei';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { useNavigationStore } from '@/store/useNavigationStore';
 import { useEnvironmentStore } from '@/store/useEnvironmentStore';
@@ -173,18 +174,12 @@ function LoadedGLTFMesh({
   rotation = [0, 0, 0],
   scale = 1,
   buildingCode,
-  buildingName,
-  heightOffset = 12.0,
   onClick,
 }: CADBuildingModelProps) {
   const { scene } = useGLTF(modelUrl);
-  const viewMode = useNavigationStore((state) => state.viewMode);
   const activeBuildingCode = useNavigationStore((state) => state.activeBuildingCode);
   const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
   const setSelectedBuilding = useNavigationStore((state) => state.setSelectedBuilding);
-  const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
-  const isNight = timeOfDay === 'night';
-  const isSunset = timeOfDay === 'sunset';
 
   // Đảm bảo tại mỗi thời điểm CHỈ DUY NHẤT 1 tòa nhà được highlight (ưu tiên tòa vừa chọn)
   const highlightedCode = selectedBuildingCode ?? activeBuildingCode;
@@ -283,60 +278,210 @@ function LoadedGLTFMesh({
 
       {/* Minecraft Spectral Arrow Glowing Outline (chỉ render khi tòa nhà đang được chọn/đích đến) */}
       {isSelected && <SpectralBuildingOutline sourceScene={tunedScene} />}
-
-      {/* Building Name Tag in Overall View — Sleek Apple Maps Frosted Glass Badge */}
-      {buildingName && (
-        <Html
-          position={[0, heightOffset + 1.85, 0]}
-          center
-          distanceFactor={38}
-          zIndexRange={[100, 0]}
-          style={{
-            display: viewMode === 'OVERALL_CAMPUS' ? 'block' : 'none',
-            pointerEvents: viewMode === 'OVERALL_CAMPUS' ? 'auto' : 'none',
-          }}
-        >
-          {(() => {
-            const letter = buildingCode ? buildingCode.replace(/^toa_/i, '').toUpperCase() : '';
-            const shortSubtitle = buildingName.includes('(')
-              ? buildingName.split('(')[1].replace(')', '').split('&')[0].trim()
-              : buildingName;
-            return (
-              <button
-                type="button"
-                onClick={handleClick}
-                className={`group flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-[11px] font-bold shadow-[0_6px_20px_rgba(15,23,42,0.18)] sm:backdrop-blur-md transition-all duration-300 hover:scale-105 whitespace-nowrap cursor-pointer border ${
-                  isSelected
-                    ? 'bg-blue-600 text-white border-white/80 ring-2 ring-sky-300/80'
-                    : isNight
-                      ? 'bg-slate-900/90 hover:bg-sky-400 text-slate-100 hover:text-slate-950 border-slate-700/85'
-                      : isSunset
-                        ? 'bg-amber-50/92 hover:bg-amber-600 text-slate-900 hover:text-white border-amber-200/90'
-                        : 'bg-white/92 hover:bg-blue-600 text-slate-800 hover:text-white border-white/90'
-                }`}
-              >
-                {letter && (
-                  <span
-                    className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black leading-none transition-colors ${
-                      isSelected
-                        ? 'bg-white text-blue-600'
-                        : isNight
-                          ? 'bg-sky-400 text-slate-950 group-hover:bg-slate-950 group-hover:text-sky-400'
-                          : isSunset
-                            ? 'bg-amber-500 text-white group-hover:bg-white group-hover:text-amber-600'
-                            : 'bg-blue-600 text-white group-hover:bg-white group-hover:text-blue-600'
-                    }`}
-                  >
-                    {letter}
-                  </span>
-                )}
-                <span className="tracking-tight">{shortSubtitle}</span>
-              </button>
-            );
-          })()}
-        </Html>
-      )}
     </group>
+  );
+}
+
+// Static reusable vectors for zero-allocation 3D -> 2D projection in SafeHtmlOverlay
+const _badgePos = new THREE.Vector3();
+const _badgeNdc = new THREE.Vector3();
+const _badgeCamPos = new THREE.Vector3();
+const _badgeCamDir = new THREE.Vector3();
+
+export interface SafeHtmlOverlayProps {
+  position?: [number, number, number];
+  distanceFactor?: number;
+  zIndexRange?: [number, number];
+  visible?: boolean;
+  pointerEvents?: 'auto' | 'none';
+  children: ReactNode;
+}
+
+/**
+ * React 19 Strict Mode & Suspense-safe replacement for @react-three/drei <Html>:
+ * - Creates a fresh DOM container per mount so deferred root.unmount() from a prior
+ *   Strict Mode / Suspense pass can never wipe a newly mounted tag.
+ * - Unmounts via queueMicrotask to avoid synchronous unmount warnings inside React render.
+ * - Uses declaration-ordered effects (zero setState-in-effect) for strict ESLint compliance.
+ */
+export function SafeHtmlOverlay({
+  position = [0, 0, 0],
+  distanceFactor = 38,
+  zIndexRange = [100, 0],
+  visible = true,
+  pointerEvents = 'auto',
+  children,
+}: SafeHtmlOverlayProps) {
+  const { gl, camera, size, events } = useThree();
+  const anchorRef = useRef<THREE.Group>(null);
+  const portalRef = useRef<{ el: HTMLDivElement; root: Root } | null>(null);
+
+  useEffect(() => {
+    const parent =
+      (events.connected as HTMLElement | undefined) ??
+      gl.domElement.parentElement;
+    if (!parent) return;
+
+    const el = document.createElement('div');
+    el.style.cssText =
+      'position:absolute;top:0;left:0;display:none;transform-origin:0 0;pointer-events:none;will-change:transform;';
+    parent.appendChild(el);
+
+    const root = createRoot(el);
+    portalRef.current = { el, root };
+
+    return () => {
+      portalRef.current = null;
+      if (el.parentNode === parent) {
+        parent.removeChild(el);
+      }
+      queueMicrotask(() => {
+        root.unmount();
+      });
+    };
+  }, [gl, events.connected]);
+
+  useEffect(() => {
+    const portal = portalRef.current;
+    if (!portal) return;
+
+    portal.root.render(
+      <div
+        style={{
+          position: 'absolute',
+          transform: 'translate3d(-50%, -50%, 0)',
+          display: visible ? 'block' : 'none',
+          pointerEvents: visible ? pointerEvents : 'none',
+        }}
+      >
+        {children}
+      </div>
+    );
+  }, [gl, events.connected, visible, pointerEvents, children]);
+
+  useFrame(() => {
+    const portal = portalRef.current;
+    const anchor = anchorRef.current;
+    if (!portal || !anchor) return;
+
+    anchor.updateWorldMatrix(true, false);
+    _badgePos.setFromMatrixPosition(anchor.matrixWorld);
+    _badgeCamPos.setFromMatrixPosition(camera.matrixWorld);
+    camera.getWorldDirection(_badgeCamDir);
+
+    const isBehind =
+      _badgeNdc.copy(_badgePos).sub(_badgeCamPos).angleTo(_badgeCamDir) > Math.PI / 2;
+    if (isBehind || !visible) {
+      if (portal.el.style.display !== 'none') portal.el.style.display = 'none';
+      return;
+    }
+
+    _badgeNdc.copy(_badgePos).project(camera);
+    const x = _badgeNdc.x * (size.width / 2) + size.width / 2;
+    const y = -(_badgeNdc.y * (size.height / 2)) + size.height / 2;
+
+    let cssScale = 1;
+    let zIndex = Math.round((zIndexRange[0] + zIndexRange[1]) / 2);
+    const dist = _badgePos.distanceTo(_badgeCamPos);
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const vFov = (camera.fov * Math.PI) / 180;
+      const scaleFov = 2 * Math.tan(vFov / 2) * dist;
+      cssScale = scaleFov > 0 ? distanceFactor / scaleFov : 1;
+      const slope = (zIndexRange[1] - zIndexRange[0]) / (camera.far - camera.near);
+      const intercept = zIndexRange[1] - slope * camera.far;
+      const minZ = Math.min(zIndexRange[0], zIndexRange[1]);
+      const maxZ = Math.max(zIndexRange[0], zIndexRange[1]);
+      zIndex = Math.max(minZ, Math.min(maxZ, Math.round(slope * dist + intercept)));
+    }
+
+    portal.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${cssScale.toFixed(4)})`;
+    portal.el.style.zIndex = `${zIndex}`;
+    if (portal.el.style.display !== 'block') portal.el.style.display = 'block';
+  });
+
+  return <group ref={anchorRef} position={position} />;
+}
+
+// Standalone Building Name Tag rendered OUTSIDE <Suspense> so GLB loading never races/unmounts it
+function BuildingNameBadge({
+  position = [0, 0, 0],
+  scale = 1,
+  buildingCode,
+  buildingName,
+  heightOffset = 12.0,
+  onClick,
+}: Pick<
+  CADBuildingModelProps,
+  'position' | 'scale' | 'buildingCode' | 'buildingName' | 'heightOffset' | 'onClick'
+>) {
+  const viewMode = useNavigationStore((state) => state.viewMode);
+  const activeBuildingCode = useNavigationStore((state) => state.activeBuildingCode);
+  const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
+  const setSelectedBuilding = useNavigationStore((state) => state.setSelectedBuilding);
+  const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
+  const isNight = timeOfDay === 'night';
+  const isSunset = timeOfDay === 'sunset';
+
+  if (!buildingName) return null;
+
+  const highlightedCode = selectedBuildingCode ?? activeBuildingCode;
+  const isSelected = Boolean(buildingCode && highlightedCode === buildingCode);
+  const scaleY = typeof scale === 'number' ? scale : scale[1];
+  const worldY = position[1] + (heightOffset + 1.85) * scaleY;
+
+  const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (onClick) {
+      onClick();
+    } else if (buildingCode) {
+      setSelectedBuilding(buildingCode);
+    }
+  };
+
+  const letter = buildingCode ? buildingCode.replace(/^toa_/i, '').toUpperCase() : '';
+  const shortSubtitle = buildingName.includes('(')
+    ? buildingName.split('(')[1].replace(')', '').split('&')[0].trim()
+    : buildingName;
+
+  return (
+    <SafeHtmlOverlay
+      position={[position[0], worldY, position[2]]}
+      distanceFactor={38}
+      zIndexRange={[100, 0]}
+      visible={viewMode === 'OVERALL_CAMPUS'}
+      pointerEvents={viewMode === 'OVERALL_CAMPUS' ? 'auto' : 'none'}
+    >
+      <button
+        type="button"
+        onClick={handleClick}
+        className={`group flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-[11px] font-bold shadow-[0_6px_20px_rgba(15,23,42,0.18)] sm:backdrop-blur-md transition-all duration-300 hover:scale-105 whitespace-nowrap cursor-pointer border ${
+          isSelected
+            ? 'bg-blue-600 text-white border-white/80 ring-2 ring-sky-300/80'
+            : isNight
+              ? 'bg-slate-900/90 hover:bg-sky-400 text-slate-100 hover:text-slate-950 border-slate-700/85'
+              : isSunset
+                ? 'bg-amber-50/92 hover:bg-amber-600 text-slate-900 hover:text-white border-amber-200/90'
+                : 'bg-white/92 hover:bg-blue-600 text-slate-800 hover:text-white border-white/90'
+        }`}
+      >
+        {letter && (
+          <span
+            className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black leading-none transition-colors ${
+              isSelected
+                ? 'bg-white text-blue-600'
+                : isNight
+                  ? 'bg-sky-400 text-slate-950 group-hover:bg-slate-950 group-hover:text-sky-400'
+                  : isSunset
+                    ? 'bg-amber-500 text-white group-hover:bg-white group-hover:text-amber-600'
+                    : 'bg-blue-600 text-white group-hover:bg-white group-hover:text-blue-600'
+            }`}
+          >
+            {letter}
+          </span>
+        )}
+        <span className="tracking-tight">{shortSubtitle}</span>
+      </button>
+    </SafeHtmlOverlay>
   );
 }
 
@@ -361,20 +506,31 @@ export function CADBuildingModel({
   onClick,
 }: CADBuildingModelProps) {
   return (
-    <ModelErrorBoundary fallback={fallback ?? null}>
-      <Suspense fallback={fallback ?? null}>
-        <LoadedGLTFMesh
-          modelUrl={modelUrl}
+    <>
+      <ModelErrorBoundary fallback={fallback ?? null}>
+        <Suspense fallback={fallback ?? null}>
+          <LoadedGLTFMesh
+            modelUrl={modelUrl}
+            position={position}
+            rotation={rotation}
+            scale={scale}
+            buildingCode={buildingCode}
+            onClick={onClick}
+          />
+        </Suspense>
+      </ModelErrorBoundary>
+
+      {buildingName && (
+        <BuildingNameBadge
           position={position}
-          rotation={rotation}
           scale={scale}
           buildingCode={buildingCode}
           buildingName={buildingName}
           heightOffset={heightOffset}
           onClick={onClick}
         />
-      </Suspense>
-    </ModelErrorBoundary>
+      )}
+    </>
   );
 }
 

@@ -3,7 +3,7 @@
 import React, { useRef, useMemo, useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Html, useGLTF, AdaptiveDpr, AdaptiveEvents, Environment, Lightformer } from '@react-three/drei';
+import { OrbitControls, useGLTF, AdaptiveDpr, AdaptiveEvents, Environment, Lightformer } from '@react-three/drei';
 import { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import { useNavigationStore } from '@/store/useNavigationStore';
@@ -12,7 +12,7 @@ import { useTwinStore } from '@/store/useTwinStore';
 import { useEnvironmentStore, ResolvedTimeOfDay } from '@/store/useEnvironmentStore';
 import { CameraRig } from './CameraRig';
 import { UserLocationBeacon3D } from './UserLocationBeacon3D';
-import { CADBuildingModel } from './CADBuildingModel';
+import { CADBuildingModel, SafeHtmlOverlay } from './CADBuildingModel';
 import { CampusAtmosphere } from './CampusAtmosphere';
 import { CampusUrbanEnvironment } from './CampusUrbanEnvironment';
 
@@ -157,13 +157,6 @@ function BuildingA({
           </mesh>
         ))}
       </group>
-
-      {/* Nhãn 3D Tòa A */}
-      <Html position={[0, config.heightOffset - 4.25, 0]} center distanceFactor={28} zIndexRange={[100, 0]}>
-        <div className="px-4 py-1.5 rounded-full bg-white/95 text-slate-800 text-xs font-bold shadow-lg border border-slate-200/90 whitespace-nowrap hover:scale-105 transition-transform cursor-pointer">
-          {config.shortName}
-        </div>
-      </Html>
     </group>
   );
 
@@ -339,13 +332,6 @@ function BuildingE({
           <boxGeometry args={[0.08, 1.0, 26.0]} />
         </mesh>
       ))}
-
-      {/* Nhãn 3D Tòa E */}
-      <Html position={[0, config.heightOffset - 4.25, 0]} center distanceFactor={30} zIndexRange={[100, 0]}>
-        <div className="px-3.5 py-1 rounded-full bg-white/95 text-slate-800 text-xs font-bold shadow-md border border-slate-200/90 whitespace-nowrap hover:scale-105 transition-transform cursor-pointer">
-          {config.shortName}
-        </div>
-      </Html>
     </group>
   );
 
@@ -509,8 +495,15 @@ function Cs1QrAndOutdoorRouteLayer({ timeOfDay }: { timeOfDay: ResolvedTimeOfDay
               <sphereGeometry args={[0.14, 12, 12]} />
               <meshBasicMaterial color="#ffffff" />
             </mesh>
-            <Html position={[0, 2.5, 0]} center distanceFactor={32} zIndexRange={[100, 0]}>
+            <SafeHtmlOverlay position={[0, 2.5, 0]} distanceFactor={32} zIndexRange={[100, 0]}>
               <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCurrentQr(qr);
+                  if (isNavigating && targetRoom && (targetRoom.campus ?? 'cs1') === 'cs1') {
+                    setRouteSteps(buildCs1OutdoorRoute(qr, targetRoom));
+                  }
+                }}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-lg border whitespace-nowrap cursor-pointer transition-transform hover:scale-105 ${
                   isHere
                     ? 'bg-blue-600 text-white border-blue-400'
@@ -524,7 +517,7 @@ function Cs1QrAndOutdoorRouteLayer({ timeOfDay }: { timeOfDay: ResolvedTimeOfDay
                 </span>
                 <span>{qr.name}</span>
               </div>
-            </Html>
+            </SafeHtmlOverlay>
           </group>
         );
       })}
@@ -534,11 +527,11 @@ function Cs1QrAndOutdoorRouteLayer({ timeOfDay }: { timeOfDay: ResolvedTimeOfDay
         <group
           position={[
             highlightedBuilding.position[0],
-            highlightedBuilding.heightOffset + 9,
+            highlightedBuilding.height + 2.5,
             highlightedBuilding.position[2],
           ]}
         >
-          <Html center distanceFactor={34} zIndexRange={[120, 0]}>
+          <SafeHtmlOverlay distanceFactor={34} zIndexRange={[120, 0]} pointerEvents="none">
             <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blue-600 text-white text-xs font-extrabold shadow-xl border-2 border-white whitespace-nowrap animate-bounce">
               <span>📍</span>
               <span>
@@ -548,7 +541,7 @@ function Cs1QrAndOutdoorRouteLayer({ timeOfDay }: { timeOfDay: ResolvedTimeOfDay
                   : ''}
               </span>
             </div>
-          </Html>
+          </SafeHtmlOverlay>
         </group>
       )}
     </group>
