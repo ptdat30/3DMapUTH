@@ -10,7 +10,7 @@
 // - Guarantees >= 68% unobstructed 2D floorplan area on 375px mobile & laptop!
 // ============================================================================
 
-import React from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Search,
   X,
@@ -153,6 +153,65 @@ export function Indoor2DChrome({
   extraFooterAction,
 }: Indoor2DChromeProps) {
   const activeGate = gates.find((g) => g.id === activeGateId) ?? gates[0];
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [mobileViewportBox, setMobileViewportBox] = useState<{
+    top: number;
+    height: number;
+  } | null>(null);
+
+  // Pin search modal to the top of the visible viewport above the mobile keyboard
+  // (prevents iOS Safari / Android keyboard from covering or shifting the search bar)
+  useEffect(() => {
+    if (!isSearchOpen) return;
+
+    const syncViewport = () => {
+      const vv = window.visualViewport;
+      const isCompactViewport = window.innerWidth < 640;
+      if (!vv) {
+        setMobileViewportBox(
+          isCompactViewport ? { top: 0, height: window.innerHeight } : null
+        );
+        return;
+      }
+
+      const keyboardOpen = vv.height < window.innerHeight - 80;
+      if (isCompactViewport || keyboardOpen) {
+        setMobileViewportBox({
+          top: Math.max(0, Math.round(vv.offsetTop)),
+          height: Math.max(220, Math.round(vv.height)),
+        });
+      } else {
+        setMobileViewportBox(null);
+      }
+    };
+
+    const rafId = window.requestAnimationFrame(syncViewport);
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', syncViewport);
+    vv?.addEventListener('scroll', syncViewport);
+    window.addEventListener('resize', syncViewport);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      vv?.removeEventListener('resize', syncViewport);
+      vv?.removeEventListener('scroll', syncViewport);
+      window.removeEventListener('resize', syncViewport);
+    };
+  }, [isSearchOpen]);
+
+  // Focus input synchronously within the tap gesture without triggering scroll jump
+  useLayoutEffect(() => {
+    if (!isSearchOpen) return;
+    const input = searchInputRef.current;
+    if (!input) return;
+    try {
+      input.focus({ preventScroll: true });
+    } catch {
+      input.focus();
+    }
+  }, [isSearchOpen]);
+
+  const activeViewportBox = isSearchOpen ? mobileViewportBox : null;
 
   return (
     <>
@@ -551,117 +610,137 @@ export function Indoor2DChrome({
         </div>
       </div>
 
-      {/* LAYER 3: SEARCH MODAL OVERLAY */}
+      {/* LAYER 3: TOP-PINNED SEARCH MODAL OVERLAY (Keyboard-safe on Mobile) */}
       {isSearchOpen && (
         <div
           onClick={() => setIsSearchOpen(false)}
-          className="absolute inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-3"
+          className="absolute inset-0 z-50 bg-slate-900/45 backdrop-blur-xs"
         >
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-[440px] max-h-[82dvh] bg-[#FFFDF9] rounded-[26px] shadow-2xl border border-[#E5DDD3] flex flex-col overflow-hidden"
+            style={
+              activeViewportBox
+                ? {
+                    top: `${activeViewportBox.top}px`,
+                    height: `${activeViewportBox.height}px`,
+                  }
+                : undefined
+            }
+            className={`absolute inset-x-0 flex items-start justify-center px-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 sm:p-4 sm:pt-12 ${
+              activeViewportBox ? '' : 'inset-y-0'
+            }`}
           >
-            <div className="p-3.5 border-b border-[#EFEAE2] flex items-center gap-2">
-              <div className="flex-1 relative flex items-center">
-                <Search
-                  className="absolute left-3.5 w-4 h-4 text-[#7A736B] pointer-events-none"
-                  strokeWidth={1.5}
-                />
-                <input
-                  type="text"
-                  autoFocus
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={searchPlaceholder}
-                  className="w-full pl-9 pr-8 py-2.5 rounded-full bg-[#F3EFEA] text-xs sm:text-sm text-[#1A1817] placeholder-[#7A736B] focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-3 text-[#7A736B] hover:text-[#1A1817] cursor-pointer"
-                  >
-                    <X className="w-4 h-4" strokeWidth={1.5} />
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSearchOpen(false)}
-                className="w-9 h-9 rounded-full bg-[#F3EFEA] hover:bg-[#E8E0D5] text-[#4A4540] flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <X className="w-4 h-4" strokeWidth={1.5} />
-              </button>
-            </div>
-
-            <div className="px-3.5 py-2 border-b border-[#EFEAE2] flex items-center gap-1.5 overflow-x-auto">
-              {floors.map((fl) => (
-                <button
-                  key={fl.key}
-                  type="button"
-                  onClick={() => onSelectFloor(fl.key)}
-                  className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition ${
-                    fl.key === activeFloorKey
-                      ? 'bg-[#0F4C5C] text-white'
-                      : 'bg-[#F3EFEA] text-[#605B55] hover:bg-[#E8E0D5]'
-                  }`}
-                >
-                  {fl.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
-              {searchResults.length === 0 ? (
-                <div className="py-10 text-center text-xs text-[#7A736B]">
-                  Không tìm thấy phòng phù hợp với &ldquo;{searchQuery}&rdquo;
-                </div>
-              ) : (
-                searchResults.map((item) => {
-                  const active = item.id === selectedRoomId;
-                  return (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-[440px] max-h-full sm:max-h-[78dvh] bg-[#FFFDF9] rounded-[24px] shadow-2xl border border-[#E5DDD3] flex flex-col overflow-hidden"
+            >
+              <div className="shrink-0 p-3 border-b border-[#EFEAE2] flex items-center gap-2">
+                <div className="flex-1 relative flex items-center">
+                  <Search
+                    className="absolute left-3.5 w-4 h-4 text-[#7A736B] pointer-events-none"
+                    strokeWidth={1.5}
+                  />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    enterKeyHint="search"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={searchPlaceholder}
+                    className="w-full pl-9 pr-8 py-2 rounded-full bg-[#F3EFEA] text-[16px] sm:text-sm text-[#1A1817] placeholder-[#7A736B] focus:outline-none focus:ring-2 focus:ring-[#0F4C5C]"
+                  />
+                  {searchQuery && (
                     <button
-                      key={item.id}
                       type="button"
-                      onClick={() => {
-                        onSelectRoomId(item.id);
-                        setIsSearchOpen(false);
-                        setSearchQuery('');
-                      }}
-                      className={`w-full px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2.5 text-left cursor-pointer transition ${
-                        active
-                          ? 'bg-[#E8F2F4] border border-[#0F4C5C]/30'
-                          : 'hover:bg-[#F3EFEA] border border-transparent'
-                      }`}
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-3 text-[#7A736B] hover:text-[#1A1817] cursor-pointer"
+                      aria-label="Xóa từ khóa tìm kiếm"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                      <X className="w-4 h-4" strokeWidth={1.5} />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsSearchOpen(false)}
+                  className="w-9 h-9 rounded-full bg-[#F3EFEA] hover:bg-[#E8E0D5] text-[#4A4540] flex items-center justify-center shrink-0 cursor-pointer"
+                  aria-label="Đóng tìm kiếm phòng"
+                >
+                  <X className="w-4 h-4" strokeWidth={1.5} />
+                </button>
+              </div>
+
+              <div className="shrink-0 px-3.5 py-2 border-b border-[#EFEAE2] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {floors.map((fl) => (
+                  <button
+                    key={fl.key}
+                    type="button"
+                    onClick={() => onSelectFloor(fl.key)}
+                    className={`px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition ${
+                      fl.key === activeFloorKey
+                        ? 'bg-[#0F4C5C] text-white'
+                        : 'bg-[#F3EFEA] text-[#605B55] hover:bg-[#E8E0D5]'
+                    }`}
+                  >
+                    {fl.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1.5">
+                {searchResults.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-[#7A736B]">
+                    Không tìm thấy phòng phù hợp với &ldquo;{searchQuery}&rdquo;
+                  </div>
+                ) : (
+                  searchResults.map((item) => {
+                    const active = item.id === selectedRoomId;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectRoomId(item.id);
+                          setIsSearchOpen(false);
+                          setSearchQuery('');
+                        }}
+                        className={`w-full px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2.5 text-left cursor-pointer transition ${
+                          active
+                            ? 'bg-[#E8F2F4] border border-[#0F4C5C]/30'
+                            : 'hover:bg-[#F3EFEA] border border-transparent'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                              active ? 'bg-[#0F4C5C] text-white' : 'bg-[#F3EFEA] text-[#4A4540]'
+                            }`}
+                          >
+                            <MapPin className="w-4 h-4" strokeWidth={1.5} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-extrabold text-[#1A1817] truncate">
+                              {item.name}
+                            </div>
+                            <div className="text-[11px] text-[#7A736B] truncate">
+                              {item.floorLabel} • {item.hintLabel}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-lg text-[10.5px] font-extrabold font-mono shrink-0 ${
                             active ? 'bg-[#0F4C5C] text-white' : 'bg-[#F3EFEA] text-[#4A4540]'
                           }`}
                         >
-                          <MapPin className="w-4 h-4" strokeWidth={1.5} />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-extrabold text-[#1A1817] truncate">
-                            {item.name}
-                          </div>
-                          <div className="text-[11px] text-[#7A736B] truncate">
-                            {item.floorLabel} • {item.hintLabel}
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-lg text-[10.5px] font-extrabold font-mono shrink-0 ${
-                          active ? 'bg-[#0F4C5C] text-white' : 'bg-[#F3EFEA] text-[#4A4540]'
-                        }`}
-                      >
-                        {item.shortBadge}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
+                          {item.shortBadge}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             </div>
           </div>
         </div>

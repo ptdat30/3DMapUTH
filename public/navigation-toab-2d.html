@@ -350,7 +350,7 @@
     }
     .cta-btn:active { transform: scale(0.98); background: #1554CC; }
 
-    /* Search Sheet Modal */
+    /* Search Sheet Modal (Top-pinned, keyboard-safe on mobile) */
     .search-modal {
       display: none;
       position: absolute;
@@ -358,24 +358,25 @@
       z-index: 50;
       background: rgba(15, 23, 42, 0.4);
       backdrop-filter: blur(4px);
-      align-items: flex-end;
+      align-items: flex-start;
       justify-content: center;
-      padding: 12px;
+      padding: max(10px, env(safe-area-inset-top)) 10px 10px;
     }
     .search-modal.open { display: flex; }
     .search-sheet {
       width: 100%;
       max-width: 420px;
-      max-height: 82dvh;
+      max-height: 100%;
       background: #fff;
-      border-radius: 28px;
+      border-radius: 24px;
       display: flex;
       flex-direction: column;
       overflow: hidden;
       box-shadow: 0 20px 50px rgba(0,0,0,0.25);
     }
     .search-header {
-      padding: 14px;
+      flex-shrink: 0;
+      padding: 12px;
       border-bottom: 1px solid #F1F5F9;
       display: flex;
       gap: 8px;
@@ -383,16 +384,18 @@
     }
     .search-input {
       flex: 1;
-      padding: 10px 14px;
+      padding: 9px 14px;
       border-radius: 999px;
       border: none;
       background: #F1F5F9;
-      font-size: 14px;
+      font-size: 16px;
       outline: none;
     }
     .search-list {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 10px;
       display: flex;
       flex-direction: column;
@@ -864,14 +867,45 @@
       if (state.playing) rafId = requestAnimationFrame(stepAnim);
     }
 
+    function syncSearchViewport() {
+      const modal = document.getElementById('searchModal');
+      if (!modal || !modal.classList.contains('open')) return;
+      const vv = window.visualViewport;
+      if (vv && (window.innerWidth < 640 || vv.height < window.innerHeight - 80)) {
+        modal.style.top = Math.max(0, Math.round(vv.offsetTop)) + 'px';
+        modal.style.height = Math.max(220, Math.round(vv.height)) + 'px';
+        modal.style.bottom = 'auto';
+      } else {
+        modal.style.top = '';
+        modal.style.height = '';
+        modal.style.bottom = '';
+      }
+    }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncSearchViewport);
+      window.visualViewport.addEventListener('scroll', syncSearchViewport);
+    }
+
     function openSearch() {
-      document.getElementById('searchModal').classList.add('open');
+      const modal = document.getElementById('searchModal');
+      modal.classList.add('open');
       renderSearchList();
-      setTimeout(() => document.getElementById('searchInput').focus(), 80);
+      syncSearchViewport();
+      const input = document.getElementById('searchInput');
+      try {
+        input.focus({ preventScroll: true });
+      } catch {
+        input.focus();
+      }
     }
 
     function closeSearch() {
-      document.getElementById('searchModal').classList.remove('open');
+      const modal = document.getElementById('searchModal');
+      modal.classList.remove('open');
+      modal.style.top = '';
+      modal.style.height = '';
+      modal.style.bottom = '';
     }
 
     function renderSearchList() {
