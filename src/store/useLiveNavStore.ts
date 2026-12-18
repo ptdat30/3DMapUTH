@@ -136,6 +136,7 @@ export const useLiveNavStore = create<LiveNavStoreState>((set) => ({
       rerouteCount: 0,
       lastRerouteBannerAt: null,
       simPaused: false,
+      simDeviateNonce: 0,
     }),
 
   stopLiveNavigation: () =>
@@ -150,6 +151,7 @@ export const useLiveNavStore = create<LiveNavStoreState>((set) => ({
       handoffCandidate: null,
       sensorError: null,
       simPaused: false,
+      simDeviateNonce: 0,
     }),
 
   setMode: (mode) =>

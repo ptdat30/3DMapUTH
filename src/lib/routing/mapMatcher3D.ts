@@ -13,6 +13,97 @@
 
 import type { Vector3Tuple } from '@/types/navigation';
 import { DEFAULT_METERS_PER_3D_UNIT } from '@/lib/geo/cs1Calibration';
+import { normalizeDegrees } from '@/lib/geo/headingFusion';
+
+export interface PolylinePose3D {
+  x: number;
+  z: number;
+  headingDeg: number;
+  distanceUnits: number;
+  totalUnits: number;
+  reachedEnd: boolean;
+}
+
+/**
+ * Sample an exact position & travel heading along a 3D outdoor polyline at `distanceUnits`
+ * from the start. Advances seamlessly across all waypoints and 90-degree corners.
+ */
+export function samplePolylinePoseAtDistance(
+  routePoints: Vector3Tuple[],
+  distanceUnits: number,
+  fallbackHeadingDeg = 0
+): PolylinePose3D {
+  if (routePoints.length === 0) {
+    return {
+      x: 0,
+      z: 0,
+      headingDeg: normalizeDegrees(fallbackHeadingDeg),
+      distanceUnits: 0,
+      totalUnits: 0,
+      reachedEnd: true,
+    };
+  }
+
+  if (routePoints.length === 1) {
+    return {
+      x: routePoints[0][0],
+      z: routePoints[0][2],
+      headingDeg: normalizeDegrees(fallbackHeadingDeg),
+      distanceUnits: 0,
+      totalUnits: 0,
+      reachedEnd: true,
+    };
+  }
+
+  let totalUnits = 0;
+  for (let i = 0; i < routePoints.length - 1; i++) {
+    totalUnits += Math.hypot(
+      routePoints[i + 1][0] - routePoints[i][0],
+      routePoints[i + 1][2] - routePoints[i][2]
+    );
+  }
+
+  const clampedDist = Math.max(0, Math.min(distanceUnits, totalUnits));
+  const reachedEnd = totalUnits <= 1e-4 || distanceUnits >= totalUnits - 1e-3;
+
+  let acc = 0;
+  let lastValidHeading = normalizeDegrees(fallbackHeadingDeg);
+
+  for (let i = 0; i < routePoints.length - 1; i++) {
+    const [ax, , az] = routePoints[i];
+    const [bx, , bz] = routePoints[i + 1];
+    const vx = bx - ax;
+    const vz = bz - az;
+    const segLen = Math.hypot(vx, vz);
+    if (segLen < 1e-5) continue;
+
+    lastValidHeading = normalizeDegrees((Math.atan2(vx, -vz) * 180) / Math.PI);
+
+    if (clampedDist <= acc + segLen + 1e-6) {
+      const t = Math.max(0, Math.min(1, (clampedDist - acc) / segLen));
+      return {
+        x: ax + vx * t,
+        z: az + vz * t,
+        headingDeg: lastValidHeading,
+        distanceUnits: clampedDist,
+        totalUnits,
+        reachedEnd,
+      };
+    }
+
+    acc += segLen;
+  }
+
+  const endPt = routePoints[routePoints.length - 1];
+  return {
+    x: endPt[0],
+    z: endPt[2],
+    headingDeg: lastValidHeading,
+    distanceUnits: totalUnits,
+    totalUnits,
+    reachedEnd: true,
+  };
+}
 
 export interface RouteMatch3DResult {
   displayX: number;
@@ -22,6 +113,8 @@ export interface RouteMatch3DResult {
   shouldReroute: boolean;
   segmentIndex: number;
   remainingMeters: number;
+  traveledUnits: number;
+  totalUnits: number;
   progressRatio: number; // 0..1
   completedPoints: Vector3Tuple[];
   remainingPoints: Vector3Tuple[];
@@ -54,6 +147,8 @@ export class OutdoorMapMatcher {
         shouldReroute: false,
         segmentIndex: 0,
         remainingMeters: 0,
+        traveledUnits: 0,
+        totalUnits: 0,
         progressRatio: 0,
         completedPoints: [],
         remainingPoints: routePoints,
@@ -87,13 +182,22 @@ export class OutdoorMapMatcher {
       const pz = az + t * abz;
       const d = Math.hypot(userX - px, userZ - pz);
 
-      if (d < bestDistUnits) {
+      // Prefer the forward segment on near-ties at shared corners so progress advances cleanly
+      if (d < bestDistUnits - 1e-4 || (Math.abs(d - bestDistUnits) <= 1e-4 && i > bestSegIdx)) {
         bestDistUnits = d;
         bestSegIdx = i;
         bestT = t;
         bestX = px;
         bestZ = pz;
       }
+    }
+
+    // Promote corner endpoint (t ≈ 1) onto the start of the outgoing segment
+    if (bestT >= 0.999 && bestSegIdx < routePoints.length - 2) {
+      bestSegIdx += 1;
+      bestT = 0;
+      bestX = routePoints[bestSegIdx][0];
+      bestZ = routePoints[bestSegIdx][2];
     }
 
     const offRouteMeters = bestDistUnits * metersPerUnit;
@@ -121,14 +225,19 @@ export class OutdoorMapMatcher {
     const progressRatio = totalUnits > 1e-4 ? Math.min(1, traveledUnits / totalUnits) : 1;
 
     const splitPoint: Vector3Tuple = [bestX, 0.35, bestZ];
-    const completedPoints: Vector3Tuple[] = [
-      ...routePoints.slice(0, bestSegIdx + 1),
-      splitPoint,
-    ];
-    const remainingPoints: Vector3Tuple[] = [
-      splitPoint,
-      ...routePoints.slice(bestSegIdx + 1),
-    ];
+    const segStartPt = routePoints[bestSegIdx];
+    const distFromSegStart = Math.hypot(bestX - segStartPt[0], bestZ - segStartPt[2]);
+    const completedPoints: Vector3Tuple[] =
+      distFromSegStart > 0.05
+        ? [...routePoints.slice(0, bestSegIdx + 1), splitPoint]
+        : routePoints.slice(0, bestSegIdx + 1);
+
+    const nextCornerPt = routePoints[bestSegIdx + 1];
+    const distToNextCorner = Math.hypot(nextCornerPt[0] - bestX, nextCornerPt[2] - bestZ);
+    const remainingPoints: Vector3Tuple[] =
+      distToNextCorner < 0.05 && bestSegIdx + 2 < routePoints.length
+        ? [splitPoint, ...routePoints.slice(bestSegIdx + 2)]
+        : [splitPoint, ...routePoints.slice(bestSegIdx + 1)];
 
     return {
       displayX: isSnapped ? bestX : userX,
@@ -138,6 +247,8 @@ export class OutdoorMapMatcher {
       shouldReroute,
       segmentIndex: bestSegIdx,
       remainingMeters: Math.round(remainingUnits * metersPerUnit),
+      traveledUnits,
+      totalUnits,
       progressRatio,
       completedPoints,
       remainingPoints,

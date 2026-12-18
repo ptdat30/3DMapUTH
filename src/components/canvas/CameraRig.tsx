@@ -33,7 +33,14 @@ export function CameraRig({ controlsRef }: CameraRigProps) {
   const tweenRef = useRef<gsap.core.Tween | null>(null);
   const desiredCamPosRef = useRef(new THREE.Vector3());
   const desiredTargetRef = useRef(new THREE.Vector3());
+  const smoothHeadingRadRef = useRef<number | null>(null);
   const isPortrait = size.width < size.height;
+
+  useEffect(() => {
+    if (!isLiveActive || cameraFollowMode !== 'FOLLOW_HEADING_UP') {
+      smoothHeadingRadRef.current = null;
+    }
+  }, [isLiveActive, cameraFollowMode]);
 
   // Mở rộng FOV tự động trên màn hình dọc điện thoại để luôn lấy trọn kiến trúc
   useEffect(() => {
@@ -78,9 +85,21 @@ export function CameraRig({ controlsRef }: CameraRigProps) {
     const followDist = isPortrait ? 26 : 22;
     const followHeight = isPortrait ? 22 : 18;
     const lookAheadUnits = 4.5;
+    const clampedDelta = Math.min(delta, 0.1);
 
     if (cameraFollowMode === 'FOLLOW_HEADING_UP') {
-      const headingRad = (userHeadingDeg * Math.PI) / 180;
+      const targetHeadingRad = (userHeadingDeg * Math.PI) / 180;
+      if (smoothHeadingRadRef.current === null) {
+        smoothHeadingRadRef.current = targetHeadingRad;
+      } else {
+        const rotAlpha = 1 - Math.exp(-clampedDelta * 4.0);
+        const angleDiff = Math.atan2(
+          Math.sin(targetHeadingRad - smoothHeadingRadRef.current),
+          Math.cos(targetHeadingRad - smoothHeadingRadRef.current)
+        );
+        smoothHeadingRadRef.current += angleDiff * rotAlpha;
+      }
+      const headingRad = smoothHeadingRadRef.current;
       // Forward vector on XZ plane: North (0 deg) => (0, -1), East (90 deg) => (1, 0)
       const fwdX = Math.sin(headingRad);
       const fwdZ = -Math.cos(headingRad);
@@ -101,7 +120,7 @@ export function CameraRig({ controlsRef }: CameraRigProps) {
       desiredTargetRef.current.set(userWorldX, 1.0, userWorldZ - 2.0);
     }
 
-    const alpha = 1 - Math.exp(-Math.min(delta, 0.1) * 4.5);
+    const alpha = 1 - Math.exp(-clampedDelta * 4.5);
     camera.position.lerp(desiredCamPosRef.current, alpha);
     controls.target.lerp(desiredTargetRef.current, alpha);
     controls.update();

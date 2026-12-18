@@ -7,7 +7,10 @@ import {
   type ObstacleRect,
 } from '@/lib/routing/outdoorNavGraph';
 import { CS1_BUILDINGS_LAYOUT } from '@/data/cs1Layout';
-import { OutdoorMapMatcher } from '@/lib/routing/mapMatcher3D';
+import {
+  OutdoorMapMatcher,
+  samplePolylinePoseAtDistance,
+} from '@/lib/routing/mapMatcher3D';
 import { computeOutdoorTurnInstruction } from '@/lib/routing/turnByTurnEngine';
 
 function segmentIntersectsRect(
@@ -108,5 +111,54 @@ describe('CS1 Outdoor NavGraph & Nearest Entrance A* Routing', () => {
     const cue = computeOutdoorTurnInstruction(route.points, route.targetNode.label);
     expect(cue.headline.length).toBeGreaterThan(0);
     expect(cue.remainingTotalMeters).toBeGreaterThan(0);
+  });
+
+  it('advances cleanly across every 90-degree corner without stalling in OutdoorMapMatcher and simulator stepper', () => {
+    const origins: Array<[number, number]> = [
+      [-20.0, 18.2], // QR 1 (Cổng 1 Tòa B)
+      [2.0, 29.0],   // Cổng chính Võ Oanh
+      [16.8, 14.5],  // QR 2 (Sảnh A - E)
+    ];
+    const targets = ['toa_a', 'toa_b', 'toa_c', 'toa_d', 'toa_e', 'toa_f'] as const;
+
+    for (const [startX, startZ] of origins) {
+      for (const target of targets) {
+        const route = computeOutdoorRouteAStar(startX, startZ, target);
+        const matcher = new OutdoorMapMatcher();
+
+        // 1. Verify matcher advances past every intermediate corner and never emits duplicate remainingPoints[0..1]
+        for (let i = 1; i < route.points.length - 1; i++) {
+          const [cx, , cz] = route.points[i];
+          const cornerMatch = matcher.match(cx, cz, route.points, i * 100);
+          expect(cornerMatch.segmentIndex).toBeGreaterThanOrEqual(i);
+          if (cornerMatch.remainingPoints.length >= 2) {
+            const [r0x, , r0z] = cornerMatch.remainingPoints[0];
+            const [r1x, , r1z] = cornerMatch.remainingPoints[1];
+            expect(Math.hypot(r1x - r0x, r1z - r0z)).toBeGreaterThan(0.05);
+          }
+        }
+
+        // 2. Verify continuous polyline simulation walks from start to destination with zero stalls
+        let dist = 0;
+        let lastPose = samplePolylinePoseAtDistance(route.points, 0);
+        let ticks = 0;
+        const stepUnits = 0.08;
+        while (!lastPose.reachedEnd && ticks < 2000) {
+          dist += stepUnits;
+          const pose = samplePolylinePoseAtDistance(route.points, dist, lastPose.headingDeg);
+          expect(Number.isFinite(pose.headingDeg)).toBe(true);
+          expect(pose.headingDeg).toBeGreaterThanOrEqual(0);
+          expect(pose.headingDeg).toBeLessThan(360);
+          expect(pose.distanceUnits).toBeGreaterThanOrEqual(lastPose.distanceUnits);
+          lastPose = pose;
+          ticks++;
+        }
+
+        expect(lastPose.reachedEnd).toBe(true);
+        expect(
+          Math.hypot(lastPose.x - route.targetNode.x, lastPose.z - route.targetNode.z)
+        ).toBeLessThan(0.1);
+      }
+    }
   });
 });

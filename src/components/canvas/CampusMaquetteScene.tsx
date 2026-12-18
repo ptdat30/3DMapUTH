@@ -7,6 +7,7 @@ import { OrbitControls, Html, useGLTF, AdaptiveDpr, AdaptiveEvents, Environment,
 import { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import { useNavigationStore } from '@/store/useNavigationStore';
+import { useLiveNavStore } from '@/store/useLiveNavStore';
 import { useTwinStore } from '@/store/useTwinStore';
 import { useEnvironmentStore, ResolvedTimeOfDay } from '@/store/useEnvironmentStore';
 import { CameraRig } from './CameraRig';
@@ -554,6 +555,9 @@ function Cs1QrAndOutdoorRouteLayer({ timeOfDay }: { timeOfDay: ResolvedTimeOfDay
   );
 }
 
+// Stable default target tuple so React re-renders never reset OrbitControls.target
+const DEFAULT_ORBIT_TARGET: [number, number, number] = [0, 3, 4];
+
 // ============================================================================
 // MAIN CAMPUS MAQUETTE SCENE (CƠ SỞ 1)
 // ============================================================================
@@ -563,6 +567,7 @@ export function CampusMaquetteScene({ paused = false }: { paused?: boolean } = {
   const isTwinMode = useTwinStore((state) => state.isTwinMode);
   const selectedBuildingCode = useNavigationStore((state) => state.selectedBuildingCode);
   const isNavigating = useNavigationStore((state) => state.isNavigating);
+  const isLiveActive = useLiveNavStore((state) => state.isLiveActive);
   const [hasUserInteracted, setHasUserInteracted] = useState(false);
   const [isMobileViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768
@@ -585,7 +590,8 @@ export function CampusMaquetteScene({ paused = false }: { paused?: boolean } = {
     };
   }, [syncRealTime, fetchLiveWeather]);
 
-  const shouldAutoOrbit = !isTwinMode && !hasUserInteracted && !selectedBuildingCode && !isNavigating;
+  const shouldAutoOrbit =
+    !isTwinMode && !hasUserInteracted && !selectedBuildingCode && !isNavigating && !isLiveActive;
 
   // Lighting presets for Day / Sunset / Night cinematic moods
   const sceneMood = useMemo(() => {
@@ -775,7 +781,7 @@ export function CampusMaquetteScene({ paused = false }: { paused?: boolean } = {
           maxPolarAngle={Math.PI / 2 - 0.08}
           minDistance={12}
           maxDistance={135}
-          target={[0, 3, 4]}
+          target={DEFAULT_ORBIT_TARGET}
         />
 
         {/* Nền đô thị mở rộng (hòa mượt vào đường chân trời nhờ fog) */}

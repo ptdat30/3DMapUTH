@@ -220,7 +220,6 @@ function NavigationAppContent() {
   const [live2dAutoMode, setLive2dAutoMode] = useState<'pdr' | 'simulator' | null>(null);
 
   const isLiveActive = useLiveNavStore((state) => state.isLiveActive);
-  const liveMode = useLiveNavStore((state) => state.mode);
   const startLiveNavigation = useLiveNavStore((state) => state.startLiveNavigation);
   const stopLiveNavigation = useLiveNavStore((state) => state.stopLiveNavigation);
   const setLivePhase = useLiveNavStore((state) => state.setPhase);
@@ -287,6 +286,7 @@ function NavigationAppContent() {
     bldCode: 'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
     gate?: BuildingBGateId
   ) => {
+    const currentMode = useLiveNavStore.getState().mode;
     setLivePhase('INDOOR_2D');
     setActive2dBuilding(bldCode);
     if (bldCode === 'toa_b' && gate) {
@@ -295,7 +295,7 @@ function NavigationAppContent() {
     } else {
       setSelectedEntryGateId(undefined);
     }
-    setLive2dAutoMode(liveMode === 'simulator' ? 'simulator' : 'pdr');
+    setLive2dAutoMode(currentMode === 'simulator' ? 'simulator' : 'pdr');
     setShow2dModal(true);
   };
 

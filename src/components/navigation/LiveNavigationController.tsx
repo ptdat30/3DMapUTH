@@ -27,7 +27,10 @@ import {
 } from '@/lib/geo/cs1Calibration';
 import { normalizeDegrees } from '@/lib/geo/headingFusion';
 import { computeOutdoorRouteAStar } from '@/lib/routing/outdoorNavGraph';
-import { OutdoorMapMatcher } from '@/lib/routing/mapMatcher3D';
+import {
+  OutdoorMapMatcher,
+  samplePolylinePoseAtDistance,
+} from '@/lib/routing/mapMatcher3D';
 import { computeOutdoorTurnInstruction } from '@/lib/routing/turnByTurnEngine';
 import {
   getRecommendedGateForPart,
@@ -46,6 +49,41 @@ function triggerHaptic(pattern: number | number[] = 90): void {
   }
 }
 
+/**
+ * Pick a single fixed perpendicular deviation heading pointing toward the open
+ * central courtyard (-3.6, 2.5) so "Thử đi lệch" walks cleanly off-route in a
+ * straight line instead of spinning in circles.
+ */
+function pickCourtyardDeviationHeading(
+  x: number,
+  z: number,
+  routeHeadingDeg: number
+): number {
+  const candidates = [
+    normalizeDegrees(routeHeadingDeg + 90),
+    normalizeDegrees(routeHeadingDeg - 90),
+  ];
+  const probeDist = 8;
+  const courtX = -3.6;
+  const courtZ = 2.5;
+
+  let bestHeading = candidates[0];
+  let bestDist = Number.POSITIVE_INFINITY;
+
+  for (const deg of candidates) {
+    const rad = (deg * Math.PI) / 180;
+    const px = x + Math.sin(rad) * probeDist;
+    const pz = z - Math.cos(rad) * probeDist;
+    const dist = Math.hypot(px - courtX, pz - courtZ);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestHeading = deg;
+    }
+  }
+
+  return bestHeading;
+}
+
 export interface LiveNavigationControllerProps {
   onHandoffTo2D: (
     buildingCode: 'toa_a' | 'toa_b' | 'toa_c' | 'toa_d' | 'toa_e' | 'toa_f',
@@ -56,6 +94,7 @@ export interface LiveNavigationControllerProps {
 export function LiveNavigationController({
   onHandoffTo2D,
 }: LiveNavigationControllerProps) {
+  void onHandoffTo2D;
   const targetRoom = useNavigationStore((s) => s.targetRoom);
   const currentCampusCode = useNavigationStore((s) => s.currentCampusCode);
 
@@ -74,7 +113,12 @@ export function LiveNavigationController({
   const activeRoutePointsRef = useRef<Vector3Tuple[]>([]);
   const activeTargetLabelRef = useRef<string>('Tòa nhà đích');
   const announcedHandoffRef = useRef<boolean>(false);
+  const simDistanceUnitsRef = useRef<number>(0);
   const simDeviationUntilRef = useRef<number>(0);
+  const simDeviationHeadingRef = useRef<number | null>(null);
+  const lastHandledDeviateNonceRef = useRef<number>(simDeviateNonce);
+  const wasDeviatingRef = useRef<boolean>(false);
+  const hasSettledAtEndRef = useRef<boolean>(false);
   const simPosRef = useRef<{ x: number; z: number; headingDeg: number }>({
     x: 2.0,
     z: 29.0,
@@ -110,10 +154,15 @@ export function LiveNavigationController({
     currentCampusCode === 'cs1' &&
     (phase === 'OUTDOOR_3D' || phase === 'HANDOFF_DOOR');
 
-  // Trigger simulated off-route walk when user presses "Thử đi lệch"
+  // Trigger simulated off-route walk ONLY when user actively clicks "Thử đi lệch"
   useEffect(() => {
+    if (simDeviateNonce === lastHandledDeviateNonceRef.current) return;
+    lastHandledDeviateNonceRef.current = simDeviateNonce;
     if (simDeviateNonce > 0 && mode === 'simulator') {
-      simDeviationUntilRef.current = Date.now() + 4800;
+      const { x, z, headingDeg } = simPosRef.current;
+      simDeviationHeadingRef.current = pickCourtyardDeviationHeading(x, z, headingDeg);
+      simDeviationUntilRef.current = Date.now() + 5200;
+      hasSettledAtEndRef.current = false;
     }
   }, [simDeviateNonce, mode]);
 
@@ -179,7 +228,7 @@ export function LiveNavigationController({
         calibration.metersPerUnit
       );
 
-      const handoff =
+      const rawHandoff =
         snap.geofence.zone === 'INSIDE_CAMPUS'
           ? detectNearbyBuildingEntrance(
               match.displayX,
@@ -189,8 +238,12 @@ export function LiveNavigationController({
               calibration
             )
           : null;
+      const handoff =
+        rawHandoff && rawHandoff.buildingCode === targetInfo.buildingCode
+          ? rawHandoff
+          : null;
 
-      if (handoff && handoff.buildingCode === targetInfo.buildingCode && !announcedHandoffRef.current) {
+      if (handoff && !announcedHandoffRef.current) {
         announcedHandoffRef.current = true;
         setPhase('HANDOFF_DOOR');
         triggerHaptic([120, 80, 120]);
@@ -225,6 +278,11 @@ export function LiveNavigationController({
       activeRoutePointsRef.current = [];
       mapMatcherRef.current.reset();
       announcedHandoffRef.current = false;
+      simDistanceUnitsRef.current = 0;
+      simDeviationUntilRef.current = 0;
+      simDeviationHeadingRef.current = null;
+      wasDeviatingRef.current = false;
+      hasSettledAtEndRef.current = false;
       return;
     }
 
@@ -232,8 +290,12 @@ export function LiveNavigationController({
     const startX = startState.userWorldX;
     const startZ = startState.userWorldZ;
 
-    simPosRef.current = { x: startX, z: startZ, headingDeg: 0 };
     announcedHandoffRef.current = false;
+    simDistanceUnitsRef.current = 0;
+    simDeviationUntilRef.current = 0;
+    simDeviationHeadingRef.current = null;
+    wasDeviatingRef.current = false;
+    hasSettledAtEndRef.current = false;
     mapMatcherRef.current.reset();
 
     const routeRes = computeOutdoorRouteAStar(
@@ -243,6 +305,13 @@ export function LiveNavigationController({
       targetInfo.preferredGate,
       { preferCovered, metersPerUnit: calibration.metersPerUnit }
     );
+
+    const startPose = samplePolylinePoseAtDistance(routeRes.points, 0, 0);
+    simPosRef.current = {
+      x: routeRes.snappedStart.x,
+      z: routeRes.snappedStart.z,
+      headingDeg: startPose.headingDeg,
+    };
 
     activeRoutePointsRef.current = routeRes.points;
     activeTargetLabelRef.current = routeRes.targetNode.label;
@@ -269,7 +338,7 @@ export function LiveNavigationController({
     updateLiveFrame({
       userWorldX: routeRes.snappedStart.x,
       userWorldZ: routeRes.snappedStart.z,
-      userHeadingDeg: 0,
+      userHeadingDeg: startPose.headingDeg,
       accuracyMeters: mode === 'simulator' ? 4 : startState.accuracyMeters,
       speedMps: 0,
       signalQuality: mode === 'simulator' ? 'EXCELLENT' : startState.signalQuality,
@@ -281,8 +350,6 @@ export function LiveNavigationController({
       turnInstruction: initialInstruction,
       handoffCandidate: null,
     });
-
-    void onHandoffTo2D;
   }, [
     isOutdoorLiveRunning,
     targetInfo.buildingCode,
@@ -291,10 +358,9 @@ export function LiveNavigationController({
     mode,
     calibration,
     updateLiveFrame,
-    onHandoffTo2D,
   ]);
 
-  // Smooth 3D Outdoor Mock Live Simulator loop (1.25 m/s * multiplier + deviation auto-reroute demo)
+  // Smooth 3D Outdoor Mock Live Simulator loop (1.35 m/s * multiplier + deviation auto-reroute demo)
   useEffect(() => {
     if (!isOutdoorLiveRunning || mode !== 'simulator') return;
 
@@ -310,43 +376,56 @@ export function LiveNavigationController({
         const speedMps = 1.35 * simSpeedMultiplier;
         const stepUnits = (speedMps * dtSec) / calibration.metersPerUnit;
 
+        const nowMs = Date.now();
+        const isDeviating = nowMs < simDeviationUntilRef.current;
+
+        if (hasSettledAtEndRef.current && !isDeviating) {
+          rafId = requestAnimationFrame(step);
+          return;
+        }
+
         let curX = simPosRef.current.x;
         let curZ = simPosRef.current.z;
         let headingDeg = simPosRef.current.headingDeg;
-
-        const isDeviating = Date.now() < simDeviationUntilRef.current;
+        let reachedEnd = false;
 
         if (isDeviating) {
-          // Intentionally walk perpendicular/eastward into courtyard to demonstrate real A* Auto-Reroute
-          const driftAngleRad = (headingDeg + 85) * (Math.PI / 180);
+          wasDeviatingRef.current = true;
+          const fixedHeading =
+            simDeviationHeadingRef.current ??
+            pickCourtyardDeviationHeading(curX, curZ, headingDeg);
+          simDeviationHeadingRef.current = fixedHeading;
+          const driftAngleRad = (fixedHeading * Math.PI) / 180;
           const dx = Math.sin(driftAngleRad) * stepUnits * 1.45;
           const dz = -Math.cos(driftAngleRad) * stepUnits * 1.45;
           curX = Math.max(-19, Math.min(18, curX + dx));
           curZ = Math.max(-11, Math.min(26, curZ + dz));
-          headingDeg = normalizeDegrees((Math.atan2(dx, -dz) * 180) / Math.PI);
+          headingDeg = fixedHeading;
         } else {
-          // Move smoothly along remaining polyline waypoints
-          const preMatch = mapMatcherRef.current.match(
-            curX,
-            curZ,
-            currentPoints,
-            Date.now(),
-            calibration.metersPerUnit
-          );
-          const rem = preMatch.remainingPoints;
-          if (rem.length >= 2) {
-            const nextPt = rem[1];
-            const vx = nextPt[0] - curX;
-            const vz = nextPt[2] - curZ;
-            const segDist = Math.hypot(vx, vz);
-
-            if (segDist > 0.05) {
-              const move = Math.min(stepUnits, segDist);
-              curX += (vx / segDist) * move;
-              curZ += (vz / segDist) * move;
-              headingDeg = normalizeDegrees((Math.atan2(vx, -vz) * 180) / Math.PI);
-            }
+          if (wasDeviatingRef.current) {
+            const syncMatch = mapMatcherRef.current.match(
+              curX,
+              curZ,
+              currentPoints,
+              nowMs,
+              calibration.metersPerUnit
+            );
+            simDistanceUnitsRef.current = syncMatch.traveledUnits;
+            simDeviationHeadingRef.current = null;
+            wasDeviatingRef.current = false;
           }
+
+          simDistanceUnitsRef.current += stepUnits;
+          const pose = samplePolylinePoseAtDistance(
+            currentPoints,
+            simDistanceUnitsRef.current,
+            headingDeg
+          );
+          simDistanceUnitsRef.current = pose.distanceUnits;
+          curX = pose.x;
+          curZ = pose.z;
+          headingDeg = pose.headingDeg;
+          reachedEnd = pose.reachedEnd;
         }
 
         simPosRef.current = { x: curX, z: curZ, headingDeg };
@@ -357,12 +436,15 @@ export function LiveNavigationController({
           curX,
           curZ,
           routePointsToUse,
-          Date.now(),
+          nowMs,
           calibration.metersPerUnit
         );
 
         if (match.shouldReroute) {
           simDeviationUntilRef.current = 0; // Stop deviating after triggering reroute
+          simDeviationHeadingRef.current = null;
+          wasDeviatingRef.current = false;
+          hasSettledAtEndRef.current = false;
           const rerouted = computeOutdoorRouteAStar(
             curX,
             curZ,
@@ -373,12 +455,22 @@ export function LiveNavigationController({
           routePointsToUse = rerouted.points;
           activeRoutePointsRef.current = rerouted.points;
           activeTargetLabelRef.current = rerouted.targetNode.label;
+          const rerouteStartPose = samplePolylinePoseAtDistance(
+            rerouted.points,
+            0,
+            headingDeg
+          );
+          simDistanceUnitsRef.current = 0;
+          curX = rerouted.snappedStart.x;
+          curZ = rerouted.snappedStart.z;
+          headingDeg = rerouteStartPose.headingDeg;
+          simPosRef.current = { x: curX, z: curZ, headingDeg };
           mapMatcherRef.current.reset();
           match = mapMatcherRef.current.match(
             curX,
             curZ,
             routePointsToUse,
-            Date.now(),
+            nowMs,
             calibration.metersPerUnit
           );
           didReroute = true;
@@ -391,23 +483,28 @@ export function LiveNavigationController({
           calibration.metersPerUnit
         );
 
-        const handoff = detectNearbyBuildingEntrance(
+        const rawHandoff = detectNearbyBuildingEntrance(
           match.displayX,
           match.displayZ,
           targetInfo.buildingCode,
           6.2,
           calibration
         );
+        const handoff =
+          rawHandoff &&
+          rawHandoff.buildingCode === targetInfo.buildingCode &&
+          (match.remainingMeters <= 8 || reachedEnd)
+            ? rawHandoff
+            : null;
 
-        if (
-          handoff &&
-          handoff.buildingCode === targetInfo.buildingCode &&
-          match.remainingMeters <= 6 &&
-          !announcedHandoffRef.current
-        ) {
+        if (handoff && !announcedHandoffRef.current) {
           announcedHandoffRef.current = true;
           setPhase('HANDOFF_DOOR');
           triggerHaptic([120, 80, 120]);
+        }
+
+        if (reachedEnd && !isDeviating) {
+          hasSettledAtEndRef.current = true;
         }
 
         const simLatLng = world3DToLatLng(match.displayX, match.displayZ, calibration);
@@ -417,7 +514,7 @@ export function LiveNavigationController({
           userWorldZ: match.displayZ,
           userHeadingDeg: headingDeg,
           accuracyMeters: 4,
-          speedMps: Number(speedMps.toFixed(1)),
+          speedMps: reachedEnd ? 0 : Number(speedMps.toFixed(1)),
           signalQuality: 'EXCELLENT',
           geofenceStatus: computeCampusGeofenceStatus(
             simLatLng.lat,
