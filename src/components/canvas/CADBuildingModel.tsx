@@ -438,10 +438,27 @@ function BuildingNameBadge({
     }
   };
 
-  const letter = buildingCode ? buildingCode.replace(/^toa_/i, '').toUpperCase() : '';
-  const shortSubtitle = buildingName.includes('(')
-    ? buildingName.split('(')[1].replace(')', '').split('&')[0].trim()
-    : buildingName;
+  const CS3_TAG_OVERRIDES: Record<string, { badge: string; label: string }> = {
+    toa_h: { badge: 'H', label: 'Khu Nhà H' },
+    toa_i_lon: { badge: 'I', label: 'Tòa I Lớn' },
+    toa_i_duong: { badge: 'I', label: 'Tòa I Nhỏ' },
+    xuong_oto: { badge: 'X', label: 'Xưởng Thực Hành Ô Tô' },
+    toa_j: { badge: 'J', label: 'Tòa J (KTX)' },
+    toa_k: { badge: 'K', label: 'Khu Nhà K' },
+    toa_l: { badge: 'L', label: 'Phòng Gym' },
+    nha_da_nang: { badge: 'ĐN', label: 'Nhà Đa Năng' },
+  };
+  const override = buildingCode ? CS3_TAG_OVERRIDES[buildingCode] : undefined;
+  const letter = override
+    ? override.badge
+    : buildingCode
+      ? buildingCode.replace(/^toa_/i, '').toUpperCase().slice(0, 2)
+      : '';
+  const shortSubtitle = override
+    ? override.label
+    : buildingName.includes('(')
+      ? buildingName.split('(')[1].replace(')', '').split('&')[0].trim()
+      : buildingName;
 
   return (
     <SafeHtmlOverlay
@@ -466,7 +483,7 @@ function BuildingNameBadge({
       >
         {letter && (
           <span
-            className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black leading-none transition-colors ${
+            className={`min-w-5 h-5 px-1 rounded-full shrink-0 flex items-center justify-center text-[10px] font-black leading-none transition-colors ${
               isSelected
                 ? 'bg-white text-blue-600'
                 : isNight

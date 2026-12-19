@@ -1143,19 +1143,33 @@ export function computeRouteBuildingE(
       ? { x: 1056, y: 264 }
       : rawStart;
   const corridorY = 264;
-  const door = room.coords.doors?.[0] ?? {
-    x: room.coords.x + room.coords.width / 2,
-    y: room.coords.y + room.coords.height,
-    side: 'bottom' as const,
-  };
+  const doors = room.coords.doors;
+  const door =
+    doors && doors.length > 0
+      ? doors.reduce((best, curr) =>
+          Math.abs(curr.x - start.x) < Math.abs(best.x - start.x) ? curr : best
+        )
+      : {
+          x: room.coords.x + room.coords.width / 2,
+          y: room.coords.y + room.coords.height,
+          side: 'bottom' as const,
+        };
 
   const targetX = door.side === 'left' ? door.x - 16 : door.side === 'right' ? door.x + 16 : door.x;
-  const waypoints: Point2D[] = [
-    start,
-    { x: start.x, y: corridorY },
-    { x: targetX, y: corridorY },
-    { x: door.x, y: door.y },
-  ];
+  const waypoints: Point2D[] =
+    door.side === 'left' || door.side === 'right'
+      ? [
+          start,
+          { x: start.x, y: door.y },
+          { x: targetX, y: door.y },
+          { x: door.x, y: door.y },
+        ]
+      : [
+          start,
+          { x: start.x, y: corridorY },
+          { x: targetX, y: corridorY },
+          { x: door.x, y: door.y },
+        ];
 
   const level =
     room.floor === 'ground' ? 0 : room.floor === 'floor1' ? 1 : room.floor === 'floor2' ? 2 : 3;
