@@ -81,7 +81,7 @@ const WALKWAY_JUNCTION_NODES: OutdoorNavNode[] = [
   { id: 'qr_1', label: 'Lối ra Cổng 1 Tòa B (từ QR 1 • B.301A T3)', kind: 'QR_ANCHOR', x: -20.0, z: 18.2, qrCode: 'cs1_qr_1' },
   { id: 'j_sw_court', label: 'Góc Tây Nam sân trung tâm', kind: 'JUNCTION', x: -18.2, z: 13.1 },
   { id: 'j_west_mid', label: 'Dọc hành lang ngoài Tòa B', kind: 'JUNCTION', x: -18.2, z: 7.0 },
-  { id: 'j_nw_court', label: 'Góc Tây Bắc sân (trước Cổng 3 Tòa B)', kind: 'JUNCTION', x: -18.2, z: -4.5 },
+  { id: 'j_nw_court', label: 'Góc Tây Bắc sân (trước Cổng 3 Tòa B)', kind: 'JUNCTION', x: -18.2, z: -6.5 },
 
   // South Courtyard Spine along Z = 13.1 (clears Tòa A Z min = 13.99 & Tòa C Z max = 12.26)
   { id: 'j_south_spine', label: 'Sân trước Tòa A (hướng Tòa D)', kind: 'JUNCTION', x: -3.6, z: 13.1 },
@@ -92,12 +92,12 @@ const WALKWAY_JUNCTION_NODES: OutdoorNavNode[] = [
   // Central Courtyard & Inner Tòa C Courtyard Walkways
   { id: 'j_center_plaza', label: 'Giữa sân trung tâm CS1', kind: 'JUNCTION', x: -3.6, z: 2.5 },
   { id: 'j_east_c_mid', label: 'Sân trước cánh Đông Tòa C', kind: 'JUNCTION', x: 11.6, z: 2.5 },
-  { id: 'j_b_ne_corner', label: 'Góc Đông cánh Bắc Tòa B', kind: 'JUNCTION', x: -6.8, z: -4.5 },
+  { id: 'j_b_ne_corner', label: 'Góc Đông tháp cầu thang Tòa B', kind: 'JUNCTION', x: -4.6, z: -6.5 },
   { id: 'j_north_entry', label: 'Đầu lối rẽ hành lang Tòa B – C', kind: 'JUNCTION', x: -3.6, z: -4.5 },
   { id: 'j_north_spine', label: 'Cửa ngõ lối đi giữa Tòa B – C', kind: 'JUNCTION', x: -3.6, z: -6.5 },
-  { id: 'j_b_north_pass', label: 'Lối đi khe Tòa B – Tòa D (hướng Tòa F)', kind: 'JUNCTION', x: -6.8, z: -13.895 },
-  { id: 'j_d_west_pass', label: 'Lối rẽ Tây trước Tòa D', kind: 'JUNCTION', x: -8.0, z: -13.895 },
-  { id: 'j_f_east_pass', label: 'Hành lang nối Tòa D – Tháp đồng hồ Tòa F', kind: 'JUNCTION', x: -8.55, z: -13.895 },
+  { id: 'j_b_north_pass', label: 'Lối đi khe Tòa B – Tòa D (hướng Tòa F)', kind: 'JUNCTION', x: -4.6, z: -13.95 },
+  { id: 'j_d_west_pass', label: 'Lối rẽ Tây trước Tòa D', kind: 'JUNCTION', x: -8.0, z: -13.95 },
+  { id: 'j_f_east_pass', label: 'Hành lang nối Tòa D – Tháp đồng hồ Tòa F', kind: 'JUNCTION', x: -8.55, z: -13.95 },
 ];
 
 export const CS1_OUTDOOR_NODES: OutdoorNavNode[] = [
@@ -144,9 +144,9 @@ export const CS1_OUTDOOR_EDGES: OutdoorNavEdge[] = [
   { id: 'e_ccorner_cwest', from: 'ent_toa_c_corner', to: 'ent_toa_c_west', isAccessible: true, isCovered: true },
   { id: 'e_cwest_nspine', from: 'ent_toa_c_west', to: 'j_north_spine', isAccessible: true, isCovered: true },
 
-  // North Courtyard & Breezeway hugging Tòa B north wing to Tòa D & Tòa F (Clock Tower East entrance)
+  // North Courtyard & Breezeway hugging Tòa B north wing, clearing Right_End_Open_Stair_Tower (X max = -6.10), to Tòa D & Tòa F
   { id: 'e_nw_bne', from: 'j_nw_court', to: 'j_b_ne_corner', isAccessible: true, isCovered: true },
-  { id: 'e_bne_nentry', from: 'j_b_ne_corner', to: 'j_north_entry', isAccessible: true, isCovered: true },
+  { id: 'e_bne_nspine', from: 'j_b_ne_corner', to: 'j_north_spine', isAccessible: true, isCovered: true },
   { id: 'e_bne_bnpass', from: 'j_b_ne_corner', to: 'j_b_north_pass', isAccessible: true, isCovered: true },
   { id: 'e_bnpass_dpass', from: 'j_b_north_pass', to: 'j_d_west_pass', isAccessible: true, isCovered: true },
   { id: 'e_center_nentry', from: 'j_center_plaza', to: 'j_north_entry', isAccessible: true, isParkingCrossing: true },
@@ -168,12 +168,13 @@ export interface ObstacleRect {
 
 export const CS1_BUILDING_OBSTACLES: ObstacleRect[] = [
   { code: 'toa_a', minX: -15.78, maxX: 19.77, minZ: 13.99, maxZ: 22.34 },
-  { code: 'toa_b_west', minX: -29.59, maxX: -21.2, minZ: -13.88, maxZ: 29.89 },
-  { code: 'toa_b_north', minX: -29.59, maxX: -8.19, minZ: -13.88, maxZ: -5.5 },
+  { code: 'toa_b_west', minX: -29.9, maxX: -23.45, minZ: -13.47, maxZ: 29.27 },
+  { code: 'toa_b_north', minX: -29.9, maxX: -7.69, minZ: -13.47, maxZ: -8.74 },
+  { code: 'toa_b_stair_tower', minX: -7.98, maxX: -6.1, minZ: -11.36, maxZ: -8.03 },
   { code: 'toa_c_east', minX: 13.2, maxX: 21.61, minZ: -16.28, maxZ: 12.26 },
   { code: 'toa_c_north', minX: 2.19, maxX: 21.61, minZ: -16.28, maxZ: -8.0 },
-  { code: 'toa_d', minX: -8.47, maxX: 1.21, minZ: -29.1, maxZ: -13.91 },
-  { code: 'toa_f', minX: -29.88, maxX: -9.91, minZ: -21.42, maxZ: -13.23 },
+  { code: 'toa_d', minX: -8.43, maxX: 1.23, minZ: -23.87, maxZ: -14.53 },
+  { code: 'toa_f', minX: -29.87, maxX: -9.93, minZ: -22.31, maxZ: -14.09 },
   { code: 'toa_e', minX: 23.73, maxX: 32.06, minZ: -1.75, maxZ: 27.14 },
 ];
 

@@ -2,6 +2,13 @@
 
 ## 1. Các tính năng đã hoàn thành (Completed Features)
 
+- [x] **Sửa tuyến dẫn đường 3D → 2D từ Tòa B sang Tòa F vòng gọn qua phía Đông tháp cầu thang hở Tòa B (2026-12-19):**
+  - **Nguyên nhân:** Sau khi thay model `toa_b.glb?v=10` mới có tháp cầu thang hở cuối cánh Bắc (`Right_End_Open_Stair_Tower`, `X ∈ [-7.98, -6.10], Z ∈ [-11.36, -8.03]`), hai nút `j_b_ne_corner` (`-6.8, -4.5`) và `j_b_north_pass` (`-6.8, -13.895`) trong `src/lib/routing/outdoorNavGraph.ts` chạy thẳng ở `X = -6.8` nên cắt xuyên qua tháp cầu thang Tòa B.
+  - **Khắc phục:**
+    - Cập nhật trục hành lang Bắc Tòa B lên mép Bắc sân (`Z = -6.5`, đồng bộ `j_nw_court`, `j_b_ne_corner`, `toa_b_gate3` trong `src/data/cs1Layout.ts` và nối thẳng `e_bne_nspine` sang `j_north_spine`).
+    - Dịch đoạn vòng phía Đông tháp cầu thang Tòa B sang `X = -4.6` (`j_b_ne_corner: (-4.6, -6.5)` → `j_b_north_pass: (-4.6, -13.95)` → `j_d_west_pass: (-8.0, -13.95)` → `j_f_east_pass: (-8.55, -13.95)` → `ent_toa_f_main: (-9.1, -14.2)`), đảm bảo khe hở rõ ràng ngoài tháp cầu thang và khớp sát nét vẽ thực tế.
+    - Cập nhật `CS1_BUILDING_OBSTACLES` theo bounding box đo thực tế của `toa_b.glb`, `toa_d.glb`, `toa_f.glb` (bổ sung riêng khối `toa_b_stair_tower`) và cập nhật regression test trong `tests/unit/outdoorNavGraph.test.ts`.
+  - **Kiểm chứng:** `vitest run tests/unit` (34/34 pass), `tsc --noEmit` (0 lỗi), `eslint --quiet` (0 lỗi), và kiểm chứng trực quan 3D trên `http://localhost:3000` (tuyến từ QR 1 → F001 vòng gọn qua phía Đông tháp cầu thang Tòa B vào Cổng Tòa F, 0 lỗi console).
 - [x] **Thay thế mô hình 3D Tòa B mới (`toa_b.glb`) cho Cơ sở 1 (2026-12-19):**
   - Tối ưu hóa `toa_b.glb` (`6.49 MB → 0.33 MB`, giảm 94.9%) bằng hàn đỉnh không mất hình học (`149,964 → 88,825` vertices, giữ nguyên 100% 49,988 tam giác & 32 mesh), nén `KHR_draco_mesh_compression` 14-bit, chuyển toàn bộ 18 texture sang `EXT_texture_webp` giữ nguyên độ phân giải gốc (ưu tiên chất lượng 92 cho `Campus_Yellow_Sign_Plaque`), chuẩn hóa tâm & trục dài nhất `X ∈ [-0.95, +0.95]`; ghi đè trực tiếp vào `public/models/cs1/toa_b.glb`.
   - Căn chỉnh tỷ lệ `scale: [22.5, 29.0, 22.5]` (`height: 8.2m`, che thêm 1 tầng Tòa F phía sau và cân xứng chiều cao với Tòa C `8.04m` đối diện mà không thay đổi số tầng/hình học mesh gốc), `position: [-18.0, 4.13, 7.9]`, `rotation: [0, Math.PI / 2, 0]`, `heightOffset: -1.52` trong `src/data/cs1Layout.ts` (góc chữ L hướng Tây Bắc, Cổng 1 mái xanh đặt ngay cạnh `QR 1`, Cổng 3 mái xanh góc trong chữ L, tháp cầu thang hở cuối cánh Bắc nối sang hành lang Tòa D, tách gọn trước Tòa F và áp sát mặt sân).

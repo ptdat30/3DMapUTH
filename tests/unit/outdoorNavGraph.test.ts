@@ -175,15 +175,15 @@ describe('CS1 Outdoor NavGraph & Nearest Entrance A* Routing', () => {
     expect(hasCenterPlaza(routeToF.points)).toBe(false);
     expect(hasCenterPlaza(routeToD.points)).toBe(false);
 
-    // Both routes hug Building B west corridor up to inner L-corner (-18.2, -4.5) then east along north wing (-6.8, -4.5)
-    expect(hasPoint(routeToF.points, -18.2, -4.5)).toBe(true);
-    expect(hasPoint(routeToF.points, -6.8, -4.5)).toBe(true);
-    expect(hasPoint(routeToF.points, -6.8, -13.895)).toBe(true);
+    // Both routes hug Building B west corridor up to inner L-corner (-18.2, -6.5) then east past Building B's open stair tower (-4.6, -6.5)
+    expect(hasPoint(routeToF.points, -18.2, -6.5)).toBe(true);
+    expect(hasPoint(routeToF.points, -4.6, -6.5)).toBe(true);
+    expect(hasPoint(routeToF.points, -4.6, -13.95)).toBe(true);
     expect(routeToF.targetNode.id).toBe('ent_toa_f_main');
 
-    expect(hasPoint(routeToD.points, -18.2, -4.5)).toBe(true);
-    expect(hasPoint(routeToD.points, -6.8, -4.5)).toBe(true);
-    expect(hasPoint(routeToD.points, -3.6, -4.5)).toBe(true);
+    expect(hasPoint(routeToD.points, -18.2, -6.5)).toBe(true);
+    expect(hasPoint(routeToD.points, -4.6, -6.5)).toBe(true);
+    expect(hasPoint(routeToD.points, -3.6, -6.5)).toBe(true);
     expect(routeToD.targetNode.id).toBe('ent_toa_d_main');
   });
 });
