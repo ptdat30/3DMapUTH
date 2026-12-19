@@ -1,4 +1,4 @@
-const CACHE_NAME = 'uth-3dmap-offline-v9';
+const CACHE_NAME = 'uth-3dmap-offline-v10';
 const CORE_PRECACHE = ['/', '/brand/uth-logo.png', '/brand/uth-logo.svg'];
 
 self.addEventListener('install', (event) => {

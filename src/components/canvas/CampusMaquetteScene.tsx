@@ -46,7 +46,7 @@ import { buildCs1OutdoorRoute, CS1_QR_STATIONS } from '@/data/cs1OutdoorRouting'
 
 // Preload 3D models for instant, stutter-free display
 useGLTF.preload('/models/cs1/toa_a.glb?v=6');
-useGLTF.preload('/models/cs1/toa_b.glb');
+useGLTF.preload('/models/cs1/toa_b.glb?v=10');
 useGLTF.preload('/models/cs1/toa_c.glb');
 useGLTF.preload('/models/cs1/toa_d.glb?v=9');
 useGLTF.preload('/models/cs1/toa_e.glb?v=6');
@@ -197,7 +197,7 @@ function BuildingB({
 
   return (
     <CADBuildingModel
-      modelUrl={config.modelUrl || '/models/cs1/toa_b.glb'}
+      modelUrl={config.modelUrl || '/models/cs1/toa_b.glb?v=10'}
       position={config.position}
       rotation={config.rotation}
       scale={config.scale}

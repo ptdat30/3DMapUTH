@@ -124,7 +124,7 @@ Quản lý tập trung qua `src/data/cs1Layout.ts` và render tại `src/compone
 | Mã tòa / Khu vực | Tên công trình | Vị trí Three.js [X, Y, Z] | File Model (.glb) | Dung lượng | Chức năng |
 | --- | --- | --- | --- | --- | --- |
 | `toa_a` | Tòa Nhà A (Hiệu Bộ & Đào Tạo) | `[2.0, 5.02, 20.35]` | `/models/cs1/toa_a.glb?v=6` | 1.08 MB (gốc 16.57 MB, 91.4k tris) | Khối Hiệu Bộ, Ban Giám Hiệu, Hội Trường & Phòng Đào Tạo (Mặt tiền) |
-| `toa_b` | Tòa Nhà B (Chữ L) | `[-18.9, 4.25, 8.0]` | `/models/cs1/toa_b.glb` | 4.26 MB (gốc 96.6MB) | Giảng đường B, Khoa CNTT & Hệ thống Lab máy tính / AI |
+| `toa_b` | Tòa Nhà B (Chữ L) | `[-18.0, 4.13, 7.9]` | `/models/cs1/toa_b.glb?v=10` | 0.33 MB (gốc 6.49 MB, 50.0k tris) | Giảng đường B, Khoa CNTT & Hệ thống Lab máy tính / AI |
 | `toa_c` | Tòa Nhà C (Chữ L) | `[14.9, 4.05, 0.4]` | `/models/cs1/toa_c.glb` | 2.60 MB (gốc 60.6MB) | Giảng đường C đa ngành & Văn phòng các Viện |
 | `toa_d` | Tòa Nhà D | `[-3.6, 7.16, -19.2]` | `/models/cs1/toa_d.glb?v=9` | 0.83 MB (gốc 8.61 MB, 21.8k tris) | Giảng đường chuyên đề phía sau (cuối hành lang thông gió B-C) |
 | `toa_f` | Tòa Nhà F | `[-19.9, 5.74, -18.2]` | `/models/cs1/toa_f.glb?v=7` | 0.48 MB (gốc 8.44 MB, 60.6k tris) | Phòng học chuyên ngành & Sau đại học (Góc Tây Bắc) |

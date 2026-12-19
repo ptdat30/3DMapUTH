@@ -117,8 +117,8 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
     name: 'Tòa Nhà B (Khoa CNTT & Giảng Đường)',
     shortName: 'Tòa B',
     subTitle: 'Giảng Đường B, Trung Tâm Đào Tạo AI & Hệ Thống Lab Máy Tính',
-    modelUrl: '/models/cs1/toa_b.glb',
-    position: [-18.9, 4.25, 8.0],
+    modelUrl: '/models/cs1/toa_b.glb?v=10',
+    position: [-18.0, 4.13, 7.9],
     entrances: [
       {
         id: 'toa_b_gate1',
@@ -149,11 +149,11 @@ export const CS1_BUILDINGS_LAYOUT: CS1BuildingConfig[] = [
       },
     ],
     rotation: [0, Math.PI / 2, 0], // Xoay 90 độ để góc chữ L nằm ở Tây Bắc, nhánh dọc chạy dọc mép Tây
-    scale: [23.0, 20.0, 22.0],
+    scale: [22.5, 29.0, 22.5],
     plotSize: [24.7, 42.0],
-    height: 9.5,
+    height: 8.2,
     floors: 6,
-    heightOffset: -1.3,
+    heightOffset: -1.52,
     category: 'LAB',
     primaryColor: '#f8fafc',
     accentColor: '#60a5fa',
