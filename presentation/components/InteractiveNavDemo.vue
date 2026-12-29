@@ -42,14 +42,14 @@ const tabs: DemoTab[] = [
   {
     id: 'toa-b',
     label: 'Tòa B · Zero-Collision HUD',
-    badge: 'Desktop + Mobile 375px',
-    title: 'Tòa B — Tối ưu chống chồng lấn mọi màn hình',
+    badge: 'Gộp 3 khối + 375px',
+    title: 'Tòa B — Gộp 3 khối & Chống chồng lấn mọi màn hình',
     subtitle: 'HUD dùng chung Indoor2DChrome (Top ~90px · Right 38px · Bottom ~96px)',
     image: '/images/toa-b-2d.png',
     mobileImage: '/images/toa-b-mobile.png',
     highlights: [
       'Hiển thị trọn vẹn bản đồ ngay cả trên màn hình nhỏ 375×812px',
-      'Chuyển linh hoạt giữa Toàn cảnh 3 khối chữ L & Zoom từng cánh',
+      'Gộp 3 phần Tòa B & bổ sung modal hướng dẫn xuống tầng trực quan',
       'Kiểm chứng bằng Playwright: bounding-box overlap = false',
     ],
   },
@@ -61,8 +61,8 @@ const activeTab = () => tabs.find((t) => t.id === activeId.value) ?? tabs[0]
 
 <template>
   <div class="space-y-3">
-    <!-- Clean Editorial Segmented Tabs -->
-    <div class="inline-flex items-center gap-1.5 p-1 rounded-full bg-[#ECE7DF] border border-[#DDD6CA]">
+    <!-- Clean Glass Editorial Segmented Tabs -->
+    <div class="inline-flex items-center gap-1 p-1 rounded-full bg-white/85 backdrop-blur-md border border-slate-200/90 shadow-sm">
       <button
         v-for="tab in tabs"
         :key="tab.id"
@@ -71,14 +71,14 @@ const activeTab = () => tabs.find((t) => t.id === activeId.value) ?? tabs[0]
         class="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
         :class="
           activeId === tab.id
-            ? 'bg-[#111318] text-white shadow-sm'
-            : 'text-[#57534E] hover:text-[#111318]'
+            ? 'bg-gradient-to-r from-[#0F4C5C] to-[#0284C7] text-white shadow-sm'
+            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
         "
       >
         <span>{{ tab.label }}</span>
         <span
           class="px-1.5 py-0.5 rounded-full text-[10px]"
-          :class="activeId === tab.id ? 'bg-white/15 text-white' : 'bg-black/6 text-[#57534E]'"
+          :class="activeId === tab.id ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'"
         >
           {{ tab.badge }}
         </span>
@@ -86,47 +86,58 @@ const activeTab = () => tabs.find((t) => t.id === activeId.value) ?? tabs[0]
     </div>
 
     <Transition name="fade-slide" mode="out-in">
-      <div :key="activeTab().id" class="grid grid-cols-12 gap-4 items-center">
+      <div :key="activeTab().id" class="grid grid-cols-12 gap-4 items-stretch">
         <div :class="activeTab().mobileImage ? 'col-span-6' : 'col-span-8'">
-          <div class="editorial-frame">
+          <div class="editorial-frame h-full flex flex-col">
+            <!-- Crisp Browser Chrome Bar -->
+            <div class="px-3.5 py-1.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-400/80" />
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
+              </div>
+              <span class="text-[10px] font-mono text-slate-500">3dmaputh.online · {{ activeTab().label }}</span>
+              <span class="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Live Capture</span>
+            </div>
             <img
               :src="activeTab().image"
               :alt="activeTab().title"
-              class="w-full h-[300px] object-cover object-center bg-[#FAF7F2]"
+              class="w-full h-[272px] object-cover object-center bg-[#FAF7F2]"
             />
           </div>
         </div>
 
-        <div v-if="activeTab().mobileImage" class="col-span-2 flex justify-center">
+        <div v-if="activeTab().mobileImage" class="col-span-2 flex items-center justify-center">
           <div class="phone-bezel w-[132px]">
             <img
               :src="activeTab().mobileImage"
               alt="Mobile 375x812"
-              class="w-full h-[288px] object-cover rounded-[22px]"
+              class="w-full h-[284px] object-cover rounded-[22px]"
             />
           </div>
         </div>
 
-        <div class="col-span-4 paper-card p-5 space-y-3 h-full flex flex-col justify-between">
+        <div class="col-span-4 paper-card p-4 flex flex-col justify-between">
           <div>
-            <div class="text-[10px] font-extrabold uppercase tracking-widest text-[#0F4C5C] mb-1">
-              Ảnh chụp thực tế từ sản phẩm
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200/80 text-[10px] font-extrabold uppercase tracking-wider text-[#0F4C5C] mb-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#0284C7]" />
+              <span>Production UI</span>
             </div>
-            <h3 class="text-base font-extrabold text-[#111318] leading-snug">
+            <h3 class="text-[15px] font-extrabold text-slate-900 leading-snug">
               {{ activeTab().title }}
             </h3>
-            <p class="text-xs text-[#57534E] mt-1.5 leading-relaxed">
+            <div class="text-[11.5px] text-slate-600 mt-1.5 leading-relaxed">
               {{ activeTab().subtitle }}
-            </p>
+            </div>
           </div>
 
-          <ul class="space-y-2 text-xs text-[#292524]">
+          <ul class="space-y-2 text-[11.5px] text-slate-700 mt-3 !p-0 !m-0 list-none">
             <li
               v-for="(item, idx) in activeTab().highlights"
               :key="idx"
-              class="flex items-start gap-2"
+              class="flex items-start gap-2 !m-0"
             >
-              <span class="w-4 h-4 rounded-full bg-[#0F4C5C] text-white flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
+              <span class="w-4 h-4 rounded-full bg-gradient-to-br from-[#0F4C5C] to-[#0284C7] text-white flex items-center justify-center text-[9.5px] font-bold shrink-0 mt-0.5">
                 ✓
               </span>
               <span class="leading-snug">{{ item }}</span>

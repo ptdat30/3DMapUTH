@@ -1,57 +1,104 @@
-/* 3DMapUTH — Apple Keynote × Architectural Editorial Theme (Zero AI-Slop) */
+/* 3DMapUTH — Futuristic Sci-Fi HUD × Cinematic Key Visual Stage */
 :root {
-  --paper: #f7f5f0;
-  --paper-pure: #ffffff;
-  --paper-border: #e5e0d8;
-  --ink: #111318;
-  --ink-muted: #57534e;
-  --ink-soft: #8a837a;
-  --uth-teal: #0f4c5c;
-  --uth-blue: #1a63eb;
-  --uth-crimson: #e11d48;
-  --cinema: #090b10;
+  --stage-bg: #070d14;
+  --stage-bg-deep: #0b192c;
+  --stage-elevated: #0a1626;
+  --stage-border: rgba(0, 229, 255, 0.16);
+  --stage-text: #f8fafc;
+  --stage-muted: #94a3b8;
+  --accent-sky: #00e5ff;
+  --accent-teal: #0f4c5c;
+  --accent-emerald: #34d399;
+  --accent-amber: #ffb547;
 }
 
 .slidev-layout {
-  background: var(--paper);
-  color: var(--ink);
-  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
-  padding: 2.35rem 3.25rem;
+  background-color: #070d14;
+  background-image:
+    radial-gradient(rgba(0, 229, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(145deg, #070d14 0%, #091423 52%, #0b192c 100%);
+  background-size: 28px 28px, 100% 100%;
+  color: var(--stage-text);
+  font-family: 'Plus Jakarta Sans', 'Inter', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  padding: 2.2rem 3.2rem;
   position: relative;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
 }
 
-/* Editorial Dark / Cinema Slide Modifier */
-.slidev-layout.slide-cinema {
-  background: var(--cinema);
-  color: #f8fafc;
+/* Deep volumetric cyan ambient glow + subtle topographic shaft */
+.slidev-layout::before {
+  content: '';
+  position: absolute;
+  inset: -18%;
+  background:
+    radial-gradient(circle at 20% 18%, rgba(0, 229, 255, 0.12), transparent 42%),
+    radial-gradient(circle at 82% 76%, rgba(14, 116, 144, 0.22), transparent 46%),
+    conic-gradient(from 135deg at 18% 0%, transparent 0deg, rgba(0, 229, 255, 0.06) 18deg, transparent 42deg);
+  pointer-events: none;
+  z-index: 0;
+  animation: stageBreath 14s ease-in-out infinite alternate;
 }
 
-.slidev-layout.slide-white {
-  background: #ffffff;
-  color: var(--ink);
+.slidev-layout > * {
+  position: relative;
+  z-index: 1;
+}
+
+.slidev-layout.cover > .my-auto,
+.slidev-layout.two-cols-header > .col-header,
+.slidev-layout.two-cols-header > .col-left,
+.slidev-layout.two-cols-header > .col-right,
+.slidev-layout.two-cols-header > .col-bottom {
+  position: static;
+}
+
+.slidev-layout.cover > .my-auto {
+  height: 100%;
+}
+
+/* Crisp Editorial Contrast Slide (Architectural Alabaster Light Theme — Apple × Stripe) */
+.slidev-layout.slide-light,
+.slidev-layout:has(> .slide-light) {
+  background-color: #f6f8fb !important;
+  background-image:
+    radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px) !important;
+  background-size: 22px 22px !important;
+  color: #0f172a !important;
+}
+
+.slidev-layout.slide-light::before,
+.slidev-layout:has(> .slide-light)::before {
+  background:
+    radial-gradient(circle at 86% 12%, rgba(14, 165, 233, 0.13), transparent 40%),
+    radial-gradient(circle at 12% 88%, rgba(15, 118, 110, 0.11), transparent 42%),
+    radial-gradient(circle at 52% 45%, rgba(255, 255, 255, 0.72), transparent 55%) !important;
+  animation: none !important;
+}
+
+.display-light-accent {
+  background: linear-gradient(120deg, #0f4c5c 0%, #0284c7 55%, #0d9488 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .slidev-layout h1,
 .slidev-layout h2,
 .slidev-layout h3 {
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   font-weight: 800;
 }
 
-/* Clean Editorial Section Tag (no glowing neon pill) */
+/* Minimal Keynote Kicker */
 .kicker {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
   font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--uth-teal);
-}
-
-.slide-cinema .kicker {
   color: #94a3b8;
 }
 
@@ -62,53 +109,156 @@
   display: inline-block;
 }
 
-/* Tactile Architectural Cards */
+.slide-light .kicker {
+  color: #0f4c5c;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(15, 76, 92, 0.16);
+  box-shadow: 0 2px 8px -4px rgba(15, 76, 92, 0.18);
+  padding: 0.24rem 0.78rem 0.24rem 0.58rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+}
+
+.slide-light .kicker-line {
+  width: 14px;
+  height: 2px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #0ea5e9, #0f4c5c);
+}
+
+/* Hero Display Typography & Cinematic Metallic 3D Extruded Title */
+.display-hero {
+  background: linear-gradient(180deg, #ffffff 28%, rgba(203, 224, 245, 0.78) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.metallic-3d {
+  background: linear-gradient(180deg, #ffffff 0%, #e2f4ff 48%, #8ab4d6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter:
+    drop-shadow(0 2px 0 rgba(11, 25, 44, 0.92))
+    drop-shadow(0 6px 14px rgba(0, 0, 0, 0.75))
+    drop-shadow(0 0 24px rgba(0, 229, 255, 0.2));
+}
+
+.cyan-outer-glow {
+  color: #00e5ff !important;
+  -webkit-text-fill-color: #00e5ff !important;
+  filter:
+    drop-shadow(0 2px 0 rgba(4, 34, 52, 0.95))
+    drop-shadow(0 0 18px rgba(0, 229, 255, 0.52));
+}
+
+/* Sci-Fi HUD Corner Crosshairs (+) & Glass Metric Cards */
+.hud-plus {
+  position: absolute;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 600;
+  color: rgba(0, 229, 255, 0.45);
+  pointer-events: none;
+  user-select: none;
+  z-index: 25;
+}
+
+.hud-glass-pill {
+  position: relative;
+  background: linear-gradient(145deg, rgba(11, 25, 44, 0.78), rgba(7, 13, 20, 0.68));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(0, 229, 255, 0.22);
+  box-shadow:
+    0 12px 28px -12px rgba(0, 0, 0, 0.78),
+    0 0 20px -10px rgba(0, 229, 255, 0.26),
+    inset 0 1px 0 rgba(0, 229, 255, 0.22);
+}
+
+.hud-leader-line {
+  height: 1px;
+  background: linear-gradient(90deg, rgba(0, 229, 255, 0.65), rgba(0, 229, 255, 0.08));
+}
+
+/* Tactile Ceramic Glass Card for Light Slides */
 .paper-card {
-  background: #ffffff;
-  border: 1px solid var(--paper-border);
-  border-radius: 16px;
-  box-shadow: 0 2px 10px rgba(17, 19, 24, 0.04), 0 12px 30px -16px rgba(17, 19, 24, 0.08);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(15, 23, 42, 0.085);
+  border-radius: 18px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 14px 34px -14px rgba(15, 76, 92, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
 }
 
-.paper-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px -10px rgba(17, 19, 24, 0.12);
-}
-
-.cinema-card {
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-}
-
-/* Clean Device / Window Mockups */
 .editorial-frame {
-  border-radius: 16px;
+  border-radius: 18px;
   overflow: hidden;
-  border: 1px solid rgba(17, 19, 24, 0.12);
-  box-shadow: 0 24px 55px -20px rgba(17, 19, 24, 0.28);
   background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow:
+    0 4px 12px -2px rgba(15, 23, 42, 0.06),
+    0 24px 48px -18px rgba(15, 76, 92, 0.22);
 }
 
-.slide-cinema .editorial-frame {
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 32px 70px -18px rgba(0, 0, 0, 0.85);
-  background: #0f172a;
+/* Crisp Stripe-style code frame on light slides */
+.slide-light .shiki-magic-move-container,
+.slide-light pre.shiki {
+  border-radius: 16px !important;
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  box-shadow:
+    0 12px 30px -12px rgba(15, 23, 42, 0.22),
+    0 2px 6px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* Showcase Image Frame */
+.stage-frame {
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 36px 85px -20px rgba(0, 0, 0, 0.9);
+  background: #0a0f1a;
+}
+
+.slide-light .stage-frame {
+  border: 1px solid rgba(17, 19, 24, 0.12);
+  box-shadow: 0 26px 60px -20px rgba(17, 19, 24, 0.28);
+  background: #ffffff;
 }
 
 .phone-bezel {
   border-radius: 28px;
   padding: 6px;
   background: #14171f;
-  border: 1px solid rgba(17, 19, 24, 0.18);
-  box-shadow: 0 24px 48px -16px rgba(17, 19, 24, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 28px 58px -16px rgba(0, 0, 0, 0.75);
 }
 
-/* Smooth Ken Burns ambient motion for hero cinema photo */
+.cinema-card {
+  position: relative;
+  background: linear-gradient(155deg, rgba(11, 25, 44, 0.74), rgba(7, 13, 20, 0.72));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(0, 229, 255, 0.17);
+  border-radius: 16px;
+  box-shadow:
+    0 12px 32px -16px rgba(0, 0, 0, 0.78),
+    0 0 22px -14px rgba(0, 229, 255, 0.22),
+    inset 0 1px 0 rgba(0, 229, 255, 0.16);
+}
+
+@keyframes stageBreath {
+  0% { transform: scale(1) translate3d(0, 0, 0); opacity: 0.85; }
+  100% { transform: scale(1.06) translate3d(1.5%, -1%, 0); opacity: 1; }
+}
+
 @keyframes kenBurns {
   0% { transform: scale(1) translate3d(0, 0, 0); }
-  50% { transform: scale(1.06) translate3d(-1.2%, -0.8%, 0); }
+  50% { transform: scale(1.065) translate3d(-1%, -0.8%, 0); }
   100% { transform: scale(1) translate3d(0, 0, 0); }
 }
 
@@ -116,17 +266,15 @@
   animation: kenBurns 18s ease-in-out infinite;
 }
 
-/* Flowing SVG route dash */
 @keyframes dashFlow {
   to { stroke-dashoffset: -48; }
 }
 
 .animate-dash-flow {
   stroke-dasharray: 7 5;
-  animation: dashFlow 1.6s linear infinite;
+  animation: dashFlow 1.5s linear infinite;
 }
 
-/* Subtle horizontal shimmer progress */
 @keyframes growWidth {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
@@ -134,38 +282,127 @@
 
 .animate-grow-x {
   transform-origin: left center;
-  animation: growWidth 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: growWidth 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Editorial Footer */
 .deck-footer {
-  position: absolute;
-  bottom: 16px;
+  position: absolute !important;
+  bottom: 15px;
   left: 52px;
-  right: 52px;
+  right: 190px;
+  z-index: 20;
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-size: 11px;
   font-weight: 500;
-  color: var(--ink-soft);
+  color: rgba(148, 163, 184, 0.55);
   pointer-events: none;
 }
 
-.slide-cinema .deck-footer {
-  color: rgba(255, 255, 255, 0.45);
+.deck-footer > span:last-child {
+  display: none;
 }
 
-/* Vue Transition for Interactive Tabs */
+.slide-light .deck-footer {
+  color: #64748b;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  padding-top: 6px;
+}
+
 .fade-slide-enter-active,
 .fade-slide-leave-active {
-  transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .fade-slide-enter-from {
   opacity: 0;
-  transform: translateY(8px) scale(0.985);
+  transform: translateY(10px) scale(0.98);
 }
 .fade-slide-leave-to {
   opacity: 0;
   transform: translateY(-6px) scale(0.99);
+}
+
+/* =========================================================
+   PowerPoint Morph & 3D Perspective Slide Transitions
+   ========================================================= */
+.depth-3d-enter-active,
+.depth-3d-leave-active {
+  transition:
+    transform 0.64s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.52s ease;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.depth-3d-enter-from {
+  opacity: 0;
+  transform: perspective(1500px) translate3d(42px, 0, -110px) rotateY(-4deg) scale(0.94);
+  filter: blur(3px);
+}
+
+.depth-3d-leave-to {
+  opacity: 0;
+  transform: perspective(1500px) translate3d(-42px, 0, -75px) rotateY(4deg) scale(1.03);
+  filter: blur(2px);
+}
+
+.flip-3d-enter-active,
+.flip-3d-leave-active {
+  transition:
+    transform 0.64s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.flip-3d-enter-from {
+  opacity: 0;
+  transform: perspective(1500px) rotateY(8deg) translate3d(44px, 0, -110px) scale(0.95);
+}
+
+.flip-3d-leave-to {
+  opacity: 0;
+  transform: perspective(1500px) rotateY(-8deg) translate3d(-44px, 0, -90px) scale(0.95);
+}
+
+/* =========================================================
+   Rhythmic Staggered Content Reveal (Auto on Slide Mount)
+   ========================================================= */
+@keyframes revealStaggerUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.slidev-layout > div:not(.absolute):not(.deck-footer) > *:nth-child(1),
+.slidev-layout .stagger-1 {
+  animation: revealStaggerUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
+}
+
+.slidev-layout > div:not(.absolute):not(.deck-footer) > *:nth-child(2),
+.slidev-layout .stagger-2 {
+  animation: revealStaggerUp 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.slidev-layout > div:not(.absolute):not(.deck-footer) > *:nth-child(3),
+.slidev-layout .stagger-3 {
+  animation: revealStaggerUp 0.58s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both;
+}
+
+.slidev-layout > div:not(.absolute):not(.deck-footer) > *:nth-child(4),
+.slidev-layout .stagger-4 {
+  animation: revealStaggerUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+}
+
+/* Keep background hero art layers and footer exempt from translate animation */
+.slidev-layout > .absolute,
+.slidev-layout .deck-footer {
+  animation: none !important;
 }

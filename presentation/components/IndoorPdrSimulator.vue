@@ -67,54 +67,54 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="paper-card p-4 bg-[#FAF7F2] space-y-3">
-    <div class="flex items-center justify-between">
-      <div>
-        <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#0F4C5C]">
+  <div class="paper-card p-3.5 space-y-2.5">
+    <div class="flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="text-[9px] font-extrabold uppercase tracking-wider text-[#0284C7]">
           Live Simulation · Indoor PDR
         </div>
-        <div class="text-sm font-extrabold text-[#111318]">
-          Hành lang Tòa B · Đích B.002
+        <div class="text-[13px] font-extrabold text-slate-900 truncate">
+          Hành lang Tòa B → B.002
         </div>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex items-center gap-1.5 shrink-0">
         <button
           type="button"
           @click="playing = !playing"
-          class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-[#D8D1C5] text-[#111318] cursor-pointer hover:bg-[#F3EFEA]"
+          class="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-slate-100 border border-slate-200 text-slate-800 cursor-pointer hover:bg-slate-200/70 whitespace-nowrap"
         >
           {{ playing ? '⏸ Dừng' : '▶ Chạy' }}
         </button>
         <button
           type="button"
           @click="triggerReAnchor"
-          class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#0F4C5C] text-white cursor-pointer hover:bg-[#0B3A47] shadow-sm"
+          class="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-gradient-to-r from-[#0F4C5C] to-[#0284C7] text-white cursor-pointer hover:opacity-95 shadow-sm whitespace-nowrap"
         >
-          📍 Chốt biển phòng (0m)
+          📍 Chốt 0m
         </button>
       </div>
     </div>
 
     <!-- Mini Architectural Floorplan SVG -->
-    <svg viewBox="0 0 430 245" class="w-full h-[205px] rounded-xl bg-[#FAF7F2] border border-[#E5DDD3]">
+    <svg viewBox="0 0 430 245" class="w-full h-[202px] rounded-xl bg-[#FAF7F2] border border-slate-200/90 shadow-inner">
       <!-- Rooms -->
-      <rect x="92" y="24" width="76" height="62" rx="4" fill="#FAF2E6" stroke="#4A4540" stroke-width="2" />
-      <text x="130" y="60" text-anchor="middle" style="font-size: 12px; font-weight: 800" fill="#2E2A26">B.001</text>
+      <rect x="92" y="24" width="76" height="62" rx="5" fill="#FAF2E6" stroke="#475569" stroke-width="1.8" />
+      <text x="130" y="60" text-anchor="middle" style="font-size: 12px; font-weight: 800" fill="#1E293B">B.001</text>
 
-      <rect x="176" y="24" width="76" height="62" rx="4" fill="#FAF2E6" stroke="#4A4540" stroke-width="2" />
-      <text x="214" y="60" text-anchor="middle" style="font-size: 12px; font-weight: 800" fill="#2E2A26">CT1</text>
+      <rect x="176" y="24" width="76" height="62" rx="5" fill="#FAF2E6" stroke="#475569" stroke-width="1.8" />
+      <text x="214" y="60" text-anchor="middle" style="font-size: 12px; font-weight: 800" fill="#1E293B">CT1</text>
 
-      <rect x="260" y="24" width="60" height="62" rx="4" fill="#B5C2C9" stroke="#4A4540" stroke-width="2" />
-      <text x="290" y="60" text-anchor="middle" style="font-size: 12px; font-weight: 800" fill="#1E293B">WC</text>
+      <rect x="260" y="24" width="60" height="62" rx="5" fill="#DCE7EE" stroke="#475569" stroke-width="1.8" />
+      <text x="290" y="60" text-anchor="middle" style="font-size: 12px; font-weight: 800" fill="#0F4C5C">WC</text>
 
-      <rect x="328" y="24" width="76" height="62" rx="4" fill="#FEF3C7" stroke="#0F4C5C" stroke-width="2.5" stroke-dasharray="5 3" />
+      <rect x="328" y="24" width="76" height="62" rx="5" fill="#FEF3C7" stroke="#0284C7" stroke-width="2.4" stroke-dasharray="5 3" />
       <text x="366" y="60" text-anchor="middle" style="font-size: 12.5px; font-weight: 800" fill="#0F4C5C">B.002</text>
 
       <!-- Corridor Shell -->
-      <path d="M 36 220 L 36 98 L 410 98 L 410 148 L 84 148 L 84 220 Z" fill="#F3EFEA" stroke="#4A4540" stroke-width="2.5" />
+      <path d="M 36 220 L 36 98 L 410 98 L 410 148 L 84 148 L 84 220 Z" fill="#F1EFEA" stroke="#475569" stroke-width="2.2" />
 
       <!-- Route Path -->
-      <path d="M 58 210 L 58 122 L 356 122 L 356 84" fill="none" stroke="#1A63EB" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="animate-dash-flow" />
+      <path d="M 58 210 L 58 122 L 356 122 L 356 84" fill="none" stroke="#0284C7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="animate-dash-flow" />
 
       <!-- Gate 1 Tag -->
       <rect x="24" y="212" width="68" height="22" rx="11" fill="#0F4C5C" />
@@ -125,9 +125,9 @@ onUnmounted(() => {
         :cx="pos.x"
         :cy="pos.y"
         :r="driftRadius"
-        :fill="driftMeters < 0.8 ? 'rgba(16,185,129,0.22)' : 'rgba(245,158,11,0.25)'"
+        :fill="driftMeters < 0.8 ? 'rgba(16,185,129,0.22)' : 'rgba(245,158,11,0.26)'"
         :stroke="driftMeters < 0.8 ? '#10B981' : '#F59E0B'"
-        stroke-width="1.5"
+        stroke-width="1.6"
         style="transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);"
       />
 
@@ -136,7 +136,7 @@ onUnmounted(() => {
         :cx="pos.x"
         :cy="pos.y"
         r="7"
-        fill="#1A63EB"
+        fill="#0284C7"
         stroke="#FFFFFF"
         stroke-width="2.5"
         style="transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);"
@@ -145,12 +145,12 @@ onUnmounted(() => {
 
     <!-- Telemetry Strip -->
     <div class="grid grid-cols-3 gap-2 text-center">
-      <div class="rounded-xl bg-white border border-[#E5DDD3] py-1.5 px-2">
-        <div class="text-[10px] text-[#7A736B] font-semibold">Số bước PDR</div>
-        <div class="text-sm font-black text-[#111318] tabular-nums">{{ steps }} bước</div>
+      <div class="rounded-xl bg-slate-50 border border-slate-200/80 py-1.5 px-2">
+        <div class="text-[9.5px] text-slate-500 font-bold uppercase">Số bước PDR</div>
+        <div class="text-sm font-black text-slate-900 tabular-nums">{{ steps }} bước</div>
       </div>
-      <div class="rounded-xl bg-white border border-[#E5DDD3] py-1.5 px-2">
-        <div class="text-[10px] text-[#7A736B] font-semibold">Sai số tích lũy</div>
+      <div class="rounded-xl bg-slate-50 border border-slate-200/80 py-1.5 px-2">
+        <div class="text-[9.5px] text-slate-500 font-bold uppercase">Sai số tích lũy</div>
         <div
           class="text-sm font-black tabular-nums"
           :class="driftMeters < 0.8 ? 'text-emerald-600' : 'text-amber-600'"
@@ -158,8 +158,8 @@ onUnmounted(() => {
           ±{{ driftMeters.toFixed(1) }}m
         </div>
       </div>
-      <div class="rounded-xl bg-white border border-[#E5DDD3] py-1.5 px-2">
-        <div class="text-[10px] text-[#7A736B] font-semibold">Trạng thái</div>
+      <div class="rounded-xl bg-slate-50 border border-slate-200/80 py-1.5 px-2">
+        <div class="text-[9.5px] text-slate-500 font-bold uppercase">Trạng thái</div>
         <div class="text-[11px] font-extrabold text-[#0F4C5C] truncate">
           {{ anchoredToast ? '✓ Đã chốt 0.0m' : 'Corridor Snap' }}
         </div>
