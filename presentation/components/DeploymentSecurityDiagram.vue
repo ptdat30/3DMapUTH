@@ -120,7 +120,7 @@ const selectedId = ref('auth')
           />
           <rect x="470" y="36" width="114" height="19" rx="9.5" fill="rgba(56,189,248,0.16)" />
           <text x="527" y="49" text-anchor="middle" style="font-size: 9px; font-weight: 800" fill="#38BDF8">03 · PRODUCTION CDN</text>
-          <text x="470" y="76" style="font-size: 13.5px; font-weight: 800" fill="#FFFFFF">Vercel · 3dmaputh.online</text>
+          <text x="470" y="76" style="font-size: 13.5px; font-weight: 800" fill="#FFFFFF">Vercel · 3-d-map-uth.vercel.app</text>
           <text x="470" y="99" style="font-size: 10px; font-family: monospace" fill="#CBD5E1">• Edge CDN: 23 GLB (4MB)</text>
           <text x="470" y="119" style="font-size: 10px; font-family: monospace" fill="#7DD3FC">• 22 Serverless Functions</text>
           <text x="470" y="139" style="font-size: 10px; font-family: monospace" fill="#6EE7B7">• Zod Schema Validation</text>

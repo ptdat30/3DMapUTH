@@ -16,7 +16,7 @@ const DOMAIN_LABELS: Record<string, string> = {
   'tuyensinh.ut.edu.vn': 'Cổng Tuyển sinh',
   'lic.ut.edu.vn': 'Thư viện LIC',
   'iec.ut.edu.vn': 'Viện Quốc tế IEC',
-  '3dmaputh.online': 'Bản đồ 3DMapUTH',
+  '3-d-map-uth.vercel.app': 'Bản đồ 3DMapUTH',
 };
 
 const LINK_REGEX =

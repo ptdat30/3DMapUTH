@@ -589,7 +589,7 @@ transition: flip-3d
       <span class="hud-leader-line w-16" />
     </div>
     <h2 class="!text-[1.85rem] !leading-[1.1] font-black tracking-[-0.03em]" style="font-family: 'Montserrat', sans-serif; font-weight: 900;">
-      <span class="metallic-3d">Kịch bản trải nghiệm 4 bước tại </span><span class="cyan-outer-glow">3dmaputh.online.</span>
+      <span class="metallic-3d">Kịch bản trải nghiệm 4 bước tại </span><span class="cyan-outer-glow">3-d-map-uth.vercel.app</span>
     </h2>
   </div>
   <LiveDemoStepper />
@@ -603,7 +603,7 @@ transition: flip-3d
 <!--
 [07:10 - 08:30] SLIDE 09 — DEMO SẢN PHẨM TRỰC TIẾP
 - [THAO TÁC]: Bấm qua 4 bước 01 → 02 → 03 → 04 để giới thiệu nhanh kịch bản, hoặc bấm trực tiếp nút "Mở Live Web App ↗" để demo live 2-3 phút trên trình duyệt thật.
-- Lời thoại: Đây là kịch bản trải nghiệm 4 bước khép kín trên bản triển khai thực tế tại 3dmaputh.online: Khám phá 3D → Tìm phòng bằng AI → Dẫn đường tới đúng cổng → Xem mặt bằng 2D trên cả Desktop và Mobile 375px.
+- Lời thoại: Đây là kịch bản trải nghiệm 4 bước khép kín trên bản triển khai thực tế tại 3-d-map-uth.vercel.app: Khám phá 3D → Tìm phòng bằng AI → Dẫn đường tới đúng cổng → Xem mặt bằng 2D trên cả Desktop và Mobile 375px.
 -->
 
 ---
@@ -701,7 +701,7 @@ transition: depth-3d
         <div class="space-y-2.5 text-xs text-slate-200 pt-1">
           <div class="flex items-start gap-2.5">
             <span class="w-5 h-5 rounded-full bg-[#00E5FF]/18 border border-[#00E5FF]/50 text-[#00E5FF] text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">✓</span>
-            <span>Hoàn thiện bản đồ <strong class="text-white whitespace-nowrap">WebGL 3D</strong> &amp; dẫn đường <strong class="text-white whitespace-nowrap">3D → 2D</strong> cho 300 phòng CS1 &amp; CS3, triển khai trực tuyến tại <code>3dmaputh.online</code>.</span>
+            <span>Hoàn thiện bản đồ <strong class="text-white whitespace-nowrap">WebGL 3D</strong> &amp; dẫn đường <strong class="text-white whitespace-nowrap">3D → 2D</strong> cho 300 phòng CS1 &amp; CS3, triển khai trực tuyến tại <code>3-d-map-uth.vercel.app</code>.</span>
           </div>
           <div class="flex items-start gap-2.5">
             <span class="w-5 h-5 rounded-full bg-[#00E5FF]/18 border border-[#00E5FF]/50 text-[#00E5FF] text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">✓</span>
@@ -778,7 +778,7 @@ transition: flip-3d
       <span class="hud-plus top-1.5 right-2">+</span>
       <div class="text-white font-extrabold">Nhóm phát triển 3DMapUTH · Trung tâm Thông tin – Thư viện (UTH)</div>
       <div class="text-slate-300">GVHD: <strong class="text-cyan-200">ThS. Đặng Nhân Cách</strong> · Nhóm trưởng: <strong class="text-white">Huỳnh Phong Đạt</strong></div>
-      <div class="font-mono text-[11px] text-[#00E5FF] pt-0.5">https://www.3dmaputh.online · github.com/ptdat30/3DMapUTH</div>
+      <div class="font-mono text-[11px] text-[#00E5FF] pt-0.5">https://3-d-map-uth.vercel.app · github.com/ptdat30/3DMapUTH</div>
     </div>
   </div>
   <div class="col-span-5 flex flex-col items-center justify-center">
@@ -794,7 +794,7 @@ transition: flip-3d
         <img src="/images/qr-3dmaputh.svg" alt="QR Code 3DMapUTH" class="w-44 h-44 block" />
       </div>
       <div class="text-center">
-        <div class="text-xs font-extrabold text-white">www.3dmaputh.online</div>
+        <div class="text-xs font-extrabold text-white">3-d-map-uth.vercel.app</div>
         <div class="text-[10px] text-slate-400 mt-0.5">Mở ngay trên điện thoại · Không cần cài app</div>
       </div>
     </div>

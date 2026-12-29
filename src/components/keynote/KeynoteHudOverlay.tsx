@@ -260,7 +260,7 @@ function LiveDemoStageOverlay() {
         <div className="px-4 py-2 bg-[#050b14]/90 border-b border-white/10 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-mono text-cyan-200">
             <span className="w-2 h-2 rounded-full bg-[#00E5FF] animate-pulse" />
-            <span>https://www.3dmaputh.online</span>
+            <span>https://3-d-map-uth.vercel.app</span>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -821,7 +821,7 @@ export function KeynoteHudOverlay({
                   <KineticReveal>
                     <h2 className="keynote-display text-3xl md:text-4xl font-black tracking-[-0.03em]">
                       <span className="keynote-metallic">Demo sản phẩm trực tiếp · </span>
-                      <span className="keynote-cyan-glow">3dmaputh.online</span>
+                      <span className="keynote-cyan-glow">3-d-map-uth.vercel.app</span>
                     </h2>
                   </KineticReveal>
                 </div>
@@ -909,7 +909,7 @@ export function KeynoteHudOverlay({
                       KẾT QUẢ ĐẠT ĐƯỢC
                     </div>
                     <div className="text-xs text-slate-200 leading-relaxed">
-                      ✓ Đạt 100% phạm vi: 300 phòng CS1 &amp; CS3 trực tuyến tại <code>3dmaputh.online</code><br />
+                      ✓ Đạt 100% phạm vi: 300 phòng CS1 &amp; CS3 trực tuyến tại <code>3-d-map-uth.vercel.app</code><br />
                       ✓ Nén 3D giảm 99.1%, giữ 60fps &amp; 0px chồng lấn trên di động 375px<br />
                       ✓ Tích hợp 6 AI đa phương thức, cổng NOC <code>/admin</code> &amp; 31/31 Test PASS
                     </div>
@@ -956,7 +956,7 @@ export function KeynoteHudOverlay({
                       <strong className="text-white">Huỳnh Phong Đạt</strong>
                     </div>
                     <div className="font-mono text-[11px] text-[#00E5FF]">
-                      https://www.3dmaputh.online · github.com/ptdat30/3DMapUTH
+                      https://3-d-map-uth.vercel.app · github.com/ptdat30/3DMapUTH
                     </div>
                   </div>
                 </div>
@@ -981,7 +981,7 @@ export function KeynoteHudOverlay({
                       />
                     </div>
                     <div className="text-center">
-                      <div className="text-xs font-extrabold text-white">www.3dmaputh.online</div>
+                      <div className="text-xs font-extrabold text-white">3-d-map-uth.vercel.app</div>
                       <div className="text-[10px] text-slate-400">Trải nghiệm 3D ngay trên điện thoại</div>
                     </div>
                   </div>

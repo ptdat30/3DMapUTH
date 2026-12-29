@@ -96,7 +96,7 @@ const activeTab = () => tabs.find((t) => t.id === activeId.value) ?? tabs[0]
                 <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
               </div>
-              <span class="text-[10px] font-mono text-slate-500">3dmaputh.online · {{ activeTab().label }}</span>
+              <span class="text-[10px] font-mono text-slate-500">3-d-map-uth.vercel.app · {{ activeTab().label }}</span>
               <span class="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Live Capture</span>
             </div>
             <img

@@ -19,7 +19,7 @@ const steps: DemoStep[] = [
     title: 'Sa bàn 3D WebGL toàn cảnh CS1 & CS3',
     desc: 'Xoay 360°, chọn trực tiếp 11 tòa nhà với 23 mô hình .glb tối ưu, giữ 60fps ngay trên trình duyệt di động.',
     image: '/images/campus-3d-route.png',
-    urlPath: 'www.3dmaputh.online/?campus=cs1',
+    urlPath: '3-d-map-uth.vercel.app/?campus=cs1',
     badge: 'WebGL 3D · 60fps',
   },
   {
@@ -28,7 +28,7 @@ const steps: DemoStep[] = [
     title: 'Trợ lý AI không gian + Swarm Cursor tự thao tác',
     desc: 'Nhập câu hỏi tự nhiên ("tìm phòng C010" hoặc "WC gần nhất") — AI định vị tức thời <15ms và tự điều khiển giao diện.',
     image: '/images/toa-c-2d.png',
-    urlPath: 'www.3dmaputh.online/?ai=C010',
+    urlPath: '3-d-map-uth.vercel.app/?ai=C010',
     badge: 'Hybrid AI · <15ms',
   },
   {
@@ -37,7 +37,7 @@ const steps: DemoStep[] = [
     title: 'Thuật toán A* 12 cổng chọn lối vào ngắn nhất',
     desc: 'Vẽ tuyến đường 3D ngoài trời từ vị trí QR/GPS tới đúng cổng gần cánh phòng đích nhất (vd: Cổng 3 Tòa C).',
     image: '/images/campus-3d-route.png',
-    urlPath: 'www.3dmaputh.online/?route=C010&gate=3',
+    urlPath: '3-d-map-uth.vercel.app/?route=C010&gate=3',
     badge: 'A* 12 Gates · AR',
   },
   {
@@ -47,7 +47,7 @@ const steps: DemoStep[] = [
     desc: 'Hiển thị đường đi chi tiết từng tầng tới đúng cửa phòng, hỗ trợ đếm bước PDR và chốt sai số 0.0m.',
     image: '/images/toa-b-2d.png',
     mobileImage: '/images/toa-b-mobile.png',
-    urlPath: 'www.3dmaputh.online/?building=B&floor=0',
+    urlPath: '3-d-map-uth.vercel.app/?building=B&floor=0',
     badge: 'Indoor 2D · 0px Overlap',
   },
 ]
@@ -141,7 +141,7 @@ const current = () => steps[activeIdx.value]
               {{ current().desc }}
             </div>
             <a
-              href="https://www.3dmaputh.online"
+              href="https://3-d-map-uth.vercel.app"
               target="_blank"
               rel="noreferrer"
               class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#00E5FF]/16 !border !border-solid !border-[#00E5FF]/65 text-xs font-bold text-white hover:bg-[#00E5FF]/28 transition-all shadow-[0_0_18px_rgba(0,229,255,0.22)]"

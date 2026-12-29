@@ -1,7 +1,7 @@
 # KỊCH BẢN & LỜI THOẠI THUYẾT TRÌNH BẢO VỆ ĐỒ ÁN 3DMAPUTH (BẢN 12 SLIDES)
 
 - **Bộ slide sử dụng:** `presentation/slides.md` (**12 slide bảo vệ đồ án** phong cách Cinematic HUD + Dark 3D Glassmorphism trên Slidev v53 + Three.js WebGL)
-- **Thời lượng chuẩn:** **10–11 phút** trình bày slide + **2–3 phút** Live Demo trực tiếp tại [https://www.3dmaputh.online](https://www.3dmaputh.online)
+- **Thời lượng chuẩn:** **10–11 phút** trình bày slide + **2–3 phút** Live Demo trực tiếp tại [https://3-d-map-uth.vercel.app](https://3-d-map-uth.vercel.app)
 - **Phím tắt điều khiển khi bảo vệ:**
   - `←` / `→` / `Space` / Cuộn chuột: Chuyển slide mượt kiểu Morph/Parallax
   - `G`: Mở nhanh **lưới xem toàn bộ 12 slide** (Slide Overview) — cực tiện khi Hội đồng hỏi quay lại một slide bất kỳ
@@ -17,7 +17,7 @@
 | 1. Mở đầu & Đặt vấn đề | Slide 01 – 03 | Hero 3D WebGL, 3 Pain Points, Mục tiêu & Phạm vi CS1–CS3 | 2 phút 45 giây |
 | 2. Giải pháp & Kiến trúc | Slide 04 – 06 | So sánh Google Maps, Kiến trúc 4 tầng Auto-Fallback, Tech Stack | 2 phút 30 giây |
 | 3. Điểm nhấn Kỹ thuật | Slide 07 – 08 | Dẫn đường liên hoàn `3D → Cổng → 2D`, Nén 3D `-99.1%` & Hybrid AI 3 lớp | 1 phút 55 giây |
-| 4. Live Demo & Kiểm thử | Slide 09 – 10 | 4 bước Demo trực tiếp tại `3dmaputh.online`, Biểu đồ Kiểm thử & Hiệu năng | 3 phút 00 giây |
+| 4. Live Demo & Kiểm thử | Slide 09 – 10 | 4 bước Demo trực tiếp tại `3-d-map-uth.vercel.app`, Biểu đồ Kiểm thử & Hiệu năng | 3 phút 00 giây |
 | 5. Kết luận & Q&A | Slide 11 – 12 | Kết quả vs Mục tiêu, Hướng phát triển & Quét QR trải nghiệm trực tiếp | 1 phút 30 giây |
 
 ---
@@ -87,9 +87,9 @@ Về **phạm vi triển khai**, hệ thống phủ trọn **2 cơ sở CS1 & CS
 ---
 
 ### SLIDE 09 — Demo sản phẩm trực tiếp *(~2 phút 15 giây tính cả Live Demo)*
-> **[THAO TÁC]:** Bấm nhanh qua 4 bước Stepper (`01 Khám phá 3D` → `02 Tìm phòng bằng AI` → `03 Dẫn đường tới cổng` → `04 Xem mặt bằng 2D`) rồi bấm **`Mở Live Web App ↗`** để demo trực tiếp trên `https://www.3dmaputh.online`!
+> **[THAO TÁC]:** Bấm nhanh qua 4 bước Stepper (`01 Khám phá 3D` → `02 Tìm phòng bằng AI` → `03 Dẫn đường tới cổng` → `04 Xem mặt bằng 2D`) rồi bấm **`Mở Live Web App ↗`** để demo trực tiếp trên `https://3-d-map-uth.vercel.app`!
 
-"Sau đây em xin trình diễn nhanh kịch bản 4 bước trực tiếp trên sản phẩm thật tại **`3dmaputh.online`**:
+"Sau đây em xin trình diễn nhanh kịch bản 4 bước trực tiếp trên sản phẩm thật tại **`3-d-map-uth.vercel.app`**:
 1. Xoay sa bàn 3D toàn cảnh CS1.
 2. Nhập câu hỏi vào Trợ lý AI (*'Tìm phòng C010'* hoặc *'WC gần nhất Tòa B'*) để xem AI Swarm Cursor tự tìm và định vị.
 3. Xem tuyến A\* 3D dẫn tới đúng cổng vào tòa nhà.
@@ -105,11 +105,11 @@ Về **phạm vi triển khai**, hệ thống phủ trọn **2 cơ sở CS1 & CS
 ---
 
 ### SLIDE 11 — Kết luận & Hướng phát triển *(~50 giây)*
-"Đối chiếu mục tiêu ban đầu, nhóm đã hoàn thành 100% phạm vi đề ra và đưa sản phẩm vào vận hành thực tế tại `3dmaputh.online`. Trong phiên bản tiếp theo, nhóm hướng tới 3 nâng cấp lớn: tích hợp định vị thời gian thực nâng cao (WebXR AR Core), nhân rộng số hóa sang Cơ sở 2 kèm đồng bộ SSO lịch học theo MSSV, và bổ sung tương tác giọng nói rảnh tay (Speech-to-Text / Text-to-Speech)."
+"Đối chiếu mục tiêu ban đầu, nhóm đã hoàn thành 100% phạm vi đề ra và đưa sản phẩm vào vận hành thực tế tại `3-d-map-uth.vercel.app`. Trong phiên bản tiếp theo, nhóm hướng tới 3 nâng cấp lớn: tích hợp định vị thời gian thực nâng cao (WebXR AR Core), nhân rộng số hóa sang Cơ sở 2 kèm đồng bộ SSO lịch học theo MSSV, và bổ sung tương tác giọng nói rảnh tay (Speech-to-Text / Text-to-Speech)."
 
 ---
 
 ### SLIDE 12 — Cảm ơn & Q&A *(~30 giây)*
-> **[THAO TÁC]:** Mời Hội đồng đưa camera điện thoại quét trực tiếp **mã QR phát sáng bên phải** để mở `https://www.3dmaputh.online` ngay tại phòng bảo vệ!
+> **[THAO TÁC]:** Mời Hội đồng đưa camera điện thoại quét trực tiếp **mã QR phát sáng bên phải** để mở `https://3-d-map-uth.vercel.app` ngay tại phòng bảo vệ!
 
 "Em xin trân trọng cảm ơn Quý Thầy Cô Hội đồng đã lắng nghe phần trình bày của Nhóm 3DMapUTH. Quý Thầy Cô có thể quét trực tiếp mã QR trên màn hình để trải nghiệm ngay sản phẩm trên điện thoại. Nhóm em rất mong nhận được ý kiến góp ý và câu hỏi phản biện từ Quý Thầy Cô ạ!"

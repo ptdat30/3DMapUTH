@@ -54,7 +54,7 @@ HỒ SƠ THÔNG TIN CHÍNH THỨC TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI
 - Viện Đào tạo & Hợp tác Quốc tế (IEC): https://iec.ut.edu.vn
 
 7. Thông tin dự án 3DMapUTH & Đội ngũ phát triển:
-- Tên dự án: 3DMapUTH – Hệ thống Bản đồ 3D & Dẫn đường Trong nhà 2D thông minh Đại học GTVT TP.HCM (tên miền: 3dmaputh.online / 3-d-map-uth.vercel.app; GitHub: https://github.com/ptdat30/3DMapUTH).
+- Tên dự án: 3DMapUTH – Hệ thống Bản đồ 3D & Dẫn đường Trong nhà 2D thông minh Đại học GTVT TP.HCM (tên miền: 3-d-map-uth.vercel.app; GitHub: https://github.com/ptdat30/3DMapUTH).
 - Người sáng lập & Tech Lead: Phong Đạt (ptdat30) — sinh viên UTH, chủ nhân dự án, phụ trách kiến trúc hệ thống 3D/2D, Design System 2D UTH, Bản đồ 2D Tòa B & Tòa K, luồng QR CS1 và Trợ lý AI Spatial Co-Pilot.
 - Nhóm phát triển 3DMapUTH (7 thành viên UTH):
   + Phong Đạt (ptdat30): Tech Lead & Kiến trúc 3D/2D, AI Co-Pilot.
@@ -221,7 +221,7 @@ export function matchLocalUniversityInfoFallback(
     return {
       reply: [
         '**Dự án 3DMapUTH & Đội ngũ phát triển (UTH)**',
-        '- **Sản phẩm:** Hệ thống Bản đồ 3D & Dẫn đường Trong nhà 2D thông minh Đại học GTVT TP.HCM (`3dmaputh.online` / `3-d-map-uth.vercel.app`).',
+        '- **Sản phẩm:** Hệ thống Bản đồ 3D & Dẫn đường Trong nhà 2D thông minh Đại học GTVT TP.HCM (`3-d-map-uth.vercel.app`).',
         '- **Người sáng lập & Tech Lead:** **Phong Đạt (`ptdat30`)** — sinh viên UTH, phụ trách kiến trúc 3D/2D, Design System, Bản đồ 2D Tòa B & Tòa K, luồng QR CS1 và Trợ lý AI Co-Pilot.',
         '- **Thành viên nhóm 3DMapUTH:** **Lê Hiếu** (Dữ liệu & Tìm kiếm CS1/CS3), **Nguyễn Hữu Hoàng** (Camera 3D & Search UX), **Minh Huy** (2D Tòa C & UI/UX di động), **Tài** (Khảo sát & 2D 7 tầng Tòa D), **Minh Quân** (QA & Khảo sát Tòa F/CS3), **Nhật Nam** (Hỗ trợ dự án).',
         '- **Mã nguồn:** https://github.com/ptdat30/3DMapUTH',
