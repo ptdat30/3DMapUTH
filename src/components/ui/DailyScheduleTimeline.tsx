@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CalendarDays,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Footprints,
   MapPin,
@@ -88,10 +90,104 @@ export function DailyScheduleTimeline({ onRescan, onAskAiPlan }: DailyScheduleTi
   const timeOfDay = useEnvironmentStore((state) => state.resolvedTimeOfDay);
 
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const suppressClickRef = useRef(false);
   const [nowMinutes, setNowMinutes] = useState<number>(() => {
     const d = new Date();
     return d.getHours() * 60 + d.getMinutes();
   });
+
+  const updateScrollState = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) {
+      setCanScrollLeft(false);
+      setCanScrollRight(false);
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setCanScrollLeft(el.scrollLeft > 2);
+    setCanScrollRight(maxScroll - el.scrollLeft > 2);
+  }, []);
+
+  useEffect(() => {
+    if (!isExpanded) return;
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    const rafId = window.requestAnimationFrame(updateScrollState);
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth) return;
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (delta === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      el.scrollLeft += delta;
+      updateScrollState();
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('resize', updateScrollState);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      el.removeEventListener('wheel', onWheel);
+      window.removeEventListener('resize', updateScrollState);
+    };
+  }, [isExpanded, dailyScheduleItems.length, updateScrollState]);
+
+  const handleMouseDownScroll = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
+      const el = scrollContainerRef.current;
+      if (!el || el.scrollWidth <= el.clientWidth) return;
+
+      const startX = e.clientX;
+      const startScrollLeft = el.scrollLeft;
+      let dragged = false;
+      suppressClickRef.current = false;
+
+      const onMouseMove = (moveEvent: MouseEvent) => {
+        const dx = moveEvent.clientX - startX;
+        if (!dragged && Math.abs(dx) > 5) {
+          dragged = true;
+          suppressClickRef.current = true;
+          setIsDragging(true);
+        }
+        if (dragged) {
+          moveEvent.preventDefault();
+          el.scrollLeft = startScrollLeft - dx;
+          updateScrollState();
+        }
+      };
+
+      const onMouseUp = () => {
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', onMouseUp);
+        if (dragged) {
+          setIsDragging(false);
+          window.setTimeout(() => {
+            suppressClickRef.current = false;
+          }, 0);
+        }
+      };
+
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseup', onMouseUp);
+    },
+    [updateScrollState]
+  );
+
+  const handleStepScroll = useCallback((direction: 'left' | 'right') => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: direction === 'left' ? -220 : 220,
+      behavior: 'smooth',
+    });
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -310,68 +406,118 @@ export function DailyScheduleTimeline({ onRescan, onAskAiPlan }: DailyScheduleTi
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                    {annotatedItems.map(({ item, status, walkMin }, idx) => {
-                      const canNavigate = Boolean(
-                        item.matchedCampus && item.matchedBuilding && item.matchedRoomCode
-                      );
-                      const isActive =
-                        Boolean(item.matchedRoomCode) &&
-                        targetRoom?.code.replace(/\./g, '').toUpperCase() ===
-                          item.matchedRoomCode?.replace(/\./g, '').toUpperCase();
+                  <div className="relative">
+                    {canScrollLeft && (
+                      <button
+                        type="button"
+                        onClick={() => handleStepScroll('left')}
+                        aria-label="Cuộn lịch sang trái"
+                        className={`absolute left-0 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full flex items-center justify-center shadow-md border transition cursor-pointer ${
+                          isNight
+                            ? 'bg-slate-900/90 text-slate-100 border-slate-700 hover:bg-slate-800'
+                            : 'bg-white/95 text-slate-700 border-slate-200 hover:bg-white'
+                        }`}
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} />
+                      </button>
+                    )}
 
-                      return (
-                        <button
-                          key={`${item.rawRoomCode}_${idx}`}
-                          type="button"
-                          disabled={!canNavigate}
-                          onClick={() => handleSelectClass(item)}
-                          className={`shrink-0 text-left px-3 py-2 rounded-2xl border transition flex items-center gap-2 ${
-                            isActive
-                              ? 'bg-blue-600 text-white border-blue-500 shadow-sm'
-                              : canNavigate
-                                ? isNight
-                                  ? `${glassSheet} text-slate-100 hover:border-sky-400/60 cursor-pointer`
-                                  : 'bg-white/75 hover:bg-white text-slate-800 border-white/80 cursor-pointer'
-                                : 'bg-slate-200/50 text-slate-400 border-transparent cursor-not-allowed'
-                          }`}
-                        >
-                          <div className="min-w-0 max-w-[155px]">
-                            <div className="text-[11px] font-bold truncate">{item.subject}</div>
-                            <div
-                              className={`text-[10px] truncate ${
-                                isActive
-                                  ? 'text-blue-100'
-                                  : isNight
-                                    ? 'text-slate-400'
-                                    : 'text-slate-500'
-                              }`}
-                            >
-                              {status.badgeText} • ~{walkMin}p
-                            </div>
-                          </div>
+                    <div
+                      ref={scrollContainerRef}
+                      onScroll={updateScrollState}
+                      onMouseDown={handleMouseDownScroll}
+                      onClickCapture={(e) => {
+                        if (suppressClickRef.current) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          suppressClickRef.current = false;
+                        }
+                      }}
+                      className={`flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar touch-pan-x overscroll-x-contain select-none ${
+                        canScrollLeft || canScrollRight
+                          ? isDragging
+                            ? 'cursor-grabbing'
+                            : 'cursor-grab'
+                          : ''
+                      }`}
+                    >
+                      {annotatedItems.map(({ item, status, walkMin }, idx) => {
+                        const canNavigate = Boolean(
+                          item.matchedCampus && item.matchedBuilding && item.matchedRoomCode
+                        );
+                        const isActive =
+                          Boolean(item.matchedRoomCode) &&
+                          targetRoom?.code.replace(/\./g, '').toUpperCase() ===
+                            item.matchedRoomCode?.replace(/\./g, '').toUpperCase();
 
-                          <span
-                            className={`shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-[10px] font-extrabold ${
+                        return (
+                          <button
+                            key={`${item.rawRoomCode}_${idx}`}
+                            type="button"
+                            disabled={!canNavigate}
+                            onClick={() => handleSelectClass(item)}
+                            className={`shrink-0 text-left px-3 py-2 rounded-2xl border transition flex items-center gap-2 ${
                               isActive
-                                ? 'bg-white/20 text-white'
+                                ? 'bg-blue-600 text-white border-blue-500 shadow-sm'
                                 : canNavigate
                                   ? isNight
-                                    ? 'bg-sky-400/20 text-sky-300'
-                                    : 'bg-blue-100 text-blue-700'
-                                  : 'bg-slate-200 text-slate-500'
+                                    ? `${glassSheet} text-slate-100 hover:border-sky-400/60 cursor-pointer`
+                                    : 'bg-white/75 hover:bg-white text-slate-800 border-white/80 cursor-pointer'
+                                  : 'bg-slate-200/50 text-slate-400 border-transparent cursor-not-allowed'
                             }`}
                           >
-                            {canNavigate ? (
-                              <Navigation className="w-2.5 h-2.5" strokeWidth={1.5} />
-                            ) : (
-                              <MapPin className="w-2.5 h-2.5" strokeWidth={1.5} />
-                            )}
-                            <span>{item.matchedRoomCode ?? item.rawRoomCode}</span>
-                          </span>
-                        </button>
-                      );
-                    })}
+                            <div className="min-w-0 max-w-[155px]">
+                              <div className="text-[11px] font-bold truncate">{item.subject}</div>
+                              <div
+                                className={`text-[10px] truncate ${
+                                  isActive
+                                    ? 'text-blue-100'
+                                    : isNight
+                                      ? 'text-slate-400'
+                                      : 'text-slate-500'
+                                }`}
+                              >
+                                {status.badgeText} • ~{walkMin}p
+                              </div>
+                            </div>
+
+                            <span
+                              className={`shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-[10px] font-extrabold ${
+                                isActive
+                                  ? 'bg-white/20 text-white'
+                                  : canNavigate
+                                    ? isNight
+                                      ? 'bg-sky-400/20 text-sky-300'
+                                      : 'bg-blue-100 text-blue-700'
+                                    : 'bg-slate-200 text-slate-500'
+                              }`}
+                            >
+                              {canNavigate ? (
+                                <Navigation className="w-2.5 h-2.5" strokeWidth={1.5} />
+                              ) : (
+                                <MapPin className="w-2.5 h-2.5" strokeWidth={1.5} />
+                              )}
+                              <span>{item.matchedRoomCode ?? item.rawRoomCode}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {canScrollRight && (
+                      <button
+                        type="button"
+                        onClick={() => handleStepScroll('right')}
+                        aria-label="Cuộn lịch sang phải"
+                        className={`absolute right-0 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full flex items-center justify-center shadow-md border transition cursor-pointer ${
+                          isNight
+                            ? 'bg-slate-900/90 text-slate-100 border-slate-700 hover:bg-slate-800'
+                            : 'bg-white/95 text-slate-700 border-slate-200 hover:bg-white'
+                        }`}
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" strokeWidth={2} />
+                      </button>
+                    )}
                   </div>
                 </div>
               </motion.div>
