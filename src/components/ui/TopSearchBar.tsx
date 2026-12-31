@@ -73,6 +73,7 @@ export function TopSearchBar({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBuildingFilter, setSelectedBuildingFilter] = useState<string>('ALL');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [showLibraryPicker, setShowLibraryPicker] = useState(false);
   const [showAiGreeting, setShowAiGreeting] = useState(true);
   const [mascotEmotion, setMascotEmotion] = useState<MascotMood>('greeting');
 
@@ -227,13 +228,17 @@ export function TopSearchBar({
     }
   };
 
-  const handleQuickSpotlightPick = (keyword: string) => {
-    const pool = MOCK_ROOMS.filter((r) => (r.campus ?? 'cs1') === 'cs1');
-    const found = pool.find(
-      (r) =>
-        r.code.toLowerCase().replace(/\./g, '') === keyword.toLowerCase().replace(/\./g, '') ||
-        r.name.toLowerCase().includes(keyword.toLowerCase())
+  const handleQuickSpotlightPick = (keyword: string, buildingCode?: string) => {
+    const pool = MOCK_ROOMS.filter(
+      (r) => (r.campus ?? 'cs1') === 'cs1' && (!buildingCode || r.buildingCode === buildingCode)
     );
+    const normalizedKeyword = keyword.toLowerCase().replace(/\./g, '');
+    const exactMatch = pool.find(
+      (r) => r.code.toLowerCase().replace(/\./g, '') === normalizedKeyword
+    );
+    const found =
+      exactMatch ??
+      pool.find((r) => r.name.toLowerCase().includes(keyword.toLowerCase()));
     if (found) {
       handleSelectRoom(found);
     } else {
@@ -250,6 +255,7 @@ export function TopSearchBar({
     });
     setTargetRoom(room);
     setIsSearchOpen(false);
+    setShowLibraryPicker(false);
     setSearchQuery('');
 
     const isCs3Room = Boolean(
@@ -435,7 +441,10 @@ export function TopSearchBar({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
-            onClick={() => setIsSearchOpen(false)}
+            onClick={() => {
+              setIsSearchOpen(false);
+              setShowLibraryPicker(false);
+            }}
             className="fixed inset-0 z-50 pointer-events-auto bg-slate-950/50 sm:backdrop-blur-md flex items-start justify-center p-3 sm:p-4 pt-12 sm:pt-16"
           >
             <motion.div
@@ -495,7 +504,10 @@ export function TopSearchBar({
 
                   <button
                     type="button"
-                    onClick={() => setIsSearchOpen(false)}
+                    onClick={() => {
+                      setIsSearchOpen(false);
+                      setShowLibraryPicker(false);
+                    }}
                     className={`p-2.5 rounded-2xl transition cursor-pointer shrink-0 ${
                       isNight
                         ? 'bg-slate-800/80 hover:bg-slate-700 text-slate-300'
@@ -550,38 +562,106 @@ export function TopSearchBar({
                     isNight ? 'border-slate-700/70 bg-slate-900/35' : 'border-white/70 bg-white/30'
                   }`}
                 >
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
-                    Điểm đến phổ biến
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {(
-                      [
-                        { q: 'F001', title: 'Căn tin', sub: 'Trệt Tòa F', Icon: Utensils, color: 'text-sky-500' },
-                        { q: 'Thư viện', title: 'Thư viện', sub: 'Tầng 4 Tòa D', Icon: BookOpen, color: 'text-violet-500' },
-                        { q: 'A001A', title: 'Đào tạo / CTSV', sub: 'A001A • Tòa A', Icon: Headphones, color: 'text-blue-500' },
-                        { q: 'E001', title: 'Phòng Gym', sub: 'Trệt Tòa E', Icon: Dumbbell, color: 'text-emerald-500' },
-                      ] as const
-                    ).map(({ q, title, sub, Icon, color }) => (
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                      {showLibraryPicker ? 'Chọn khu thư viện CS 1' : 'Điểm đến phổ biến'}
+                    </div>
+                    {showLibraryPicker && (
                       <button
-                        key={q}
                         type="button"
-                        onClick={() => handleQuickSpotlightPick(q)}
-                        className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left transition cursor-pointer ${
+                        onClick={() => setShowLibraryPicker(false)}
+                        className={`inline-flex items-center gap-1 text-[10.5px] font-bold transition cursor-pointer ${
                           isNight
-                            ? 'bg-slate-800/75 hover:bg-slate-800 border-slate-700/80'
-                            : 'bg-white/75 hover:bg-white border-white/90'
+                            ? 'text-sky-300 hover:text-sky-200'
+                            : 'text-blue-600 hover:text-blue-700'
                         }`}
                       >
-                        <Icon className={`w-3.5 h-3.5 ${color} shrink-0`} strokeWidth={1.5} />
-                        <div className="min-w-0">
-                          <div className={`text-[11px] font-bold truncate ${isNight ? 'text-slate-100' : 'text-slate-800'}`}>
-                            {title}
-                          </div>
-                          <div className="text-[10px] text-slate-400">{sub}</div>
-                        </div>
+                        <ArrowLeft className="w-3 h-3" strokeWidth={2} />
+                        <span>Quay lại</span>
                       </button>
-                    ))}
+                    )}
                   </div>
+
+                  {showLibraryPicker ? (
+                    <div className="grid grid-cols-1 gap-1.5">
+                      {(
+                        [
+                          {
+                            q: 'B.301A',
+                            buildingCode: 'toa_b',
+                            title: 'Thư viện Tòa B • B.301A',
+                            sub: 'Tầng 3 • Trung tâm Thông tin – Thư viện',
+                            badge: 'Tòa B',
+                          },
+                          {
+                            q: 'THƯ VIỆN',
+                            buildingCode: 'toa_d',
+                            title: 'Thư viện Tòa D • Tầng 4',
+                            sub: 'Trung tâm Thư viện • Có thang máy lên thẳng',
+                            badge: 'Tòa D',
+                          },
+                        ] as const
+                      ).map((lib) => (
+                        <button
+                          key={lib.q}
+                          type="button"
+                          onClick={() => handleQuickSpotlightPick(lib.q, lib.buildingCode)}
+                          className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition cursor-pointer ${
+                            isNight
+                              ? 'bg-slate-800/80 hover:bg-slate-800 border-violet-500/40'
+                              : 'bg-white/85 hover:bg-white border-violet-200/80'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <BookOpen className="w-3.5 h-3.5 text-violet-500 shrink-0" strokeWidth={1.75} />
+                            <div className="min-w-0">
+                              <div className={`text-[11.5px] font-bold truncate ${isNight ? 'text-slate-100' : 'text-slate-800'}`}>
+                                {lib.title}
+                              </div>
+                              <div className="text-[10px] text-slate-400 truncate">{lib.sub}</div>
+                            </div>
+                          </div>
+                          <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" strokeWidth={1.75} />
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(
+                        [
+                          { q: 'F001', title: 'Căn tin', sub: 'Trệt Tòa F', Icon: Utensils, color: 'text-sky-500' },
+                          { q: 'LIBRARY_PICKER', title: 'Thư viện', sub: 'Tòa B & Tòa D', Icon: BookOpen, color: 'text-violet-500' },
+                          { q: 'A001A', title: 'Đào tạo / CTSV', sub: 'A001A • Tòa A', Icon: Headphones, color: 'text-blue-500' },
+                          { q: 'E001', title: 'Phòng Gym', sub: 'Trệt Tòa E', Icon: Dumbbell, color: 'text-emerald-500' },
+                        ] as const
+                      ).map(({ q, title, sub, Icon, color }) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => {
+                            if (q === 'LIBRARY_PICKER') {
+                              setShowLibraryPicker(true);
+                            } else {
+                              handleQuickSpotlightPick(q);
+                            }
+                          }}
+                          className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left transition cursor-pointer ${
+                            isNight
+                              ? 'bg-slate-800/75 hover:bg-slate-800 border-slate-700/80'
+                              : 'bg-white/75 hover:bg-white border-white/90'
+                          }`}
+                        >
+                          <Icon className={`w-3.5 h-3.5 ${color} shrink-0`} strokeWidth={1.5} />
+                          <div className="min-w-0">
+                            <div className={`text-[11px] font-bold truncate ${isNight ? 'text-slate-100' : 'text-slate-800'}`}>
+                              {title}
+                            </div>
+                            <div className="text-[10px] text-slate-400">{sub}</div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
