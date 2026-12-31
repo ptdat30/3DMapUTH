@@ -5,8 +5,10 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Activity,
+  ArrowLeft,
   BookOpen,
   Camera,
+  ChevronRight,
   Cloud,
   CloudLightning,
   CloudRain,
@@ -17,6 +19,7 @@ import {
   LayoutGrid,
   Map as MapIcon,
   Moon,
+  Navigation,
   Newspaper,
   ScanLine,
   Sun,
@@ -66,8 +69,10 @@ export function ActionLauncher({
   onOpenGpaPlanner,
 }: ActionLauncherProps) {
   const [internalOpen, setInternalOpen] = useState(false);
+  const [showLibraryPicker, setShowLibraryPicker] = useState(false);
   const open = isOpen !== undefined ? isOpen : internalOpen;
   const setOpen = (next: boolean) => {
+    if (!next) setShowLibraryPicker(false);
     setInternalOpen(next);
     onOpenChange?.(next);
   };
@@ -170,7 +175,7 @@ export function ActionLauncher({
             label: 'Thư viện',
             Icon: BookOpen,
             tint: 'from-emerald-400 to-teal-600',
-            run: nav('toa_d', 'D.401', 'Cổng 1'),
+            run: () => setShowLibraryPicker(true),
           },
         ] as LauncherItem[])
       : ([
@@ -288,7 +293,10 @@ export function ActionLauncher({
                         <button
                           key={c}
                           type="button"
-                          onClick={() => setCampus(c)}
+                          onClick={() => {
+                            setShowLibraryPicker(false);
+                            setCampus(c);
+                          }}
                           className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
                             active
                               ? isNight
@@ -316,35 +324,121 @@ export function ActionLauncher({
                 </div>
               </div>
 
-              {/* Clean Symmetrical iOS App Grid (3x3 on CS1, 4x2 on CS3 — zero orphan icons) */}
-              <div className={`grid ${items.length === 9 ? 'grid-cols-3' : 'grid-cols-4'} gap-x-2 gap-y-4`}>
-                {items.map((it) => (
-                  <button
-                    key={it.id}
-                    type="button"
-                    onClick={it.run}
-                    className="flex flex-col items-center gap-1.5 cursor-pointer transition-transform active:scale-90"
-                  >
-                    <span
-                      className={`relative w-[54px] h-[54px] rounded-[18px] bg-gradient-to-br ${it.tint} text-white flex items-center justify-center shadow-md`}
-                    >
-                      <it.Icon className="w-6 h-6" strokeWidth={1.6} />
-                      {it.badge && (
-                        <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-slate-950/90 text-sky-300 text-[8.5px] font-black border border-white/25 leading-none">
-                          {it.badge}
-                        </span>
-                      )}
-                    </span>
-                    <span
-                      className={`text-[10.5px] font-semibold leading-tight text-center ${
-                        isNight ? 'text-slate-200' : 'text-slate-700'
+              {showLibraryPicker ? (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setShowLibraryPicker(false)}
+                      className={`inline-flex items-center gap-1.5 text-[12px] font-bold transition cursor-pointer ${
+                        isNight
+                          ? 'text-sky-300 hover:text-sky-200'
+                          : 'text-blue-600 hover:text-blue-700'
                       }`}
                     >
-                      {it.label}
+                      <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2} />
+                      <span>Quay lại</span>
+                    </button>
+                    <span className={`text-[11px] font-bold ${textSub}`}>
+                      Chọn khu thư viện CS 1
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={nav('toa_b', 'B.301A', 'Cổng 1')}
+                    className={`w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition active:scale-[0.98] cursor-pointer ${
+                      isNight
+                        ? 'bg-slate-800/80 border-slate-700 hover:border-emerald-400/60'
+                        : 'bg-white/85 border-slate-200/80 hover:border-emerald-400 hover:bg-white'
+                    }`}
+                  >
+                    <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                      <BookOpen className="w-5 h-5" strokeWidth={1.75} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className={`text-[13px] font-extrabold truncate ${textMain}`}>
+                        Thư viện Tòa B • B.301A
+                      </div>
+                      <div className={`text-[11px] font-medium truncate ${textSub}`}>
+                        Tầng 3 • Trung tâm Thông tin – Thư viện
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10.5px] font-bold ${
+                        isNight
+                          ? 'bg-emerald-500/20 text-emerald-300'
+                          : 'bg-emerald-50 text-emerald-700'
+                      }`}
+                    >
+                      <Navigation className="w-3 h-3" strokeWidth={2} />
+                      <ChevronRight className="w-3 h-3" strokeWidth={2} />
                     </span>
                   </button>
-                ))}
-              </div>
+
+                  <button
+                    type="button"
+                    onClick={nav('toa_d', 'THƯ VIỆN', 'Cổng 1')}
+                    className={`w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition active:scale-[0.98] cursor-pointer ${
+                      isNight
+                        ? 'bg-slate-800/80 border-slate-700 hover:border-teal-400/60'
+                        : 'bg-white/85 border-slate-200/80 hover:border-teal-400 hover:bg-white'
+                    }`}
+                  >
+                    <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                      <BookOpen className="w-5 h-5" strokeWidth={1.75} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className={`text-[13px] font-extrabold truncate ${textMain}`}>
+                        Thư viện Tòa D • Tầng 4
+                      </div>
+                      <div className={`text-[11px] font-medium truncate ${textSub}`}>
+                        Trung tâm Thư viện • Có thang máy lên thẳng
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10.5px] font-bold ${
+                        isNight
+                          ? 'bg-teal-500/20 text-teal-300'
+                          : 'bg-teal-50 text-teal-700'
+                      }`}
+                    >
+                      <Navigation className="w-3 h-3" strokeWidth={2} />
+                      <ChevronRight className="w-3 h-3" strokeWidth={2} />
+                    </span>
+                  </button>
+                </div>
+              ) : (
+                /* Clean Symmetrical iOS App Grid (3x3 on CS1, 4x2 on CS3 — zero orphan icons) */
+                <div className={`grid ${items.length === 9 ? 'grid-cols-3' : 'grid-cols-4'} gap-x-2 gap-y-4`}>
+                  {items.map((it) => (
+                    <button
+                      key={it.id}
+                      type="button"
+                      onClick={it.run}
+                      className="flex flex-col items-center gap-1.5 cursor-pointer transition-transform active:scale-90"
+                    >
+                      <span
+                        className={`relative w-[54px] h-[54px] rounded-[18px] bg-gradient-to-br ${it.tint} text-white flex items-center justify-center shadow-md`}
+                      >
+                        <it.Icon className="w-6 h-6" strokeWidth={1.6} />
+                        {it.badge && (
+                          <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-full bg-slate-950/90 text-sky-300 text-[8.5px] font-black border border-white/25 leading-none">
+                            {it.badge}
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        className={`text-[10.5px] font-semibold leading-tight text-center ${
+                          isNight ? 'text-slate-200' : 'text-slate-700'
+                        }`}
+                      >
+                        {it.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Subtle Footer Strip: Student Issue Report */}
               <div

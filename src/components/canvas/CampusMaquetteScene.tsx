@@ -89,13 +89,6 @@ function useMaquetteMaterials() {
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
       }),
-      walkwayPavement: new THREE.MeshStandardMaterial({
-        color: '#f1f5f9',
-        roughness: 0.75,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -2,
-      }),
     };
   }, []);
 
@@ -420,16 +413,6 @@ function PerimeterAndGate({ materials }: { materials: ReturnType<typeof useMaque
       {/* Bảng tên trường trên cổng */}
       <mesh position={[3.2, 3.3, 30.8]} material={materials.clayDarker}>
         <boxGeometry args={[7.2, 0.5, 0.35]} />
-      </mesh>
-
-      {/* Hành lang thông giữa Tòa B và Tòa C dẫn ra Tòa D (X = -0.5, Z = -13.0) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.5, 0.025, -13.0]} receiveShadow material={materials.walkwayPavement}>
-        <planeGeometry args={[4.5, 12.0]} />
-      </mesh>
-
-      {/* Hành lang Đông giữa Tòa C / Tòa A và Tòa E (X = 21.0, Z = 14.0) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[21.0, 0.025, 14.0]} receiveShadow material={materials.walkwayPavement}>
-        <planeGeometry args={[2.5, 26.0]} />
       </mesh>
     </group>
   );

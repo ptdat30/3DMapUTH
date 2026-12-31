@@ -1682,6 +1682,22 @@
     ]
   },
   {
+    "id": "room_cs1_toa_d_library_t4",
+    "code": "THƯ VIỆN",
+    "name": "Trung tâm Thư viện Tòa D (Tầng 4)",
+    "roomType": "LIBRARY",
+    "buildingCode": "toa_d",
+    "buildingName": "Tòa Nhà D",
+    "floorLevel": 4,
+    "floorName": "Tầng 4",
+    "searchKeywords": "thư viện, thu vien, thư viện tòa d, thu vien toa d, trung tâm thư viện, trung tam thu vien, đọc sách, tự học, tu hoc, tòa nhà d, toa nha d, toa d, tầng 4, tang 4, cs1, co so 1",
+    "doorCoordinates": [
+      -3.6,
+      7.2,
+      -25.5
+    ]
+  },
+  {
     "id": "room_cs1_toa_d_d401_99",
     "code": "D401",
     "name": "Phòng học D401",
