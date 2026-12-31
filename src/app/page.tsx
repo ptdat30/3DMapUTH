@@ -599,6 +599,9 @@ function NavigationAppContent() {
                 onRescan={() => setShowScheduleScanner(true)}
                 onAskAiPlan={handleOpenAiWithPrompt}
               />
+
+              {/* Live Admin Announcement / Campus Event Pill */}
+              <CampusAnnouncementBanner />
             </header>
           )}
 
@@ -612,9 +615,6 @@ function NavigationAppContent() {
               />
             </>
           )}
-
-          {/* Live Admin Announcement / Campus Event Pill */}
-          <CampusAnnouncementBanner />
 
           {/* Apple Maps Live Building Sheet (ẩn tự động khi mở Menu tiện ích hoặc bất kỳ modal nào) */}
           {currentCampusCode === 'cs1' &&

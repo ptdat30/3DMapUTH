@@ -72,7 +72,7 @@ export function CampusAnnouncementBanner() {
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -12 }}
         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-        className="fixed top-[68px] left-1/2 -translate-x-1/2 z-25 w-[min(92vw,440px)] pointer-events-auto"
+        className="w-full max-w-md sm:max-w-lg mx-auto pointer-events-auto"
       >
         <div className={`${glassPill} rounded-2xl px-3 py-2 transition-all`}>
           <div className="flex items-center gap-2">
