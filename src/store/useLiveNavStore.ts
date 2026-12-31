@@ -60,6 +60,7 @@ export interface LiveNavStoreState {
   simSpeedMultiplier: 1 | 2 | 3;
   simPaused: boolean;
   simDeviateNonce: number;
+  startNonce: number;
 
   // Actions
   startLiveNavigation: (mode: LiveNavMode, initialStart?: { x: number; z: number }) => void;
@@ -119,9 +120,10 @@ export const useLiveNavStore = create<LiveNavStoreState>((set) => ({
   simSpeedMultiplier: 2,
   simPaused: false,
   simDeviateNonce: 0,
+  startNonce: 0,
 
   startLiveNavigation: (mode, initialStart) =>
-    set({
+    set((s) => ({
       isLiveActive: true,
       phase: 'OUTDOOR_3D',
       mode,
@@ -137,7 +139,8 @@ export const useLiveNavStore = create<LiveNavStoreState>((set) => ({
       lastRerouteBannerAt: null,
       simPaused: false,
       simDeviateNonce: 0,
-    }),
+      startNonce: s.startNonce + 1,
+    })),
 
   stopLiveNavigation: () =>
     set({

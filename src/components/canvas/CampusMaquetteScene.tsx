@@ -42,7 +42,11 @@ import {
   CS1_PARKINGS_LAYOUT,
   CS1BuildingConfig,
 } from '@/data/cs1Layout';
-import { buildCs1OutdoorRoute, CS1_QR_STATIONS } from '@/data/cs1OutdoorRouting';
+import {
+  buildCs1OutdoorRoute,
+  CS1_QR_STATIONS,
+  getQrOutdoorStartPoint,
+} from '@/data/cs1OutdoorRouting';
 
 // Preload 3D models for instant, stutter-free display
 useGLTF.preload('/models/cs1/toa_a.glb?v=6');
@@ -441,16 +445,23 @@ function Cs1QrAndOutdoorRouteLayer({ timeOfDay }: { timeOfDay: ResolvedTimeOfDay
       {/* 2 Physical QR Stations on CS1 (Clickable to test switching origin) */}
       {CS1_QR_STATIONS.map((qr) => {
         const isHere = currentQr?.code === qr.code;
+        const handleSelectQrStation = () => {
+          setCurrentQr(qr);
+          if (isNavigating && targetRoom && (targetRoom.campus ?? 'cs1') === 'cs1') {
+            setRouteSteps(buildCs1OutdoorRoute(qr, targetRoom));
+          }
+          const liveState = useLiveNavStore.getState();
+          if (liveState.isLiveActive) {
+            liveState.startLiveNavigation(liveState.mode, getQrOutdoorStartPoint(qr));
+          }
+        };
         return (
           <group
             key={qr.id}
             position={[qr.coordinates[0], qr.coordinates[1], qr.coordinates[2]]}
             onClick={(e) => {
               e.stopPropagation();
-              setCurrentQr(qr);
-              if (isNavigating && targetRoom && (targetRoom.campus ?? 'cs1') === 'cs1') {
-                setRouteSteps(buildCs1OutdoorRoute(qr, targetRoom));
-              }
+              handleSelectQrStation();
             }}
           >
             <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -482,10 +493,7 @@ function Cs1QrAndOutdoorRouteLayer({ timeOfDay }: { timeOfDay: ResolvedTimeOfDay
               <div
                 onClick={(e) => {
                   e.stopPropagation();
-                  setCurrentQr(qr);
-                  if (isNavigating && targetRoom && (targetRoom.campus ?? 'cs1') === 'cs1') {
-                    setRouteSteps(buildCs1OutdoorRoute(qr, targetRoom));
-                  }
+                  handleSelectQrStation();
                 }}
                 className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-lg border whitespace-nowrap cursor-pointer transition-transform hover:scale-105 ${
                   isHere

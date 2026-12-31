@@ -278,8 +278,8 @@ function NavigationAppContent() {
       startLiveNavigation('simulator', getQrOutdoorStartPoint(currentQr));
       return;
     }
-    // Always start simulator cleanly at Võ Oanh main gate (or scanned QR station)
-    const startPt = { x: 2.0, z: 29.0 };
+    // Start simulator cleanly at the active scanned QR station (e.g., QR 2) or fallback to Võ Oanh main gate
+    const startPt = getQrOutdoorStartPoint(currentQr);
     startLiveNavigation('simulator', startPt);
   };
 

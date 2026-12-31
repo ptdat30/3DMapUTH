@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useLiveNavStore } from '@/store/useLiveNavStore';
 import { useNavigationStore } from '@/store/useNavigationStore';
+import { getQrOutdoorStartPoint } from '@/data/cs1OutdoorRouting';
 import type { BuildingBGateId } from '@/data/buildingB2dData';
 
 export interface LiveNavigationHUDProps {
@@ -44,6 +45,7 @@ export function LiveNavigationHUD({
   onEnterBuilding2D,
 }: LiveNavigationHUDProps) {
   const targetRoom = useNavigationStore((s) => s.targetRoom);
+  const currentQr = useNavigationStore((s) => s.currentQr);
 
   const isLiveActive = useLiveNavStore((s) => s.isLiveActive);
   const phase = useLiveNavStore((s) => s.phase);
@@ -61,6 +63,7 @@ export function LiveNavigationHUD({
   const simSpeedMultiplier = useLiveNavStore((s) => s.simSpeedMultiplier);
   const simPaused = useLiveNavStore((s) => s.simPaused);
 
+  const startLiveNavigation = useLiveNavStore((s) => s.startLiveNavigation);
   const stopLiveNavigation = useLiveNavStore((s) => s.stopLiveNavigation);
   const setMode = useLiveNavStore((s) => s.setMode);
   const setCameraFollowMode = useLiveNavStore((s) => s.setCameraFollowMode);
@@ -249,7 +252,7 @@ export function LiveNavigationHUD({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setMode('simulator')}
+                onClick={() => startLiveNavigation('simulator', getQrOutdoorStartPoint(currentQr))}
                 className="flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white cursor-pointer"
               >
                 Bật Mô phỏng đi bộ (Demo)
@@ -273,7 +276,7 @@ export function LiveNavigationHUD({
             <span className="leading-snug">{sensorError}</span>
             <button
               type="button"
-              onClick={() => setMode('simulator')}
+              onClick={() => startLiveNavigation('simulator', getQrOutdoorStartPoint(currentQr))}
               className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-bold shrink-0 cursor-pointer"
             >
               Chạy Demo

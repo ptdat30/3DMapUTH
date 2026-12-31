@@ -353,13 +353,17 @@ export function buildCs1OutdoorRoute(
   const originZ = originQr?.coordinates[2] ?? 29.0;
   const bestDoor = selectBestBuildingEntrance(originX, originZ, buildingCode, preferredGateB);
   const doorCoord: Vector3Tuple = bestDoor?.coordinates ?? entrance.coordinates;
+  const isQr2 = originQr?.code === 'cs1_qr_2';
+  const targetLabel = bestDoor ? bestDoor.name : entrance.buildingName;
 
   return [
     {
       id: `highlight_building_${buildingCode}_${targetRoom.code}`,
       stepOrder: 1,
       stage: 'OUTDOOR',
-      instruction: `Hãy di chuyển tới ${bestDoor ? bestDoor.name : entrance.buildingName}`,
+      instruction: isQr2
+        ? `Từ QR 2 (Sảnh Tòa A – E) → tới ${targetLabel}`
+        : `Hãy di chuyển tới ${targetLabel}`,
       subText: `Phòng ${targetRoom.code} nằm ở ${floorLabel}${gateHint}.`,
       directionType: 'ARRIVED',
       viewMode: 'OVERALL_CAMPUS',

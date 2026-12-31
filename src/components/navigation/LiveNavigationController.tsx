@@ -106,6 +106,7 @@ export function LiveNavigationController({
   const simSpeedMultiplier = useLiveNavStore((s) => s.simSpeedMultiplier);
   const simPaused = useLiveNavStore((s) => s.simPaused);
   const simDeviateNonce = useLiveNavStore((s) => s.simDeviateNonce);
+  const startNonce = useLiveNavStore((s) => s.startNonce);
   const updateLiveFrame = useLiveNavStore((s) => s.updateLiveFrame);
   const setPhase = useLiveNavStore((s) => s.setPhase);
   const setSensorError = useLiveNavStore((s) => s.setSensorError);
@@ -357,6 +358,7 @@ export function LiveNavigationController({
     targetInfo.preferredGate,
     preferCovered,
     mode,
+    startNonce,
     calibration,
     updateLiveFrame,
   ]);
