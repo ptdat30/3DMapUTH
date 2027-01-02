@@ -12,6 +12,7 @@ interface KeynoteState {
   scanPulseKey: number;
   activeNodeId: string | null;
   simulateDbFail: boolean;
+  activeEvidenceId: string | null;
   showOverview: boolean;
   isFullscreen: boolean;
 
@@ -24,6 +25,7 @@ interface KeynoteState {
   triggerScan: () => void;
   setActiveNodeId: (id: string | null) => void;
   toggleSimulateDbFail: () => void;
+  setActiveEvidenceId: (id: string | null) => void;
   setShowOverview: (v: boolean) => void;
   toggleOverview: () => void;
   setIsFullscreen: (v: boolean) => void;
@@ -38,6 +40,7 @@ export const useKeynoteStore = create<KeynoteState>((set, get) => ({
   scanPulseKey: 1,
   activeNodeId: null,
   simulateDbFail: false,
+  activeEvidenceId: null,
   showOverview: false,
   isFullscreen: false,
 
@@ -46,11 +49,12 @@ export const useKeynoteStore = create<KeynoteState>((set, get) => ({
     set((s) => ({
       slideIndex: clamped,
       scanPulseKey: s.scanPulseKey + 1,
-      exploded2D: clamped === 6 ? s.exploded2D : false,
-      reAnchored: clamped === 6 ? s.reAnchored : false,
-      activeLaser: clamped === 7 ? s.activeLaser : null,
-      activeNodeId: clamped === 4 ? s.activeNodeId : null,
-      simulateDbFail: clamped === 4 ? s.simulateDbFail : false,
+      exploded2D: clamped === 7 ? s.exploded2D : false,
+      reAnchored: clamped === 7 ? s.reAnchored : false,
+      activeLaser: clamped === 8 ? s.activeLaser : null,
+      activeNodeId: clamped === 5 ? s.activeNodeId : null,
+      simulateDbFail: clamped === 5 ? s.simulateDbFail : false,
+      activeEvidenceId: clamped === 1 ? s.activeEvidenceId : null,
     }));
   },
 
@@ -85,6 +89,8 @@ export const useKeynoteStore = create<KeynoteState>((set, get) => ({
 
   toggleSimulateDbFail: () =>
     set((s) => ({ simulateDbFail: !s.simulateDbFail })),
+
+  setActiveEvidenceId: (id) => set({ activeEvidenceId: id }),
 
   setShowOverview: (v) => set({ showOverview: v }),
 

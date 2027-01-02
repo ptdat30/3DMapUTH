@@ -5,22 +5,31 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
+  Bot,
+  ChevronLeft,
+  ChevronRight,
   Compass,
   Cpu,
   Crosshair,
+  Database,
   ExternalLink,
   Grid,
+  Images,
   Layers,
   Maximize2,
   Minimize2,
   Radar,
   Send,
+  ShieldCheck,
   Sparkles,
+  Wifi,
   X,
   Zap,
 } from 'lucide-react';
 import {
   AI_LASER_PRESETS,
+  HKDN_EVIDENCE_ITEMS,
+  type HkdnEvidenceGroup,
   KEYNOTE_SLIDES,
   TECH_PILLARS,
 } from './keynoteData';
@@ -97,7 +106,403 @@ function CountUpValue({
   );
 }
 
-/* Slide 04 — Architectural Light Mode Comparison Column */
+/* Full-screen Evidence Lightbox for Chapter 6 Real Photos */
+function EvidenceLightboxModal() {
+  const activeEvidenceId = useKeynoteStore((s) => s.activeEvidenceId);
+  const setActiveEvidenceId = useKeynoteStore((s) => s.setActiveEvidenceId);
+
+  const activeIndex = activeEvidenceId
+    ? HKDN_EVIDENCE_ITEMS.findIndex((item) => item.id === activeEvidenceId)
+    : -1;
+  const activeItem = activeIndex >= 0 ? HKDN_EVIDENCE_ITEMS[activeIndex] : null;
+
+  useEffect(() => {
+    if (!activeItem) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        const nextIdx = (activeIndex + 1) % HKDN_EVIDENCE_ITEMS.length;
+        setActiveEvidenceId(HKDN_EVIDENCE_ITEMS[nextIdx].id);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const prevIdx =
+          (activeIndex - 1 + HKDN_EVIDENCE_ITEMS.length) %
+          HKDN_EVIDENCE_ITEMS.length;
+        setActiveEvidenceId(HKDN_EVIDENCE_ITEMS[prevIdx].id);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeItem, activeIndex, setActiveEvidenceId]);
+
+  const goPrev = () => {
+    if (activeIndex < 0) return;
+    const prevIdx =
+      (activeIndex - 1 + HKDN_EVIDENCE_ITEMS.length) %
+      HKDN_EVIDENCE_ITEMS.length;
+    setActiveEvidenceId(HKDN_EVIDENCE_ITEMS[prevIdx].id);
+  };
+
+  const goNext = () => {
+    if (activeIndex < 0) return;
+    const nextIdx = (activeIndex + 1) % HKDN_EVIDENCE_ITEMS.length;
+    setActiveEvidenceId(HKDN_EVIDENCE_ITEMS[nextIdx].id);
+  };
+
+  return (
+    <AnimatePresence>
+      {activeItem && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-[90] bg-slate-950/92 backdrop-blur-md flex flex-col p-5 md:p-8"
+          onClick={() => setActiveEvidenceId(null)}
+        >
+          <div
+            className="max-w-6xl w-full mx-auto flex flex-col h-full gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header Bar */}
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-[11px] font-mono">
+                  <span className="px-2 py-0.5 rounded-full bg-[#38BDF8]/15 border border-[#38BDF8]/40 text-[#38BDF8] font-semibold whitespace-nowrap">
+                    {activeItem.groupLabel}
+                  </span>
+                  <span className="text-slate-400 whitespace-nowrap">
+                    {activeItem.figureCode} · {activeIndex + 1} / {HKDN_EVIDENCE_ITEMS.length}
+                  </span>
+                </div>
+                <h3 className="text-lg md:text-xl font-bold text-[#F8FAFC] mt-1 truncate">
+                  {activeItem.title}
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveEvidenceId(null)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 px-4 py-2 text-xs font-semibold text-[#F8FAFC] cursor-pointer shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" strokeWidth={1.5} />
+                <span>Đóng (Esc)</span>
+              </button>
+            </div>
+
+            {/* Active Image Viewer */}
+            <div className="relative flex-1 min-h-0 flex items-center justify-center rounded-2xl bg-slate-900/75 border border-white/10 p-3 md:p-4 overflow-hidden">
+              <img
+                src={activeItem.src}
+                alt={activeItem.title}
+                className="max-h-full max-w-full object-contain rounded-lg select-none"
+              />
+
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Ảnh trước"
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-white/20 text-[#F8FAFC] flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <ChevronLeft className="w-5 h-5" strokeWidth={1.5} />
+              </button>
+
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Ảnh tiếp theo"
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-slate-950/80 hover:bg-slate-900 border border-white/20 text-[#F8FAFC] flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <ChevronRight className="w-5 h-5" strokeWidth={1.5} />
+              </button>
+            </div>
+
+            {/* Exact Verified Caption */}
+            <p className="text-xs md:text-sm text-slate-300 leading-relaxed text-center max-w-4xl mx-auto">
+              <strong className="text-[#F8FAFC] font-mono mr-1.5">
+                {activeItem.figureCode}.
+              </strong>
+              {activeItem.caption}
+            </p>
+
+            {/* Horizontal Thumbnail Strip */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 justify-start md:justify-center">
+              {HKDN_EVIDENCE_ITEMS.map((item) => {
+                const isActive = item.id === activeItem.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveEvidenceId(item.id)}
+                    title={`${item.figureCode}: ${item.title}`}
+                    className={`relative shrink-0 w-20 h-12 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
+                      isActive
+                        ? 'border-[#38BDF8] opacity-100 scale-105'
+                        : 'border-white/15 opacity-55 hover:opacity-90'
+                    }`}
+                  >
+                    <img
+                      src={item.src}
+                      alt={item.figureCode}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/* Slide 02 — 07 chuyên đề & hoạt động thực tập bổ sung (Chương 6 — Nhóm 5) */
+function ExternalInternshipSlide({ onNext }: { onNext: () => void }) {
+  const setActiveEvidenceId = useKeynoteStore((s) => s.setActiveEvidenceId);
+
+  const workstreams: Array<{
+    code: string;
+    title: string;
+    owner: string;
+    evidenceGroup?: HkdnEvidenceGroup;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+    bullets: Array<{ label: string; detail: string }>;
+  }> = [
+    {
+      code: '01 · BẢO MẬT & HẠ TẦNG MẠNG',
+      title: 'NETOPS_ASSISTANT & tường lửa pfSense',
+      owner: 'Huỳnh Phong Đạt · Nguyễn Nhật Nam',
+      evidenceGroup: 'pfsense',
+      icon: ShieldCheck,
+      bullets: [
+        {
+          label: 'NETOPS_ASSISTANT (nhom5/security):',
+          detail:
+            'OpenSSL Test PKI, TLS 1.3 (5/5 PASS), quét secret T13 (0 vi phạm) & HTTPS SSE Proxy (7/7 PASS, +2.463 dòng).',
+        },
+        {
+          label: 'VMware & pfSense 2.9.2:',
+          detail:
+            '2 vùng WAN/LAN (192.168.10.1/24), Firewall Rules theo Schedule, NAT Outbound, 500 logs & Traffic Graph.',
+        },
+      ],
+    },
+    {
+      code: '02 · ERP DOANH NGHIỆP',
+      title: 'Odoo 20 Enterprise — Quản lý Quán Cà phê',
+      owner: 'Nguyễn Hữu Hoàng · Nguyễn Ngọc Tài',
+      evidenceGroup: 'odoo',
+      icon: Database,
+      bullets: [
+        {
+          label: 'Nghiên cứu & đặc tả v2.0:',
+          detail:
+            'Đối chiếu Community vs Enterprise (11 nhóm tiêu chí), hoàn thiện báo cáo phân tích nghiệp vụ 38 trang.',
+        },
+        {
+          label: 'Hạ tầng & liên thông 8 phân hệ:',
+          detail:
+            'PostgreSQL 17 & edu-coffeehouse.odoo.com, 16 sản phẩm/nguyên liệu, BOM 7 đồ uống, lệnh sản xuất MO.',
+        },
+        {
+          label: 'Mua hàng & POS thực tế:',
+          detail:
+            '5 đơn mua (2.222.000 ₫, đúng hạn 100%) & 9 đơn POS (10 bàn, chốt ca Z Report 380.000 ₫ ngày 18/11/2026).',
+        },
+      ],
+    },
+    {
+      code: '03 · TỰ ĐỘNG HÓA QA & TRÌNH CHIẾU',
+      title: 'Virtual QA Office đa tác tử & Slidev v53',
+      owner: 'Minh Hiếu · Minh Quân · Ngọc Tài · Nhật Nam',
+      icon: Bot,
+      bullets: [
+        {
+          label: 'Virtual QA Office (.qa-office/):',
+          detail:
+            '3 tác tử (QA Lead, SDET, Test Runner), khóa Read-Only src/ 100%, đạt 31/31 → 39/39 Vitest PASS.',
+        },
+        {
+          label: 'Slidev v53.2.1 (presentation/):',
+          detail:
+            '12 slide động kèm 7 Vue components tương tác, biên dịch sạch 546 modules trong 2,02s.',
+        },
+      ],
+    },
+    {
+      code: '04 · HOẠT ĐỘNG THỰC ĐỊA UTH',
+      title: 'Thư viện, Robot OrionStar & Wi-Fi CS1',
+      owner: 'Thực địa UTH (02/11 – 09/11/2026)',
+      evidenceGroup: 'field',
+      icon: Wifi,
+      bullets: [
+        {
+          label: 'Thư viện UTH (02/11):',
+          detail:
+            'Quan sát quy trình VMICLIB (phân quyền, quét mã vạch mượn/trả & xử lý quá hạn tại quầy).',
+        },
+        {
+          label: 'Robot OrionStar (06/11):',
+          detail:
+            'Kiểm thử nhận diện khuôn mặt, cảm ứng & giọng nói thủ tục SV → định hướng trợ lý ảo 3DMapUTH.',
+        },
+        {
+          label: 'Đo Wi-Fi CS1 (09/11, Dãy C & F):',
+          detail:
+            '7/7 SV đo giờ cao điểm; mẫu Wi-Fi 5 đạt 71,0 / 74,6 Mbps, Ping 8 ms, UTH -61 dBm.',
+        },
+      ],
+    },
+  ];
+
+  return (
+    <motion.div
+      key="s2-hkdn"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="space-y-4 w-full max-w-6xl mx-auto"
+    >
+      {/* Clean Header + Group 5 Metadata & Gallery CTA */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <CleanReveal>
+            <h2 className="keynote-display text-3xl md:text-[2.6rem] font-black tracking-[-0.03em] leading-tight">
+              <span className="text-[#0F172A]">Hoạt động bên ngoài </span>
+              <span className="text-[#0284C7]">Học kỳ Doanh nghiệp</span>
+            </h2>
+          </CleanReveal>
+          <p className="text-xs md:text-sm text-slate-600">
+            Tổng hợp 07 chuyên đề &amp; hoạt động thực tập bổ sung của Nhóm 5 (Chương 6) — bấm ảnh minh chứng để phóng to
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+          <span className="px-3 py-1 rounded-full bg-white border border-slate-200 text-[#0F172A] shadow-sm whitespace-nowrap">
+            Nhóm 5 · 7 SV
+          </span>
+          <span className="px-3 py-1 rounded-full bg-white border border-slate-200 text-slate-700 shadow-sm whitespace-nowrap">
+            Trung tâm TT – Thư viện UTH
+          </span>
+          <button
+            type="button"
+            onClick={() => setActiveEvidenceId(HKDN_EVIDENCE_ITEMS[0].id)}
+            className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white font-semibold shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Images className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>Xem minh chứng ({HKDN_EVIDENCE_ITEMS.length} ảnh)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2x2 Architectural Light Mode Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+        {workstreams.map((ws) => {
+          const Icon = ws.icon;
+          const groupPhotos = ws.evidenceGroup
+            ? HKDN_EVIDENCE_ITEMS.filter((item) => item.group === ws.evidenceGroup)
+            : [];
+          const previewPhotos = groupPhotos.slice(0, 3);
+          return (
+            <div
+              key={ws.code}
+              className="pointer-events-auto rounded-xl bg-white border border-slate-200 shadow-sm p-5 flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-[10px] font-mono font-bold tracking-wider uppercase text-[#0284C7]">
+                      {ws.code}
+                    </div>
+                    <div className="text-[15.5px] font-bold text-[#0F172A] mt-0.5 leading-snug">
+                      {ws.title}
+                    </div>
+                  </div>
+                  <div className="w-9 h-9 rounded-lg bg-sky-50 border border-sky-200 flex items-center justify-center shrink-0">
+                    <Icon className="w-4 h-4 text-[#0284C7]" strokeWidth={1.5} />
+                  </div>
+                </div>
+
+                <ul className="space-y-2 text-[12px] text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
+                  {ws.bullets.map((b) => (
+                    <li key={b.label} className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7] mt-[7px] shrink-0" />
+                      <span>
+                        <strong className="text-[#0F172A] font-semibold">{b.label}</strong>{' '}
+                        {b.detail}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Card Footer: Owner + Clickable Evidence Thumbnails */}
+              <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-3">
+                <div className="text-[10.5px] font-mono text-slate-500 min-w-0 truncate">
+                  <span className="text-slate-400 mr-1">Phụ trách:</span>
+                  <span className="text-slate-700 font-medium">{ws.owner}</span>
+                </div>
+
+                {groupPhotos.length > 0 ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center -space-x-1.5">
+                      {previewPhotos.map((photo) => (
+                        <button
+                          key={photo.id}
+                          type="button"
+                          onClick={() => setActiveEvidenceId(photo.id)}
+                          title={`${photo.figureCode}: ${photo.title}`}
+                          className="w-8 h-6 rounded border border-white ring-1 ring-slate-200 overflow-hidden hover:z-10 hover:scale-110 transition-transform cursor-pointer bg-slate-100"
+                        >
+                          <img
+                            src={photo.src}
+                            alt={photo.figureCode}
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveEvidenceId(groupPhotos[0].id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[10.5px] font-semibold text-[#0284C7] transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Images className="w-3 h-3" strokeWidth={1.5} />
+                      <span>{groupPhotos.length} ảnh</span>
+                    </button>
+                  </div>
+                ) : (
+                  <span className="text-[10px] font-mono text-slate-400 whitespace-nowrap shrink-0">
+                    Minh chứng qua repo
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Clean Bridge Strip Leading Into Web Project */}
+      <div className="pointer-events-auto rounded-xl bg-[#0F172A] text-[#F8FAFC] px-5 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div className="text-xs md:text-[13px] leading-snug">
+          <span className="text-[#38BDF8] font-mono font-bold mr-2">CHUYỂN TIẾP</span>
+          Từ 07 chuyên đề an toàn mạng, ERP, tự động hóa QA và thực địa tại UTH, nhóm tập trung vào sản phẩm trọng tâm:{' '}
+          <strong>3DMapUTH</strong>.
+        </div>
+        <button
+          type="button"
+          onClick={onNext}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#38BDF8]/15 border border-[#38BDF8]/50 hover:bg-[#38BDF8]/25 px-3.5 py-1.5 text-xs font-semibold text-[#F8FAFC] transition-colors cursor-pointer whitespace-nowrap"
+        >
+          <span>Vào báo cáo Web</span>
+          <ArrowRight className="w-3.5 h-3.5 text-[#38BDF8]" strokeWidth={1.5} />
+        </button>
+      </div>
+    </motion.div>
+  );
+}
+
+/* Slide 05 — Architectural Light Mode Comparison Column */
 function LightComparisonColumn({
   title,
   highlight = false,
@@ -351,18 +756,18 @@ export function KeynoteHudOverlay({
           className="pointer-events-none fixed inset-0 z-10 transition-all duration-700"
           style={{
             backgroundColor: `rgba(11, 17, 27, ${spec.backdropDim})`,
-            backdropFilter: slideIndex === 8 ? 'blur(6px)' : 'none',
+            backdropFilter: slideIndex === 9 ? 'blur(6px)' : 'none',
           }}
         />
       )}
 
-      {/* Crisp solid Light Mode surface for Slides 04 & 06 (zero grey bleed!) */}
+      {/* Crisp solid Light Mode surface for Slides 02, 05 & 07 (zero grey bleed!) */}
       {isLightSlide && (
         <div className="pointer-events-none fixed inset-0 z-10 bg-[#F4F6F9]" />
       )}
 
-      {/* Slide 11 Subtle top sky scrim for effortless title legibility at Dawn */}
-      {slideIndex === 10 && (
+      {/* Slide 12 Subtle top sky scrim for effortless title legibility at Dawn */}
+      {slideIndex === 11 && (
         <div
           className="pointer-events-none fixed inset-x-0 top-0 h-44 z-10"
           style={{
@@ -372,8 +777,8 @@ export function KeynoteHudOverlay({
         />
       )}
 
-      {/* Slide 12 Clean 50/50 Split-Screen Left Solid Backdrop (Zero 3D bleeding behind text!) */}
-      {slideIndex === 11 && (
+      {/* Slide 13 Clean 50/50 Split-Screen Left Solid Backdrop (Zero 3D bleeding behind text!) */}
+      {slideIndex === 12 && (
         <div className="pointer-events-none fixed inset-y-0 left-0 w-1/2 bg-[#0B111B] border-r border-white/[0.08] z-10" />
       )}
 
@@ -407,7 +812,7 @@ export function KeynoteHudOverlay({
           <div
             className="flex items-center gap-3 text-[11px] font-mono"
             style={
-              slideIndex === 9
+              slideIndex === 10
                 ? { fontFamily: 'var(--font-keynote-mono), monospace' }
                 : undefined
             }
@@ -419,7 +824,7 @@ export function KeynoteHudOverlay({
                   : 'bg-[rgba(11,17,27,0.72)] border-white/[0.1] text-[#F8FAFC]'
               }`}
             >
-              {String(slideIndex + 1).padStart(2, '0')} / 12
+              {String(slideIndex + 1).padStart(2, '0')} / {KEYNOTE_SLIDES.length}
             </span>
           </div>
         </header>
@@ -503,8 +908,11 @@ export function KeynoteHudOverlay({
               </motion.div>
             )}
 
-            {/* SLIDE 02 — BÀI TOÁN THỰC TẾ (Khe hành lang Tòa B & C) */}
-            {slideIndex === 1 && (
+            {/* SLIDE 02 — HOẠT ĐỘNG BÊN NGOÀI HỌC KỲ DOANH NGHIỆP (Từ PDF nhận xét & đánh giá) */}
+            {slideIndex === 1 && <ExternalInternshipSlide onNext={next} />}
+
+            {/* SLIDE 03 — BÀI TOÁN THỰC TẾ (Khe hành lang Tòa B & C) */}
+            {slideIndex === 2 && (
               <motion.div
                 key="s2"
                 initial={{ opacity: 0 }}
@@ -528,8 +936,8 @@ export function KeynoteHudOverlay({
               </motion.div>
             )}
 
-            {/* SLIDE 03 — MỤC TIÊU & PHẠM VI (Top-Down 90° Masterplan) */}
-            {slideIndex === 2 && (
+            {/* SLIDE 04 — MỤC TIÊU & PHẠM VI (Top-Down 90° Masterplan) */}
+            {slideIndex === 3 && (
               <motion.div
                 key="s3"
                 initial={{ opacity: 0 }}
@@ -586,8 +994,8 @@ export function KeynoteHudOverlay({
               </motion.div>
             )}
 
-            {/* SLIDE 04 — SO SÁNH GIẢI PHÁP (Architectural Light Mode #F4F6F9) */}
-            {slideIndex === 3 && (
+            {/* SLIDE 05 — SO SÁNH GIẢI PHÁP (Architectural Light Mode #F4F6F9) */}
+            {slideIndex === 4 && (
               <motion.div
                 key="s4"
                 initial={{ opacity: 0 }}
@@ -644,8 +1052,8 @@ export function KeynoteHudOverlay({
               </motion.div>
             )}
 
-            {/* SLIDE 05 — KIẾN TRÚC HỆ THỐNG (Full-Screen Layered Stage, Zero 3D Backdrop!) */}
-            {slideIndex === 4 && (
+            {/* SLIDE 06 — KIẾN TRÚC HỆ THỐNG (Full-Screen Layered Stage, Zero 3D Backdrop!) */}
+            {slideIndex === 5 && (
               <motion.div
                 key="s5"
                 initial={{ opacity: 0 }}
@@ -712,8 +1120,8 @@ export function KeynoteHudOverlay({
               </motion.div>
             )}
 
-            {/* SLIDE 06 — TỐI ƯU HIỆU NĂNG (Architectural Light Mode #F4F6F9) */}
-            {slideIndex === 5 && (
+            {/* SLIDE 07 — TỐI ƯU HIỆU NĂNG (Architectural Light Mode #F4F6F9) */}
+            {slideIndex === 6 && (
               <motion.div
                 key="s6"
                 initial={{ opacity: 0 }}
@@ -737,8 +1145,8 @@ export function KeynoteHudOverlay({
               </motion.div>
             )}
 
-            {/* SLIDE 07 — DẪN ĐƯỜNG 3D → 2D (Axonometric Exploded View) */}
-            {slideIndex === 6 && (
+            {/* SLIDE 08 — DẪN ĐƯỜNG 3D → 2D (Axonometric Exploded View) */}
+            {slideIndex === 7 && (
               <motion.div
                 key="s7"
                 initial={{ opacity: 0 }}
@@ -806,8 +1214,8 @@ export function KeynoteHudOverlay({
               </motion.div>
             )}
 
-            {/* SLIDE 08 — TRỢ LÝ AI (Accurate 2nd-floor East wing A204 + Clean Beacon) */}
-            {slideIndex === 7 && (
+            {/* SLIDE 09 — TRỢ LÝ AI (Accurate 2nd-floor East wing A204 + Clean Beacon) */}
+            {slideIndex === 8 && (
               <motion.div
                 key="s8"
                 initial={{ opacity: 0 }}
@@ -868,8 +1276,8 @@ export function KeynoteHudOverlay({
               </motion.div>
             )}
 
-            {/* SLIDE 09 — DEMO TRỰC TIẾP */}
-            {slideIndex === 8 && (
+            {/* SLIDE 10 — DEMO TRỰC TIẾP */}
+            {slideIndex === 9 && (
               <motion.div
                 key="s9"
                 initial={{ opacity: 0, scale: 0.99 }}
@@ -881,8 +1289,8 @@ export function KeynoteHudOverlay({
               </motion.div>
             )}
 
-            {/* SLIDE 10 — KIỂM THỬ & HIỆU NĂNG */}
-            {slideIndex === 9 && (
+            {/* SLIDE 11 — KIỂM THỬ & HIỆU NĂNG */}
+            {slideIndex === 10 && (
               <motion.div
                 key="s10"
                 initial={{ opacity: 0 }}
@@ -952,8 +1360,8 @@ export function KeynoteHudOverlay({
               </motion.div>
             )}
 
-            {/* SLIDE 11 — KẾT LUẬN & HƯỚNG PHÁT TRIỂN (True Warm Dawn, Clear Separation!) */}
-            {slideIndex === 10 && (
+            {/* SLIDE 12 — KẾT LUẬN & HƯỚNG PHÁT TRIỂN (True Warm Dawn, Clear Separation!) */}
+            {slideIndex === 11 && (
               <motion.div
                 key="s11"
                 initial={{ opacity: 0 }}
@@ -990,8 +1398,8 @@ export function KeynoteHudOverlay({
               </motion.div>
             )}
 
-            {/* SLIDE 12 — CẢM ƠN & Q&A (Clean 50/50 Split-Screen, Zero Overlap!) */}
-            {slideIndex === 11 && (
+            {/* SLIDE 13 — CẢM ƠN & Q&A (Clean 50/50 Split-Screen, Zero Overlap!) */}
+            {slideIndex === 12 && (
               <motion.div
                 key="s12"
                 initial={{ opacity: 0 }}
@@ -1159,8 +1567,8 @@ export function KeynoteHudOverlay({
               <button
                 type="button"
                 onClick={toggleOverview}
-                aria-label="Lưới xem nhanh 12 slide"
-                title="Xem nhanh 12 slide (Phím G)"
+                aria-label="Lưới xem nhanh 13 slide"
+                title="Xem nhanh 13 slide (Phím G)"
                 className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
                   isLightSlide ? 'hover:bg-slate-100' : 'hover:bg-white/10'
                 }`}
@@ -1204,7 +1612,7 @@ export function KeynoteHudOverlay({
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-[11px] font-mono font-semibold tracking-wider text-[#38BDF8] uppercase">
-                    3DMapUTH · Tổng quan 12 slide (Phím G)
+                    3DMapUTH · Tổng quan 13 slide (Phím G)
                   </div>
                   <h3 className="text-2xl font-bold text-[#F8FAFC] mt-0.5">
                     Chọn nhanh nội dung thuyết trình
@@ -1264,6 +1672,9 @@ export function KeynoteHudOverlay({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* EVIDENCE PHOTO LIGHTBOX MODAL (Slide 02 — Chương 6) */}
+      <EvidenceLightboxModal />
     </>
   );
 }

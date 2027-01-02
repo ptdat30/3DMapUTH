@@ -31,8 +31,8 @@ useGLTF.preload('/models/cs1/toa_d.glb');
 useGLTF.preload('/models/cs1/toa_e.glb');
 useGLTF.preload('/models/cs1/toa_f.glb');
 
-// Full 6-building CS1 campus on Slides 01, 02, 03, 09, 10, 11; focused Toa A on Slides 07, 08, 12
-const FULL_CAMPUS_SLIDES = new Set([0, 1, 2, 8, 9, 10]);
+// Full 6-building CS1 campus on Slides 01, 03, 04, 10, 11, 12; focused Toa A on Slides 08, 09, 13
+const FULL_CAMPUS_SLIDES = new Set([0, 2, 3, 9, 10, 11]);
 const BASE_Y = -0.32;
 const STATIC_VEC = new THREE.Vector3();
 
@@ -82,7 +82,7 @@ function ScanningWaveShader() {
   );
 
   useEffect(() => {
-    if (slideIndex !== 2) return;
+    if (slideIndex !== 3) return;
     progressRef.current.value = 0.0;
     const tween = gsap.to(progressRef.current, {
       value: 1.0,
@@ -100,7 +100,7 @@ function ScanningWaveShader() {
     }
   });
 
-  if (slideIndex !== 2) return null;
+  if (slideIndex !== 3) return null;
 
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.15, BASE_Y + 0.012, -1.75]}>
@@ -184,8 +184,8 @@ function CampusHeroModels() {
   const centerGroupRef = useRef<THREE.Group>(null);
   const wingsGroupRef = useRef<THREE.Group>(null);
 
-  const isSmokedGlass = slideIndex === 1; // Slide 02
-  const isMasterplan = slideIndex === 2; // Slide 03 Top-Down 90°
+  const isSmokedGlass = slideIndex === 2; // Slide 03 Bài toán thực tế
+  const isMasterplan = slideIndex === 3; // Slide 04 Top-Down 90°
   const showSurrounding = FULL_CAMPUS_SLIDES.has(slideIndex);
 
   const {
@@ -334,7 +334,7 @@ function CampusHeroModels() {
   }, [smokedGlassMaterial, acrylicShellMaterial, edgeMaterial, edgeGeometries]);
 
   useEffect(() => {
-    const useAcrylic = slideIndex === 6 && exploded2D;
+    const useAcrylic = slideIndex === 7 && exploded2D;
 
     const applyToTree = (tree: THREE.Object3D, isCenter: boolean) => {
       tree.traverse((obj) => {
@@ -369,7 +369,7 @@ function CampusHeroModels() {
   useEffect(() => {
     if (!centerGroupRef.current) return;
     // Lift Toa A higher (1.18) for clean Exploded Axonometric separation above 2D plan
-    const targetY = slideIndex === 6 && exploded2D ? 1.18 : 0;
+    const targetY = slideIndex === 7 && exploded2D ? 1.18 : 0;
     gsap.to(centerGroupRef.current.position, {
       y: targetY,
       duration: 1.0,
@@ -393,7 +393,7 @@ function CampusHeroModels() {
     <>
       <group ref={centerGroupRef}>
         <primitive object={clonedA} />
-        <primitive object={edgesA} visible={isSmokedGlass || (slideIndex === 6 && exploded2D)} />
+        <primitive object={edgesA} visible={isSmokedGlass || (slideIndex === 7 && exploded2D)} />
       </group>
       <group ref={wingsGroupRef}>
         {surroundingBuildings.map((obj, idx) => (
@@ -431,7 +431,7 @@ function CampusHeroModels() {
 function Slide2PainFx3D() {
   const slideIndex = useKeynoteStore((s) => s.slideIndex);
   const gpsRingRef = useRef<THREE.Mesh>(null);
-  const visible = slideIndex === 1;
+  const visible = slideIndex === 2;
 
   const beaconPositions: Array<[number, number, number]> = useMemo(
     () => [
@@ -709,7 +709,7 @@ function MorphRoute3DTo2D() {
   const reAnchored = useKeynoteStore((s) => s.reAnchored);
   const reAnchorCount = useKeynoteStore((s) => s.reAnchorCount);
 
-  const visible = slideIndex === 6;
+  const visible = slideIndex === 7;
   const runnerRef = useRef<THREE.Mesh>(null);
   const driftRingRef = useRef<THREE.Mesh>(null);
   const pdrProgressRef = useRef(0.18);
@@ -835,7 +835,7 @@ function SpatialAiLaser3D() {
   const slideIndex = useKeynoteStore((s) => s.slideIndex);
   const activeLaser = useKeynoteStore((s) => s.activeLaser);
 
-  const visible = slideIndex === 7;
+  const visible = slideIndex === 8;
   const haloRef = useRef<THREE.Mesh>(null);
   // Placed slightly in front-above the East facade so the beam hits the 2nd floor cleanly without piercing the roof
   const originPos = useMemo(() => new THREE.Vector3(0.95, 1.38, 1.05), []);
@@ -950,8 +950,8 @@ function CameraAndLightingRig() {
   const spec = KEYNOTE_SLIDES[slideIndex] ?? KEYNOTE_SLIDES[0];
 
   useEffect(() => {
-    const camPos = slideIndex === 7 && activeLaser ? activeLaser.camPos : spec.camPos;
-    const target = slideIndex === 7 && activeLaser ? activeLaser.targetPos : spec.target;
+    const camPos = slideIndex === 8 && activeLaser ? activeLaser.camPos : spec.camPos;
+    const target = slideIndex === 8 && activeLaser ? activeLaser.targetPos : spec.target;
 
     const tl = gsap.timeline();
     tl.to(
@@ -1054,7 +1054,7 @@ function CameraAndLightingRig() {
     }
   }, [spec.lighting, scene]);
 
-  const allowAutoOrbit = slideIndex === 0 || slideIndex === 10;
+  const allowAutoOrbit = slideIndex === 0 || slideIndex === 11;
 
   return (
     <>
@@ -1063,9 +1063,9 @@ function CameraAndLightingRig() {
         enableDamping
         dampingFactor={0.055}
         enablePan={false}
-        enableZoom={slideIndex === 0 || slideIndex === 6 || slideIndex === 7}
+        enableZoom={slideIndex === 0 || slideIndex === 7 || slideIndex === 8}
         autoRotate={allowAutoOrbit}
-        autoRotateSpeed={slideIndex === 10 ? 0.42 : 0.48}
+        autoRotateSpeed={slideIndex === 11 ? 0.42 : 0.48}
         minDistance={2.0}
         maxDistance={18.5}
         maxPolarAngle={Math.PI / 2.02}

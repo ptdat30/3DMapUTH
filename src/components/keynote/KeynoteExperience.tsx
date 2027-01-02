@@ -45,6 +45,15 @@ export function KeynoteExperience() {
 
       const state = useKeynoteStore.getState();
 
+      // Pause slide navigation while the evidence photo lightbox is open
+      if (state.activeEvidenceId) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          state.setActiveEvidenceId(null);
+        }
+        return;
+      }
+
       if (e.key === 'g' || e.key === 'G') {
         e.preventDefault();
         state.toggleOverview();
@@ -74,7 +83,7 @@ export function KeynoteExperience() {
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
       const state = useKeynoteStore.getState();
-      if (state.showOverview) return;
+      if (state.showOverview || state.activeEvidenceId) return;
       if (Math.abs(e.deltaY) < 32) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('iframe')) return;
