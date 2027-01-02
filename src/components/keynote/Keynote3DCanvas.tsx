@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
+  ContactShadows,
   Environment,
   Html,
   Lightformer,
@@ -19,92 +20,28 @@ import { ToneMappingMode } from 'postprocessing';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import gsap from 'gsap';
-import {
-  AiLaserPreset,
-  KEYNOTE_SLIDES,
-  PAIN_PINS,
-} from './keynoteData';
+import { KEYNOTE_SLIDES, PAIN_PINS } from './keynoteData';
+import { useKeynoteStore } from './useKeynoteStore';
+import { CS1_BUILDINGS_LAYOUT } from '@/data/cs1Layout';
 
 useGLTF.preload('/models/cs1/toa_a.glb');
 useGLTF.preload('/models/cs1/toa_b.glb');
 useGLTF.preload('/models/cs1/toa_c.glb');
+useGLTF.preload('/models/cs1/toa_d.glb');
+useGLTF.preload('/models/cs1/toa_e.glb');
+useGLTF.preload('/models/cs1/toa_f.glb');
 
-interface Keynote3DCanvasProps {
-  slideIndex: number; // 0-indexed (0..11)
-  exploded2D: boolean;
-  activeLaser: AiLaserPreset | null;
-  scanPulseKey: number;
-}
-
+// Full 6-building CS1 campus on Slides 01, 02, 03, 09, 10, 11; focused Toa A on Slides 07, 08, 12
+const FULL_CAMPUS_SLIDES = new Set([0, 1, 2, 8, 9, 10]);
 const BASE_Y = -0.32;
 const STATIC_VEC = new THREE.Vector3();
-const STATIC_COLOR_NIGHT = new THREE.Color('#060b13');
-const STATIC_COLOR_ALERT = new THREE.Color('#120a0d');
-const STATIC_COLOR_DAWN = new THREE.Color('#131424');
 
 /* ============================================================================
-   1. Atmospheric Floating Light Particles (Zero-Allocation GPU Buffer)
+   1. Subtle Radar Scan Wave (Slide 03 Top-Down Masterplan ONLY)
    ============================================================================ */
-function AtmosphericParticles({ isDawn }: { isDawn: boolean }) {
-  const pointsRef = useRef<THREE.Points>(null);
-
-  const { geometry, material } = useMemo(() => {
-    const count = 260;
-    const positions = new Float32Array(count * 3);
-    const colors = new Float32Array(count * 3);
-    const cCyan = new THREE.Color('#00e5ff');
-    const cWarm = new THREE.Color('#f59e0b');
-    const cWhite = new THREE.Color('#e2f4ff');
-
-    for (let i = 0; i < count; i++) {
-      const r = 2.6 + ((i * 73) % 100) * 0.095;
-      const theta = ((i * 137.5) * Math.PI) / 180;
-      const y = -0.3 + ((i * 29) % 100) * 0.065;
-      positions[i * 3] = Math.cos(theta) * r;
-      positions[i * 3 + 1] = y;
-      positions[i * 3 + 2] = Math.sin(theta) * r;
-
-      const pick = i % 5 === 0 ? cWarm : i % 3 === 0 ? cCyan : cWhite;
-      colors[i * 3] = pick.r;
-      colors[i * 3 + 1] = pick.g;
-      colors[i * 3 + 2] = pick.b;
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-
-    const mat = new THREE.PointsMaterial({
-      size: 0.055,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-
-    return { geometry: geo, material: mat };
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      geometry.dispose();
-      material.dispose();
-    };
-  }, [geometry, material]);
-
-  useFrame((_, delta) => {
-    if (!pointsRef.current) return;
-    pointsRef.current.rotation.y += delta * (isDawn ? 0.035 : 0.022);
-  });
-
-  return <points ref={pointsRef} geometry={geometry} material={material} />;
-}
-
-/* ============================================================================
-   2. Custom GLSL Radar Scanning Wave Ring (Triggers on Slide Change)
-   ============================================================================ */
-function ScanningWaveShader({ pulseKey }: { pulseKey: number }) {
+function ScanningWaveShader() {
+  const slideIndex = useKeynoteStore((s) => s.slideIndex);
+  const scanPulseKey = useKeynoteStore((s) => s.scanPulseKey);
   const matRef = useRef<THREE.ShaderMaterial>(null);
   const progressRef = useRef({ value: 1.0 });
 
@@ -113,10 +50,9 @@ function ScanningWaveShader({ pulseKey }: { pulseKey: number }) {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       uniforms: {
         uProgress: { value: 1.0 },
-        uColor: { value: new THREE.Color(0.0, 2.2, 2.6) }, // HDR > 1 for selective Bloom
+        uColor: { value: new THREE.Color('#38bdf8') },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -133,11 +69,11 @@ function ScanningWaveShader({ pulseKey }: { pulseKey: number }) {
           vec2 p = vUv - 0.5;
           float dist = length(p) * 2.0;
           float radius = uProgress * 1.02;
-          float ring = smoothstep(radius - 0.075, radius, dist) * (1.0 - smoothstep(radius, radius + 0.025, dist));
-          float trail = smoothstep(radius - 0.22, radius, dist) * (1.0 - step(radius, dist)) * 0.22;
-          float fade = 1.0 - smoothstep(0.68, 1.0, uProgress);
-          float alpha = (ring + trail) * fade;
-          if (alpha < 0.005) discard;
+          float ring = smoothstep(radius - 0.02, radius, dist) * (1.0 - smoothstep(radius, radius + 0.012, dist));
+          float trail = smoothstep(radius - 0.12, radius, dist) * (1.0 - step(radius, dist)) * 0.1;
+          float fade = 1.0 - smoothstep(0.62, 1.0, uProgress);
+          float alpha = (ring * 0.38 + trail) * fade;
+          if (alpha < 0.004) discard;
           gl_FragColor = vec4(uColor, alpha);
         }
       `,
@@ -146,16 +82,17 @@ function ScanningWaveShader({ pulseKey }: { pulseKey: number }) {
   );
 
   useEffect(() => {
+    if (slideIndex !== 2) return;
     progressRef.current.value = 0.0;
     const tween = gsap.to(progressRef.current, {
       value: 1.0,
-      duration: 1.45,
+      duration: 1.5,
       ease: 'power2.out',
     });
     return () => {
       tween.kill();
     };
-  }, [pulseKey]);
+  }, [slideIndex, scanPulseKey]);
 
   useFrame(() => {
     if (matRef.current) {
@@ -163,109 +100,122 @@ function ScanningWaveShader({ pulseKey }: { pulseKey: number }) {
     }
   });
 
+  if (slideIndex !== 2) return null;
+
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, BASE_Y + 0.015, 0]}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.15, BASE_Y + 0.012, -1.75]}>
       <planeGeometry args={[12.5, 12.5]} />
-      <shaderMaterial ref={matRef} args={[shaderArgs]} toneMapped={false} />
+      <shaderMaterial ref={matRef} args={[shaderArgs]} toneMapped={true} />
     </mesh>
   );
 }
 
 /* ============================================================================
-   3. Ground Architectural Pedestal & Radar Sweep
+   2. Grounded Invisible Shadow Catcher + Contact Shadows (no black disc/grid!)
    ============================================================================ */
-function RadarPedestal({ alertMode }: { alertMode: boolean }) {
-  const sweepRef = useRef<THREE.Mesh>(null);
-  const ringRef = useRef<THREE.Mesh>(null);
-
-  useFrame((state, delta) => {
-    if (sweepRef.current) {
-      sweepRef.current.rotation.z -= delta * 0.52;
-    }
-    if (ringRef.current) {
-      const mat = ringRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.12 + 0.07 * Math.sin(state.clock.elapsedTime * 2.2);
-    }
-  });
-
-  const ringColor = alertMode ? '#f97316' : '#00e5ff';
-
+function StudioGroundShadows() {
+  const slideIndex = useKeynoteStore((s) => s.slideIndex);
   return (
-    <group position={[0, BASE_Y, 0]}>
-      {/* Shadow-receiving architectural disc */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
-        <circleGeometry args={[3.25, 96]} />
-        <meshStandardMaterial
-          color="#060f1c"
-          roughness={0.85}
-          metalness={0.18}
-          transparent
-          opacity={0.92}
-        />
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, BASE_Y, 0]} receiveShadow>
+        <planeGeometry args={[40, 40]} />
+        <shadowMaterial transparent opacity={0.28} />
       </mesh>
-
-      {/* Coordinate Polar Grid */}
-      <polarGridHelper args={[3.2, 16, 5, 72, '#0ea5e9', '#0e2845']} position={[0, -0.01, 0]} />
-
-      {/* Crisp Glowing Outer Ring */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.005, 0]}>
-        <ringGeometry args={[3.16, 3.22, 112]} />
-        <meshBasicMaterial
-          color={alertMode ? [2.2, 0.85, 0.25] : [0, 1.9, 2.2]}
-          toneMapped={false}
-          side={THREE.DoubleSide}
-          transparent
-          opacity={0.85}
-        />
-      </mesh>
-
-      {/* Pulsing Halo */}
-      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.007, 0]}>
-        <ringGeometry args={[3.26, 3.48, 96]} />
-        <meshBasicMaterial color={ringColor} side={THREE.DoubleSide} transparent opacity={0.16} />
-      </mesh>
-
-      {/* Rotating Radar Scan Sector */}
-      <mesh ref={sweepRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.002, 0]}>
-        <circleGeometry args={[3.14, 48, 0, Math.PI / 4]} />
-        <meshBasicMaterial color={ringColor} side={THREE.DoubleSide} transparent opacity={0.09} />
-      </mesh>
+      <ContactShadows
+        key={FULL_CAMPUS_SLIDES.has(slideIndex) ? 'campus' : 'single'}
+        frames={1}
+        position={[-0.15, BASE_Y + 0.002, -1.75]}
+        opacity={0.5}
+        scale={16}
+        blur={2.1}
+        far={4.5}
+        resolution={512}
+        color="#020617"
+      />
     </group>
   );
 }
 
 /* ============================================================================
-   4. Hero 3D Campus Models (Toa A Center + Wireframe/Exploded Morph + B & C Wings)
+   3. Full 6-Building CS1 Campus Models (Tòa A–F, Authentic Layout)
+      Includes Slide 03 Top-Down Masterplan labels cleanly centered on roofs
    ============================================================================ */
-function CampusHeroModels({
-  slideIndex,
-  exploded2D,
-}: {
-  slideIndex: number;
-  exploded2D: boolean;
-}) {
+function buildEdgeOverlayForTree(
+  tree: THREE.Object3D,
+  lineMaterial: THREE.LineBasicMaterial,
+): { group: THREE.Group; geometries: THREE.EdgesGeometry[] } {
+  const group = new THREE.Group();
+  const geometries: THREE.EdgesGeometry[] = [];
+  tree.updateMatrixWorld(true);
+
+  const rootInverse = new THREE.Matrix4().copy(tree.matrixWorld).invert();
+  const relMatrix = new THREE.Matrix4();
+
+  tree.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.geometry) return;
+      const edgeGeo = new THREE.EdgesGeometry(mesh.geometry, 26);
+      geometries.push(edgeGeo);
+      const lines = new THREE.LineSegments(edgeGeo, lineMaterial);
+      relMatrix.multiplyMatrices(rootInverse, mesh.matrixWorld);
+      lines.applyMatrix4(relMatrix);
+      group.add(lines);
+    }
+  });
+
+  group.position.copy(tree.position);
+  group.rotation.copy(tree.rotation);
+  group.scale.copy(tree.scale);
+  return { group, geometries };
+}
+
+function CampusHeroModels() {
+  const slideIndex = useKeynoteStore((s) => s.slideIndex);
+  const exploded2D = useKeynoteStore((s) => s.exploded2D);
+
   const toaA = useGLTF('/models/cs1/toa_a.glb');
   const toaB = useGLTF('/models/cs1/toa_b.glb');
   const toaC = useGLTF('/models/cs1/toa_c.glb');
+  const toaD = useGLTF('/models/cs1/toa_d.glb');
+  const toaE = useGLTF('/models/cs1/toa_e.glb');
+  const toaF = useGLTF('/models/cs1/toa_f.glb');
 
   const centerGroupRef = useRef<THREE.Group>(null);
   const wingsGroupRef = useRef<THREE.Group>(null);
 
-  const isWireframe = slideIndex === 1; // Slide 2: Pain Points Wireframe Mode
-  const isNodeGraph = slideIndex === 4; // Slide 5: Shrink building into holographic center
-  const showWings = slideIndex === 2 || slideIndex === 10 || slideIndex === 11; // Slides 3, 11, 12
+  const isSmokedGlass = slideIndex === 1; // Slide 02
+  const isMasterplan = slideIndex === 2; // Slide 03 Top-Down 90°
+  const showSurrounding = FULL_CAMPUS_SLIDES.has(slideIndex);
 
-  // Clone scenes once so we can safely mutate materials for wireframe / exploded ghosting
-  const clonedA = useMemo(() => {
-    const clone = toaA.scene.clone(true);
-    const box = new THREE.Box3().setFromObject(clone);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-    const s = 4.1 / maxDim;
-    clone.scale.setScalar(s);
-    clone.position.set(-center.x * s, -box.min.y * s + BASE_Y, -center.z * s);
-    clone.traverse((obj) => {
+  const {
+    clonedA,
+    edgesA,
+    surroundingBuildings,
+    surroundingEdges,
+    masterplanLabels,
+    edgeGeometries,
+    edgeMaterial,
+  } = useMemo(() => {
+    const cfgA = CS1_BUILDINGS_LAYOUT.find((b) => b.code === 'toa_a')!;
+    const lineMat = new THREE.LineBasicMaterial({
+      color: '#64748b',
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    });
+    const collectedEdgeGeos: THREE.EdgesGeometry[] = [];
+    const labels: Array<{ code: string; name: string; pos: [number, number, number] }> = [];
+
+    const aClone = toaA.scene.clone(true);
+    const boxA = new THREE.Box3().setFromObject(aClone);
+    const sizeA = boxA.getSize(new THREE.Vector3());
+    const centerA = boxA.getCenter(new THREE.Vector3());
+    const maxDimA = Math.max(sizeA.x, sizeA.y, sizeA.z, 0.001);
+    const sA = 3.95 / maxDimA;
+    aClone.scale.setScalar(sA);
+    aClone.position.set(-centerA.x * sA, -boxA.min.y * sA + BASE_Y, -centerA.z * sA);
+    aClone.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         mesh.castShadow = true;
@@ -273,53 +223,102 @@ function CampusHeroModels({
         mesh.userData.origMaterial = mesh.material;
       }
     });
-    return clone;
-  }, [toaA.scene]);
+    aClone.updateMatrixWorld(true);
+    const placedBoxA = new THREE.Box3().setFromObject(aClone);
+    const placedCenterA = placedBoxA.getCenter(new THREE.Vector3());
+    labels.push({
+      code: 'toa_a',
+      name: 'Tòa A',
+      pos: [placedCenterA.x, placedBoxA.max.y + 0.14, placedCenterA.z],
+    });
 
-  const clonedB = useMemo(() => {
-    const clone = toaB.scene.clone(true);
-    const box = new THREE.Box3().setFromObject(clone);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-    const s = 2.65 / maxDim;
-    clone.scale.setScalar(s);
-    clone.position.set(-center.x * s - 3.05, -box.min.y * s + BASE_Y, -center.z * s - 1.55);
-    return clone;
-  }, [toaB.scene]);
+    const aEdgeRes = buildEdgeOverlayForTree(aClone, lineMat);
+    collectedEdgeGeos.push(...aEdgeRes.geometries);
 
-  const clonedC = useMemo(() => {
-    const clone = toaC.scene.clone(true);
-    const box = new THREE.Box3().setFromObject(clone);
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-    const s = 2.45 / maxDim;
-    clone.scale.setScalar(s);
-    clone.position.set(-center.x * s + 3.05, -box.min.y * s + BASE_Y, -center.z * s - 1.5);
-    return clone;
-  }, [toaC.scene]);
+    const worldToKeynote = sA / cfgA.scale[0];
+    const offsetX = -centerA.x * sA;
+    const offsetZ = -centerA.z * sA;
 
-  const wireMaterial = useMemo(
+    const placeFromLayout = (scene: THREE.Group, code: string) => {
+      const cfg = CS1_BUILDINGS_LAYOUT.find((b) => b.code === code)!;
+      const clone = scene.clone(true);
+      clone.scale.set(
+        cfg.scale[0] * worldToKeynote,
+        cfg.scale[1] * worldToKeynote,
+        cfg.scale[2] * worldToKeynote,
+      );
+      clone.rotation.set(cfg.rotation[0], cfg.rotation[1], cfg.rotation[2]);
+      clone.updateMatrixWorld(true);
+
+      const box = new THREE.Box3().setFromObject(clone);
+      const dx = (cfg.position[0] - cfgA.position[0]) * worldToKeynote;
+      const dz = (cfg.position[2] - cfgA.position[2]) * worldToKeynote;
+      clone.position.set(dx + offsetX, -box.min.y + BASE_Y, dz + offsetZ);
+
+      clone.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.userData.origMaterial = mesh.material;
+        }
+      });
+      clone.updateMatrixWorld(true);
+      const placedBox = new THREE.Box3().setFromObject(clone);
+      const placedCenter = placedBox.getCenter(new THREE.Vector3());
+      labels.push({
+        code,
+        name: cfg.shortName,
+        pos: [placedCenter.x, placedBox.max.y + 0.14, placedCenter.z],
+      });
+
+      const edgeRes = buildEdgeOverlayForTree(clone, lineMat);
+      collectedEdgeGeos.push(...edgeRes.geometries);
+      return { clone, edgeGroup: edgeRes.group };
+    };
+
+    const placed = [
+      placeFromLayout(toaB.scene, 'toa_b'),
+      placeFromLayout(toaC.scene, 'toa_c'),
+      placeFromLayout(toaD.scene, 'toa_d'),
+      placeFromLayout(toaE.scene, 'toa_e'),
+      placeFromLayout(toaF.scene, 'toa_f'),
+    ];
+
+    return {
+      clonedA: aClone,
+      edgesA: aEdgeRes.group,
+      surroundingBuildings: placed.map((p) => p.clone),
+      surroundingEdges: placed.map((p) => p.edgeGroup),
+      masterplanLabels: labels,
+      edgeGeometries: collectedEdgeGeos,
+      edgeMaterial: lineMat,
+    };
+  }, [toaA.scene, toaB.scene, toaC.scene, toaD.scene, toaE.scene, toaF.scene]);
+
+  // Slide 02: Dark smoked architectural glass (opacity 0.25)
+  const smokedGlassMaterial = useMemo(
     () =>
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color(2.1, 0.62, 0.25),
-        wireframe: true,
+      new THREE.MeshStandardMaterial({
+        color: '#1e293b',
         transparent: true,
-        opacity: 0.72,
-        toneMapped: false,
+        opacity: 0.25,
+        roughness: 0.35,
+        metalness: 0.15,
+        depthWrite: false,
       }),
     [],
   );
 
-  const ghostMaterial = useMemo(
+  // Slide 07 (Exploded Axonometric View): Translucent acrylic shell (opacity 0.14)
+  const acrylicShellMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: '#38bdf8',
+        color: '#cbd5e1',
         transparent: true,
-        opacity: 0.16,
-        roughness: 0.2,
-        metalness: 0.5,
+        opacity: 0.14,
+        roughness: 0.15,
+        metalness: 0.08,
         depthWrite: false,
       }),
     [],
@@ -327,268 +326,461 @@ function CampusHeroModels({
 
   useEffect(() => {
     return () => {
-      wireMaterial.dispose();
-      ghostMaterial.dispose();
+      smokedGlassMaterial.dispose();
+      acrylicShellMaterial.dispose();
+      edgeMaterial.dispose();
+      edgeGeometries.forEach((g) => g.dispose());
     };
-  }, [wireMaterial, ghostMaterial]);
+  }, [smokedGlassMaterial, acrylicShellMaterial, edgeMaterial, edgeGeometries]);
 
-  // Swap materials cleanly when entering Wireframe (Slide 2) or Exploded 2D (Slide 7)
   useEffect(() => {
-    const useExplodedGhost = slideIndex === 6 && exploded2D;
-    clonedA.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const mesh = obj as THREE.Mesh;
-        if (isWireframe) {
-          mesh.material = wireMaterial;
-        } else if (useExplodedGhost) {
-          mesh.material = ghostMaterial;
-        } else if (mesh.userData.origMaterial) {
-          mesh.material = mesh.userData.origMaterial;
-        }
-      }
-    });
-  }, [clonedA, isWireframe, exploded2D, slideIndex, wireMaterial, ghostMaterial]);
+    const useAcrylic = slideIndex === 6 && exploded2D;
 
-  // Smooth GSAP morph for Center Scale (Slide 5 Node Graph) & Exploded Roof Elevation (Slide 7)
+    const applyToTree = (tree: THREE.Object3D, isCenter: boolean) => {
+      tree.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          if (isSmokedGlass) {
+            mesh.material = smokedGlassMaterial;
+            mesh.castShadow = false;
+          } else if (isCenter && useAcrylic) {
+            mesh.material = acrylicShellMaterial;
+            mesh.castShadow = false;
+          } else if (mesh.userData.origMaterial) {
+            mesh.material = mesh.userData.origMaterial;
+            mesh.castShadow = true;
+          }
+        }
+      });
+    };
+
+    applyToTree(clonedA, true);
+    surroundingBuildings.forEach((b) => applyToTree(b, false));
+  }, [
+    clonedA,
+    surroundingBuildings,
+    isSmokedGlass,
+    exploded2D,
+    slideIndex,
+    smokedGlassMaterial,
+    acrylicShellMaterial,
+  ]);
+
   useEffect(() => {
     if (!centerGroupRef.current) return;
-    const targetScale = isNodeGraph ? 0.56 : 1.0;
-    const targetY = slideIndex === 6 && exploded2D ? 0.95 : 0;
-
-    gsap.to(centerGroupRef.current.scale, {
-      x: targetScale,
-      y: targetScale,
-      z: targetScale,
-      duration: 1.05,
-      ease: 'power3.inOut',
-    });
+    // Lift Toa A higher (1.18) for clean Exploded Axonometric separation above 2D plan
+    const targetY = slideIndex === 6 && exploded2D ? 1.18 : 0;
     gsap.to(centerGroupRef.current.position, {
       y: targetY,
       duration: 1.0,
       ease: 'power3.inOut',
     });
-  }, [isNodeGraph, exploded2D, slideIndex]);
+  }, [exploded2D, slideIndex]);
 
-  // Smooth GSAP rise/hide for flanking CS1 buildings (Toa B & Toa C)
   useEffect(() => {
     if (!wingsGroupRef.current) return;
+    const target = showSurrounding ? 1 : 0.001;
     gsap.to(wingsGroupRef.current.scale, {
-      x: showWings ? 1 : 0.001,
-      y: showWings ? 1 : 0.001,
-      z: showWings ? 1 : 0.001,
-      duration: 1.1,
+      x: target,
+      y: target,
+      z: target,
+      duration: 1.0,
       ease: 'power3.inOut',
     });
-  }, [showWings]);
+  }, [showSurrounding]);
 
   return (
     <>
       <group ref={centerGroupRef}>
         <primitive object={clonedA} />
+        <primitive object={edgesA} visible={isSmokedGlass || (slideIndex === 6 && exploded2D)} />
       </group>
-      <group ref={wingsGroupRef} scale={[0.001, 0.001, 0.001]}>
-        <primitive object={clonedB} />
-        <primitive object={clonedC} />
+      <group ref={wingsGroupRef}>
+        {surroundingBuildings.map((obj, idx) => (
+          <primitive key={`cs1-b-${idx}`} object={obj} />
+        ))}
+        {surroundingEdges.map((edgeObj, idx) => (
+          <primitive key={`cs1-e-${idx}`} object={edgeObj} visible={isSmokedGlass} />
+        ))}
       </group>
+
+      {/* Slide 03 Top-Down Masterplan Roof Labels */}
+      {isMasterplan && (
+        <group>
+          {masterplanLabels.map((lbl) => (
+            <Html key={lbl.code} position={lbl.pos} center zIndexRange={[14, 0]}>
+              <div className="pointer-events-none whitespace-nowrap rounded-md bg-[rgba(11,17,27,0.88)] border border-white/20 px-2 py-0.5 text-[10px] font-mono font-semibold text-[#F8FAFC] shadow-sm">
+                {lbl.name}
+              </div>
+            </Html>
+          ))}
+          <Html position={[-0.25, BASE_Y + 0.35, -1.65]} center zIndexRange={[12, 0]}>
+            <div className="pointer-events-none whitespace-nowrap rounded-full bg-[#38BDF8]/18 border border-[#38BDF8]/60 px-3 py-1 text-[10.5px] font-mono font-bold text-[#F8FAFC] backdrop-blur-sm">
+              CS1 · 192 phòng (6 tòa A–F)
+            </div>
+          </Html>
+        </group>
+      )}
     </>
   );
 }
 
 /* ============================================================================
-   5. Slide 2 — 3D Floating Warning Pins around Wireframe Building
+   4. Slide 02 — Refined Red GPS Drift Zone Inside B–C Corridor
    ============================================================================ */
-function WarningPins3D({ visible }: { visible: boolean }) {
-  if (!visible) return null;
-  return (
-    <group>
-      {PAIN_PINS.map((pin) => (
-        <group key={pin.id} position={pin.position}>
-          <mesh position={[0, -0.35, 0]}>
-            <cylinderGeometry args={[0.012, 0.012, 0.7, 8]} />
-            <meshBasicMaterial color={[2.4, 0.75, 0.25]} toneMapped={false} />
-          </mesh>
-          <mesh>
-            <sphereGeometry args={[0.085, 16, 16]} />
-            <meshBasicMaterial color={[2.8, 0.85, 0.25]} toneMapped={false} />
-          </mesh>
-          <Html position={[0, 0.22, 0]} center zIndexRange={[15, 0]}>
-            <div className="pointer-events-none w-[188px] rounded-xl bg-[#120b0f]/88 backdrop-blur-md border border-amber-400/55 px-2.5 py-2 shadow-[0_0_20px_rgba(245,158,11,0.28)]">
-              <div className="text-[9px] font-mono font-bold text-amber-300 tracking-wider">
-                {pin.code}
-              </div>
-              <div className="text-[11px] font-extrabold text-white leading-snug mt-0.5">
-                {pin.label}
-              </div>
-              <div className="text-[9.5px] text-slate-300 mt-0.5 leading-snug">
-                {pin.detail}
-              </div>
-            </div>
-          </Html>
-        </group>
-      ))}
-    </group>
-  );
-}
+function Slide2PainFx3D() {
+  const slideIndex = useKeynoteStore((s) => s.slideIndex);
+  const gpsRingRef = useRef<THREE.Mesh>(null);
+  const visible = slideIndex === 1;
 
-/* ============================================================================
-   6. Slide 5 — 3D Orbiting Architecture Node Graph with Glowing Splines
-   ============================================================================ */
-function ArchitectureNodeGraph3D({ visible }: { visible: boolean }) {
-  const groupRef = useRef<THREE.Group>(null);
-  const pulseRefs = useRef<Array<THREE.Mesh | null>>([]);
-
-  const nodes = useMemo(
+  const beaconPositions: Array<[number, number, number]> = useMemo(
     () => [
-      { id: 'client', label: 'WebGL Client', sub: 'React 19 · Three.js', pos: new THREE.Vector3(-2.65, 1.05, 1.15) },
-      { id: 'api', label: '22 Backend APIs', sub: 'Serverless · Zod', pos: new THREE.Vector3(-0.95, 1.75, -1.65) },
-      { id: 'ai', label: '6 Multimodal AI', sub: 'Fast-Path · Groq · Gemini', pos: new THREE.Vector3(1.55, 1.65, -1.3) },
-      { id: 'db', label: 'Aiven DB & CDN', sub: 'Prisma · 0ms Fallback', pos: new THREE.Vector3(2.65, 0.95, 1.1) },
+      [-1.15, BASE_Y + 0.08, -1.15],
+      [-0.75, BASE_Y + 0.08, -1.55],
+      [-0.35, BASE_Y + 0.08, -1.95],
+      [0.05, BASE_Y + 0.08, -1.55],
+      [0.45, BASE_Y + 0.08, -1.15],
     ],
     [],
   );
 
-  const curves = useMemo(() => {
-    const center = new THREE.Vector3(0, 0.22, 0);
-    const list: THREE.CatmullRomCurve3[] = [];
-    for (let i = 0; i < nodes.length - 1; i++) {
-      const a = nodes[i].pos;
-      const b = nodes[i + 1].pos;
-      const mid = a.clone().add(b).multiplyScalar(0.5);
-      mid.y += 0.32;
-      list.push(new THREE.CatmullRomCurve3([a, mid, b]));
-    }
-    // Also connect each node down into the central building hologram
-    for (const n of nodes) {
-      const mid = n.pos.clone().add(center).multiplyScalar(0.5);
-      mid.y += 0.25;
-      list.push(new THREE.CatmullRomCurve3([n.pos, mid, center]));
-    }
-    return list;
-  }, [nodes]);
-
-  const tubeGeos = useMemo(
-    () => curves.map((c) => new THREE.TubeGeometry(c, 32, 0.018, 8, false)),
-    [curves],
-  );
-
-  useEffect(() => {
-    return () => {
-      tubeGeos.forEach((g) => g.dispose());
-    };
-  }, [tubeGeos]);
-
   useFrame((state) => {
-    if (!visible) return;
-    const t = state.clock.elapsedTime;
-    curves.forEach((curve, idx) => {
-      const orb = pulseRefs.current[idx];
-      if (!orb) return;
-      const u = (t * 0.38 + idx * 0.17) % 1;
-      curve.getPointAt(u, STATIC_VEC);
-      orb.position.copy(STATIC_VEC);
-    });
-    if (groupRef.current) {
-      groupRef.current.rotation.y = Math.sin(t * 0.25) * 0.08;
-    }
+    if (!visible || !gpsRingRef.current) return;
+    const pulse = 1 + 0.08 * Math.sin(state.clock.elapsedTime * 2.2);
+    gpsRingRef.current.scale.set(pulse, pulse, 1);
   });
 
   if (!visible) return null;
 
   return (
-    <group ref={groupRef}>
-      {tubeGeos.map((geo, idx) => (
-        <mesh key={`tube-${idx}`} geometry={geo}>
-          <meshBasicMaterial
-            color={idx < 3 ? [0, 2.2, 2.6] : [0.25, 1.3, 1.8]}
-            toneMapped={false}
-            transparent
-            opacity={idx < 3 ? 0.85 : 0.45}
-          />
-        </mesh>
-      ))}
+    <group>
+      {/* Translucent red GPS error zone overflowing the B–C concrete gap */}
+      <mesh
+        ref={gpsRingRef}
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[-0.35, BASE_Y + 0.015, -1.85]}
+      >
+        <circleGeometry args={[3.1, 96]} />
+        <meshBasicMaterial
+          color="#ef4444"
+          transparent
+          opacity={0.14}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+          toneMapped={true}
+        />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.35, BASE_Y + 0.018, -1.85]}>
+        <ringGeometry args={[3.08, 3.11, 96]} />
+        <meshBasicMaterial
+          color="#ef4444"
+          transparent
+          opacity={0.55}
+          side={THREE.DoubleSide}
+          toneMapped={true}
+        />
+      </mesh>
 
-      {curves.map((_, idx) => (
-        <mesh
-          key={`orb-${idx}`}
-          ref={(el) => {
-            pulseRefs.current[idx] = el;
-          }}
-        >
-          <sphereGeometry args={[0.055, 12, 12]} />
-          <meshBasicMaterial color={[0.4, 2.8, 3.2]} toneMapped={false} />
-        </mesh>
-      ))}
-
-      {nodes.map((n) => (
-        <group key={n.id} position={n.pos}>
+      {beaconPositions.map((pos, idx) => (
+        <group key={idx} position={pos}>
           <mesh>
-            <icosahedronGeometry args={[0.24, 1]} />
-            <meshStandardMaterial
-              color="#0b1f38"
-              emissive="#00e5ff"
-              emissiveIntensity={1.6}
-              wireframe
-              toneMapped={false}
-            />
+            <cylinderGeometry args={[0.05, 0.05, 0.03, 16]} />
+            <meshBasicMaterial color="#475569" transparent opacity={0.85} />
           </mesh>
-          <mesh>
-            <sphereGeometry args={[0.14, 18, 18]} />
-            <meshBasicMaterial color={[0, 2.2, 2.6]} toneMapped={false} />
+          <mesh position={[0, 0.08, 0]} rotation={[0, 0, Math.PI / 4]}>
+            <boxGeometry args={[0.18, 0.018, 0.018]} />
+            <meshBasicMaterial color="#ef4444" toneMapped={true} />
           </mesh>
-          <Html position={[0, 0.36, 0]} center zIndexRange={[15, 0]}>
-            <div className="pointer-events-none whitespace-nowrap rounded-xl bg-[#07111e]/88 backdrop-blur-md border border-[#00E5FF]/45 px-3 py-1.5 text-center shadow-[0_0_20px_rgba(0,229,255,0.28)]">
-              <div className="text-[11px] font-extrabold text-white">{n.label}</div>
-              <div className="text-[9.5px] font-mono text-[#00E5FF]">{n.sub}</div>
-            </div>
-          </Html>
+          <mesh position={[0, 0.08, 0]} rotation={[0, 0, -Math.PI / 4]}>
+            <boxGeometry args={[0.18, 0.018, 0.018]} />
+            <meshBasicMaterial color="#ef4444" toneMapped={true} />
+          </mesh>
         </group>
       ))}
+
+      {PAIN_PINS.map((pin) => {
+        const isSol = pin.tone === 'solution';
+        return (
+          <group key={pin.id} position={pin.position}>
+            <mesh position={[0, -0.18, 0]}>
+              <cylinderGeometry args={[0.005, 0.005, 0.36, 8]} />
+              <meshBasicMaterial color="#e2e8f0" transparent opacity={0.45} />
+            </mesh>
+            <mesh>
+              <sphereGeometry args={[0.042, 16, 16]} />
+              <meshBasicMaterial color={isSol ? '#38bdf8' : '#ef4444'} toneMapped={true} />
+            </mesh>
+            <Html position={[0, 0.2, 0]} center zIndexRange={[15, 0]}>
+              <div
+                className={`pointer-events-none w-[198px] rounded-xl backdrop-blur-md border px-3 py-2 ${
+                  isSol
+                    ? 'bg-[rgba(11,17,27,0.88)] border-[#38BDF8]/60'
+                    : 'bg-[rgba(11,17,27,0.84)] border-white/12'
+                }`}
+              >
+                <div
+                  className={`text-[9px] font-mono font-semibold tracking-wider ${
+                    isSol ? 'text-[#38BDF8]' : 'text-[#EF4444]'
+                  }`}
+                >
+                  {pin.code}
+                </div>
+                <div className="text-[11px] font-bold text-[#F8FAFC] leading-snug mt-0.5">
+                  {pin.label}
+                </div>
+                <div className="text-[9.5px] text-[#94A3B8] mt-0.5 leading-snug">
+                  {pin.detail}
+                </div>
+              </div>
+            </Html>
+          </group>
+        );
+      })}
     </group>
   );
 }
 
 /* ============================================================================
-   7. Slide 7 — Glowing Neon Tube Route Path + Exploded Glowing 2D Floorplan
+   5. Slide 07 — Crisp 2D Floorplan + 4 Vertical Dashed Axonometric Leaders
    ============================================================================ */
-function MorphRoute3DTo2D({
-  visible,
-  exploded2D,
-}: {
-  visible: boolean;
-  exploded2D: boolean;
-}) {
-  const runnerRef = useRef<THREE.Mesh>(null);
-  const floorGroupRef = useRef<THREE.Group>(null);
+function ExplodedAxonometricLeaders() {
+  const { lineObjects, geometries, material } = useMemo(() => {
+    const corners: Array<[number, number]> = [
+      [-1.82, -0.65],
+      [1.82, -0.65],
+      [-1.82, 0.73],
+      [1.82, 0.73],
+    ];
+    const mat = new THREE.LineDashedMaterial({
+      color: '#94a3b8',
+      dashSize: 0.06,
+      gapSize: 0.045,
+      transparent: true,
+      opacity: 0.68,
+    });
+    const geos = corners.map(([x, z]) => {
+      const pts = [
+        new THREE.Vector3(x, BASE_Y + 0.02, z),
+        new THREE.Vector3(x, BASE_Y + 1.18, z),
+      ];
+      return new THREE.BufferGeometry().setFromPoints(pts);
+    });
+    const objs = geos.map((g) => {
+      const line = new THREE.Line(g, mat);
+      line.computeLineDistances();
+      return line;
+    });
+    return { lineObjects: objs, geometries: geos, material: mat };
+  }, []);
 
-  const routeCurve = useMemo(
+  useEffect(() => {
+    return () => {
+      geometries.forEach((g) => g.dispose());
+      material.dispose();
+    };
+  }, [geometries, material]);
+
+  return (
+    <group>
+      {lineObjects.map((obj, i) => (
+        <primitive key={`axon-${i}`} object={obj} />
+      ))}
+    </group>
+  );
+}
+
+function CrispIndoorFloorplan2D({ reAnchored }: { reAnchored: boolean }) {
+  const wallMat = useMemo(
     () =>
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(1.85, BASE_Y + 0.05, 2.45),
-        new THREE.Vector3(0.95, BASE_Y + 0.05, 1.85),
-        new THREE.Vector3(0.05, BASE_Y + 0.05, 1.35),
-        new THREE.Vector3(-0.02, BASE_Y + 0.05, 0.55),
-        new THREE.Vector3(0.65, BASE_Y + 0.05, 0.25),
-      ]),
+      new THREE.MeshBasicMaterial({
+        color: '#e2e8f0',
+        transparent: true,
+        opacity: 0.94,
+      }),
     [],
   );
 
-  const routeGeo = useMemo(
-    () => new THREE.TubeGeometry(routeCurve, 64, 0.036, 12, false),
-    [routeCurve],
+  const outerEdges = useMemo(
+    () => new THREE.EdgesGeometry(new THREE.BoxGeometry(3.64, 0.01, 1.38)),
+    [],
+  );
+  const targetEdges = useMemo(
+    () => new THREE.EdgesGeometry(new THREE.BoxGeometry(0.68, 0.018, 0.44)),
+    [],
   );
 
   useEffect(() => {
     return () => {
-      routeGeo.dispose();
+      wallMat.dispose();
+      outerEdges.dispose();
+      targetEdges.dispose();
     };
-  }, [routeGeo]);
+  }, [wallMat, outerEdges, targetEdges]);
 
-  useFrame((state) => {
+  const walls: Array<[number, number, number, number]> = [
+    [0, -0.68, 3.64, 0.025],
+    [-1.08, 0.68, 1.48, 0.025],
+    [1.08, 0.68, 1.48, 0.025],
+    [-1.81, 0, 0.025, 1.38],
+    [1.81, 0, 0.025, 1.38],
+    [-0.78, -0.34, 0.022, 0.68],
+    [-0.78, 0.42, 0.022, 0.52],
+    [0.78, -0.34, 0.022, 0.68],
+    [0.78, 0.42, 0.022, 0.52],
+    [-1.4, -0.1, 0.64, 0.02],
+    [-0.36, -0.1, 0.62, 0.02],
+    [0.42, -0.1, 0.68, 0.02],
+    [1.38, -0.1, 0.68, 0.02],
+    [-1.26, -0.39, 0.018, 0.56],
+    [0.06, -0.39, 0.018, 0.56],
+    [1.32, 0.28, 0.018, 0.78],
+  ];
+
+  return (
+    <group position={[0, BASE_Y + 0.016, 0.04]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[3.64, 1.38]} />
+        <meshBasicMaterial color="#0f172a" transparent opacity={0.95} side={THREE.DoubleSide} />
+      </mesh>
+
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-1.3, 0.002, -0.38]}>
+        <planeGeometry args={[0.96, 0.54]} />
+        <meshBasicMaterial color="#1e293b" transparent opacity={0.78} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.36, 0.002, -0.38]}>
+        <planeGeometry args={[0.78, 0.54]} />
+        <meshBasicMaterial color="#1e293b" transparent opacity={0.78} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.3, 0.002, -0.38]}>
+        <planeGeometry args={[0.96, 0.54]} />
+        <meshBasicMaterial color="#1e293b" transparent opacity={0.78} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1.3, 0.002, 0.34]}>
+        <planeGeometry args={[0.96, 0.62]} />
+        <meshBasicMaterial color="#1e293b" transparent opacity={0.55} />
+      </mesh>
+
+      <mesh position={[0.42, 0.006, -0.39]}>
+        <boxGeometry args={[0.68, 0.014, 0.44]} />
+        <meshBasicMaterial color="#38bdf8" transparent opacity={0.38} />
+      </mesh>
+      <lineSegments geometry={targetEdges} position={[0.42, 0.014, -0.39]}>
+        <lineBasicMaterial color="#38bdf8" />
+      </lineSegments>
+
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, 0.14]}>
+        <planeGeometry args={[3.56, 0.36]} />
+        <meshBasicMaterial color="#334155" transparent opacity={0.38} />
+      </mesh>
+
+      {walls.map(([x, z, w, d], i) => (
+        <mesh key={i} position={[x, 0.022, z]} material={wallMat}>
+          <boxGeometry args={[w, 0.04, d]} />
+        </mesh>
+      ))}
+
+      <lineSegments geometry={outerEdges} position={[0, 0.02, 0]}>
+        <lineBasicMaterial color="#cbd5e1" transparent opacity={0.9} />
+      </lineSegments>
+
+      {/* Clean centered interior labels — elevated clear of wall lines */}
+      <Html position={[0.42, 0.12, -0.39]} center zIndexRange={[15, 0]}>
+        <div className="pointer-events-none whitespace-nowrap rounded-md bg-[rgba(11,17,27,0.94)] border border-[#38BDF8]/75 px-2 py-0.5 text-[9.5px] font-mono font-semibold text-[#F8FAFC]">
+          {reAnchored ? 'A001A · ✓ 0,0 m' : 'A001A · Tuyển sinh'}
+        </div>
+      </Html>
+      <Html position={[-1.28, 0.12, -0.39]} center zIndexRange={[14, 0]}>
+        <span className="pointer-events-none whitespace-nowrap rounded bg-[#0b111b]/90 px-1.5 py-0.5 text-[8.5px] font-mono text-[#cbd5e1] border border-white/10">
+          Hỗ trợ SV / WC
+        </span>
+      </Html>
+      <Html position={[1.3, 0.12, 0.36]} center zIndexRange={[14, 0]}>
+        <span className="pointer-events-none whitespace-nowrap rounded bg-[#0b111b]/90 px-1.5 py-0.5 text-[8.5px] font-mono text-[#cbd5e1] border border-white/10">
+          Phòng mô phỏng
+        </span>
+      </Html>
+    </group>
+  );
+}
+
+function MorphRoute3DTo2D() {
+  const slideIndex = useKeynoteStore((s) => s.slideIndex);
+  const exploded2D = useKeynoteStore((s) => s.exploded2D);
+  const reAnchored = useKeynoteStore((s) => s.reAnchored);
+  const reAnchorCount = useKeynoteStore((s) => s.reAnchorCount);
+
+  const visible = slideIndex === 6;
+  const runnerRef = useRef<THREE.Mesh>(null);
+  const driftRingRef = useRef<THREE.Mesh>(null);
+  const pdrProgressRef = useRef(0.18);
+  const driftScaleRef = useRef({ value: 0.45 });
+
+  const outdoorCurve = useMemo(
+    () =>
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(1.85, BASE_Y + 0.04, 2.45),
+        new THREE.Vector3(0.95, BASE_Y + 0.04, 1.85),
+        new THREE.Vector3(0.05, BASE_Y + 0.04, 1.32),
+        new THREE.Vector3(0.0, BASE_Y + 0.04, 0.72),
+      ]),
+    [],
+  );
+
+  const indoorCorridorCurve = useMemo(
+    () =>
+      new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.0, BASE_Y + 0.048, 0.72),
+        new THREE.Vector3(0.0, BASE_Y + 0.048, 0.14),
+        new THREE.Vector3(0.42, BASE_Y + 0.048, 0.14),
+        new THREE.Vector3(0.42, BASE_Y + 0.048, -0.35),
+      ]),
+    [],
+  );
+
+  const outdoorGeo = useMemo(
+    () => new THREE.TubeGeometry(outdoorCurve, 48, 0.014, 10, false),
+    [outdoorCurve],
+  );
+  const indoorGeo = useMemo(
+    () => new THREE.TubeGeometry(indoorCorridorCurve, 36, 0.012, 10, false),
+    [indoorCorridorCurve],
+  );
+
+  useEffect(() => {
+    return () => {
+      outdoorGeo.dispose();
+      indoorGeo.dispose();
+    };
+  }, [outdoorGeo, indoorGeo]);
+
+  useEffect(() => {
+    if (reAnchorCount === 0) return;
+    gsap.to(driftScaleRef.current, {
+      value: 0.22,
+      duration: 0.45,
+      ease: 'power3.out',
+    });
+  }, [reAnchorCount]);
+
+  useFrame((_, delta) => {
     if (!visible) return;
+    const activeCurve = exploded2D ? indoorCorridorCurve : outdoorCurve;
+    pdrProgressRef.current = (pdrProgressRef.current + delta * (exploded2D ? 0.18 : 0.26)) % 1;
+
     if (runnerRef.current) {
-      const u = (state.clock.elapsedTime * 0.35) % 1;
-      routeCurve.getPointAt(u, STATIC_VEC);
+      activeCurve.getPointAt(pdrProgressRef.current, STATIC_VEC);
       runnerRef.current.position.copy(STATIC_VEC);
+    }
+
+    if (driftRingRef.current && exploded2D) {
+      if (!reAnchored) {
+        driftScaleRef.current.value = Math.min(1.25, driftScaleRef.current.value + delta * 0.14);
+      } else {
+        driftScaleRef.current.value = Math.min(0.4, driftScaleRef.current.value + delta * 0.04);
+      }
+      const s = driftScaleRef.current.value;
+      driftRingRef.current.scale.set(s, s, 1);
+      driftRingRef.current.position.set(STATIC_VEC.x, BASE_Y + 0.036, STATIC_VEC.z);
     }
   });
 
@@ -596,57 +788,39 @@ function MorphRoute3DTo2D({
 
   return (
     <group>
-      {/* Glowing Neon Route Tube */}
-      <mesh geometry={routeGeo}>
-        <meshBasicMaterial color={[0, 2.4, 2.9]} toneMapped={false} />
+      <mesh geometry={outdoorGeo}>
+        <meshBasicMaterial color={[0.35, 1.35, 1.75]} toneMapped={false} />
       </mesh>
 
-      {/* Moving Glowing Beacon along the Path */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.0, BASE_Y + 0.025, 0.72]}>
+        <ringGeometry args={[0.09, 0.115, 36]} />
+        <meshBasicMaterial color="#38bdf8" side={THREE.DoubleSide} toneMapped={true} />
+      </mesh>
+
       <mesh ref={runnerRef}>
-        <sphereGeometry args={[0.08, 16, 16]} />
-        <meshBasicMaterial color={[1.6, 3.0, 3.4]} toneMapped={false} />
+        <sphereGeometry args={[0.045, 16, 16]} />
+        <meshBasicMaterial color="#f8fafc" toneMapped={true} />
       </mesh>
 
-      {/* Entrance Gate Ring Marker */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-0.02, BASE_Y + 0.03, 0.92]}>
-        <ringGeometry args={[0.16, 0.22, 40]} />
-        <meshBasicMaterial color={[0, 2.6, 3.0]} toneMapped={false} side={THREE.DoubleSide} />
-      </mesh>
-
-      {/* Exploded View: Illuminated 2D Architectural Floorplan Revealed Inside Ground Footprint */}
       {exploded2D && (
-        <group ref={floorGroupRef} position={[0, BASE_Y + 0.025, 0.1]}>
-          {/* Glowing Floor Slab */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[3.5, 1.45]} />
+        <group>
+          <ExplodedAxonometricLeaders />
+          <CrispIndoorFloorplan2D reAnchored={reAnchored} />
+
+          <mesh geometry={indoorGeo}>
+            <meshBasicMaterial color={[0.3, 1.3, 1.7]} toneMapped={false} />
+          </mesh>
+
+          <mesh ref={driftRingRef} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.16, 0.19, 36]} />
             <meshBasicMaterial
-              color="#071b30"
+              color={reAnchored ? '#38bdf8' : '#94a3b8'}
               transparent
-              opacity={0.9}
+              opacity={0.78}
               side={THREE.DoubleSide}
+              toneMapped={true}
             />
           </mesh>
-          {/* Crisp Cyan Floorplan Border + Room Partitions */}
-          <lineSegments position={[0, 0.01, 0]}>
-            <edgesGeometry args={[new THREE.BoxGeometry(3.48, 0.02, 1.42)]} />
-            <lineBasicMaterial color={[0, 2.4, 2.8]} toneMapped={false} />
-          </lineSegments>
-          {[-1.1, -0.4, 0.4, 1.1].map((x) => (
-            <mesh key={x} position={[x, 0.02, -0.22]}>
-              <boxGeometry args={[0.58, 0.03, 0.72]} />
-              <meshBasicMaterial
-                color={x === 0.4 ? [0, 2.2, 2.6] : '#0e3659'}
-                toneMapped={x !== 0.4}
-                transparent
-                opacity={x === 0.4 ? 0.85 : 0.7}
-              />
-            </mesh>
-          ))}
-          <Html position={[0.42, 0.16, -0.22]} center zIndexRange={[15, 0]}>
-            <div className="pointer-events-none whitespace-nowrap rounded-lg bg-[#051220]/95 border border-[#00E5FF] px-2.5 py-1 text-[10.5px] font-mono font-bold text-[#00E5FF] shadow-[0_0_16px_rgba(0,229,255,0.5)]">
-              ★ ĐÍCH A001A · TẦNG TRỆT (0.0m)
-            </div>
-          </Html>
         </group>
       )}
     </group>
@@ -654,85 +828,103 @@ function MorphRoute3DTo2D({
 }
 
 /* ============================================================================
-   8. Slide 8 — Floating AI Core + Interactive 3D Laser Beam targeting Room
+   6. Slide 08 — Subtle Locating Beacon Point (NO Saturn sphere!) + Fine Beam
+      Directly targets 2nd-floor East wing A204 ([1.05, 0.38, 0.16])
    ============================================================================ */
-function SpatialAiLaser3D({
-  visible,
-  activeLaser,
-}: {
-  visible: boolean;
-  activeLaser: AiLaserPreset | null;
-}) {
-  const coreRef = useRef<THREE.Mesh>(null);
-  const ringRef = useRef<THREE.Mesh>(null);
+function SpatialAiLaser3D() {
+  const slideIndex = useKeynoteStore((s) => s.slideIndex);
+  const activeLaser = useKeynoteStore((s) => s.activeLaser);
 
-  const corePos = useMemo(() => new THREE.Vector3(-0.35, 1.95, 0.55), []);
+  const visible = slideIndex === 7;
+  const haloRef = useRef<THREE.Mesh>(null);
+  // Placed slightly in front-above the East facade so the beam hits the 2nd floor cleanly without piercing the roof
+  const originPos = useMemo(() => new THREE.Vector3(0.95, 1.38, 1.05), []);
 
   const laserTransform = useMemo(() => {
     if (!activeLaser) return null;
     const target = new THREE.Vector3(...activeLaser.targetPos);
-    const dir = target.clone().sub(corePos);
+    const dir = target.clone().sub(originPos);
     const length = dir.length();
-    const mid = corePos.clone().add(target).multiplyScalar(0.5);
+    const mid = originPos.clone().add(target).multiplyScalar(0.5);
     const quat = new THREE.Quaternion().setFromUnitVectors(
       new THREE.Vector3(0, 1, 0),
       dir.clone().normalize(),
     );
     return { mid, quat, length, target };
-  }, [activeLaser, corePos]);
+  }, [activeLaser, originPos]);
 
-  useFrame((state, delta) => {
-    if (!visible) return;
-    if (coreRef.current) {
-      coreRef.current.rotation.y += delta * 1.1;
-      coreRef.current.rotation.x += delta * 0.45;
-      coreRef.current.position.y = corePos.y + Math.sin(state.clock.elapsedTime * 2.2) * 0.08;
-    }
-    if (ringRef.current) {
-      const s = 1 + 0.35 * Math.sin(state.clock.elapsedTime * 4.5);
-      ringRef.current.scale.set(s, s, 1);
-    }
+  const roomEdgesGeo = useMemo(() => {
+    if (!activeLaser) return null;
+    return new THREE.EdgesGeometry(new THREE.BoxGeometry(...activeLaser.roomBoxSize));
+  }, [activeLaser]);
+
+  useEffect(() => {
+    return () => {
+      roomEdgesGeo?.dispose();
+    };
+  }, [roomEdgesGeo]);
+
+  useFrame((state) => {
+    if (!visible || !haloRef.current) return;
+    haloRef.current.lookAt(state.camera.position);
   });
 
   if (!visible) return null;
 
   return (
     <group>
-      {/* Floating Glowing AI Core Orb */}
-      <mesh ref={coreRef} position={corePos}>
-        <octahedronGeometry args={[0.2, 1]} />
-        <meshBasicMaterial color={[0.2, 2.6, 3.2]} toneMapped={false} wireframe />
+      {/* Tiny refined locating point (replaces heavy Saturn grey sphere + torus) */}
+      <mesh position={originPos}>
+        <sphereGeometry args={[0.036, 20, 20]} />
+        <meshBasicMaterial color={[0.85, 1.45, 1.75]} toneMapped={false} />
       </mesh>
-      <mesh position={corePos}>
-        <sphereGeometry args={[0.1, 16, 16]} />
-        <meshBasicMaterial color={[0.6, 3.0, 3.4]} toneMapped={false} />
+      <mesh ref={haloRef} position={originPos}>
+        <ringGeometry args={[0.06, 0.072, 32]} />
+        <meshBasicMaterial
+          color="#38bdf8"
+          transparent
+          opacity={0.78}
+          side={THREE.DoubleSide}
+          toneMapped={true}
+        />
       </mesh>
 
-      {/* Active Laser Beam from AI Core -> Target Room */}
-      {laserTransform && (
+      {laserTransform && activeLaser && roomEdgesGeo && (
         <group>
+          {/* Razor-thin beam from front-above directly onto 2nd-floor room box */}
           <mesh position={laserTransform.mid} quaternion={laserTransform.quat}>
-            <cylinderGeometry args={[0.022, 0.022, laserTransform.length, 12]} />
-            <meshBasicMaterial color={[0.1, 2.8, 3.4]} toneMapped={false} />
+            <cylinderGeometry args={[0.006, 0.006, laserTransform.length, 10]} />
+            <meshBasicMaterial color={[0.3, 1.35, 1.8]} toneMapped={false} />
           </mesh>
-          <mesh
-            ref={ringRef}
-            position={[laserTransform.target.x, laserTransform.target.y + 0.03, laserTransform.target.z]}
-            rotation={[-Math.PI / 2, 0, 0]}
-          >
-            <ringGeometry args={[0.14, 0.21, 32]} />
-            <meshBasicMaterial color={[0.2, 2.8, 3.4]} toneMapped={false} side={THREE.DoubleSide} />
+
+          <mesh position={laserTransform.target}>
+            <boxGeometry args={activeLaser.roomBoxSize} />
+            <meshBasicMaterial
+              color="#38bdf8"
+              transparent
+              opacity={0.42}
+              depthWrite={false}
+              toneMapped={true}
+            />
           </mesh>
+          <lineSegments position={laserTransform.target} geometry={roomEdgesGeo}>
+            <lineBasicMaterial color="#e0f2fe" transparent opacity={0.95} />
+          </lineSegments>
+
           <Html
-            position={[laserTransform.target.x, laserTransform.target.y + 0.32, laserTransform.target.z]}
+            position={[
+              laserTransform.target.x,
+              laserTransform.target.y + activeLaser.roomBoxSize[1] + 0.24,
+              laserTransform.target.z,
+            ]}
             center
             zIndexRange={[15, 0]}
           >
-            <div className="pointer-events-none whitespace-nowrap rounded-xl bg-[#051220]/92 border border-[#00E5FF] px-3 py-1.5 shadow-[0_0_22px_rgba(0,229,255,0.48)]">
-              <div className="text-[9.5px] font-mono font-bold text-[#00E5FF]">
-                AI TARGET LOCKED · {activeLaser?.roomCode}
+            <div className="pointer-events-none whitespace-nowrap rounded-xl bg-[rgba(11,17,27,0.92)] backdrop-blur-md border border-[#38BDF8]/65 px-3 py-1.5">
+              <div className="text-[9.5px] font-mono font-semibold text-[#38BDF8]">
+                ĐÃ ĐỊNH VỊ · {activeLaser.roomCode}
               </div>
-              <div className="text-[11px] font-bold text-white">{activeLaser?.roomName}</div>
+              <div className="text-[11px] font-bold text-[#F8FAFC]">{activeLaser.roomName}</div>
             </div>
           </Html>
         </group>
@@ -742,86 +934,24 @@ function SpatialAiLaser3D({
 }
 
 /* ============================================================================
-   9. Slide 10 — 3D Glowing Telemetry Bar Columns beside Campus
+   7. Studio Camera & Architectural Lighting Rig (True Dawn on Slide 11!)
    ============================================================================ */
-function TelemetryBars3D({ visible }: { visible: boolean }) {
-  const barRefs = useRef<Array<THREE.Mesh | null>>([]);
+function CameraAndLightingRig() {
+  const slideIndex = useKeynoteStore((s) => s.slideIndex);
+  const activeLaser = useKeynoteStore((s) => s.activeLaser);
 
-  const bars = useMemo(
-    () => [
-      { label: '100%', sub: '31/31 QA', h: 1.85, x: 2.35, z: -0.9 },
-      { label: '96', sub: 'Lighthouse', h: 1.72, x: 2.35, z: -0.2 },
-      { label: '<15ms', sub: 'Fast-Path', h: 1.62, x: 2.35, z: 0.5 },
-      { label: '60fps', sub: 'WebGL', h: 1.85, x: 2.35, z: 1.2 },
-    ],
-    [],
-  );
-
-  useEffect(() => {
-    if (!visible) return;
-    bars.forEach((b, i) => {
-      const mesh = barRefs.current[i];
-      if (!mesh) return;
-      mesh.scale.y = 0.01;
-      gsap.to(mesh.scale, {
-        y: 1,
-        duration: 1.0,
-        delay: 0.15 + i * 0.1,
-        ease: 'power3.out',
-      });
-    });
-  }, [visible, bars]);
-
-  if (!visible) return null;
-
-  return (
-    <group>
-      {bars.map((b, i) => (
-        <group key={b.sub} position={[b.x, BASE_Y, b.z]}>
-          <mesh
-            ref={(el) => {
-              barRefs.current[i] = el;
-            }}
-            position={[0, b.h / 2, 0]}
-          >
-            <boxGeometry args={[0.26, b.h, 0.26]} />
-            <meshBasicMaterial
-              color={i % 2 === 0 ? [0, 1.9, 2.3] : [0.25, 1.5, 2.1]}
-              toneMapped={false}
-              transparent
-              opacity={0.82}
-            />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  );
-}
-
-/* ============================================================================
-   10. Camera Choreography & Dynamic Lighting Controller (GSAP)
-   ============================================================================ */
-function CameraAndLightingRig({
-  slideIndex,
-  activeLaser,
-}: {
-  slideIndex: number;
-  activeLaser: AiLaserPreset | null;
-}) {
   const { camera, scene } = useThree();
   const controlsRef = useRef<OrbitControlsImpl>(null);
+  const hemiLightRef = useRef<THREE.HemisphereLight>(null);
   const keyLightRef = useRef<THREE.DirectionalLight>(null);
   const rimLightRef = useRef<THREE.DirectionalLight>(null);
   const warmLightRef = useRef<THREE.PointLight>(null);
 
   const spec = KEYNOTE_SLIDES[slideIndex] ?? KEYNOTE_SLIDES[0];
 
-  // Smooth GSAP Camera Flight on Slide Change OR AI Laser Room Lock
   useEffect(() => {
-    const camPos =
-      slideIndex === 7 && activeLaser ? activeLaser.camPos : spec.camPos;
-    const target =
-      slideIndex === 7 && activeLaser ? activeLaser.targetPos : spec.target;
+    const camPos = slideIndex === 7 && activeLaser ? activeLaser.camPos : spec.camPos;
+    const target = slideIndex === 7 && activeLaser ? activeLaser.targetPos : spec.target;
 
     const tl = gsap.timeline();
     tl.to(
@@ -868,68 +998,63 @@ function CameraAndLightingRig({
     };
   }, [slideIndex, activeLaser, spec, camera]);
 
-  // Dynamic Lighting Mood Transition (Night -> Alert -> Scan -> Golden Dawn on Slide 11)
   useEffect(() => {
     const isDawn = spec.lighting === 'dawn';
-    const isAlert = spec.lighting === 'alert';
-
-    const bgColor = isDawn
-      ? STATIC_COLOR_DAWN
-      : isAlert
-        ? STATIC_COLOR_ALERT
-        : STATIC_COLOR_NIGHT;
-
-    if (scene.background instanceof THREE.Color) {
-      gsap.to(scene.background, {
-        r: bgColor.r,
-        g: bgColor.g,
-        b: bgColor.b,
-        duration: 1.2,
-      });
-    }
 
     if (keyLightRef.current) {
-      const targetColor = isDawn
-        ? new THREE.Color('#ffd394')
-        : isAlert
-          ? new THREE.Color('#ffcab0')
-          : new THREE.Color('#fff9f2');
+      const targetColor = new THREE.Color(isDawn ? '#FDE68A' : '#ffffff');
       gsap.to(keyLightRef.current.color, {
         r: targetColor.r,
         g: targetColor.g,
         b: targetColor.b,
-        duration: 1.2,
+        duration: 1.1,
       });
       gsap.to(keyLightRef.current, {
-        intensity: isDawn ? 2.15 : 1.65,
-        duration: 1.2,
+        intensity: isDawn ? 2.35 : 1.7,
+        duration: 1.1,
       });
     }
 
-    if (rimLightRef.current) {
-      const rimTarget = isDawn
-        ? new THREE.Color('#f59e0b')
-        : isAlert
-          ? new THREE.Color('#f97316')
-          : new THREE.Color('#00e5ff');
-      gsap.to(rimLightRef.current.color, {
-        r: rimTarget.r,
-        g: rimTarget.g,
-        b: rimTarget.b,
-        duration: 1.2,
+    if (hemiLightRef.current) {
+      const skyColor = new THREE.Color(isDawn ? '#FEF3C7' : '#f8fafc');
+      const groundColor = new THREE.Color(isDawn ? '#475569' : '#1e293b');
+      gsap.to(hemiLightRef.current.color, {
+        r: skyColor.r,
+        g: skyColor.g,
+        b: skyColor.b,
+        duration: 1.1,
+      });
+      gsap.to(hemiLightRef.current.groundColor, {
+        r: groundColor.r,
+        g: groundColor.g,
+        b: groundColor.b,
+        duration: 1.1,
+      });
+      gsap.to(hemiLightRef.current, {
+        intensity: isDawn ? 1.25 : 0.95,
+        duration: 1.1,
+      });
+    }
+
+    if (scene.fog instanceof THREE.Fog) {
+      const fogTarget = new THREE.Color(isDawn ? '#2d2a2e' : '#0b111b');
+      gsap.to(scene.fog.color, {
+        r: fogTarget.r,
+        g: fogTarget.g,
+        b: fogTarget.b,
+        duration: 1.1,
       });
     }
 
     if (warmLightRef.current) {
       gsap.to(warmLightRef.current, {
-        intensity: isDawn ? 2.2 : 1.45,
-        duration: 1.2,
+        intensity: isDawn ? 1.65 : 0.9,
+        duration: 1.1,
       });
     }
   }, [spec.lighting, scene]);
 
-  const allowAutoOrbit =
-    slideIndex === 0 || slideIndex === 10 || slideIndex === 11;
+  const allowAutoOrbit = slideIndex === 0 || slideIndex === 10;
 
   return (
     <>
@@ -940,19 +1065,18 @@ function CameraAndLightingRig({
         enablePan={false}
         enableZoom={slideIndex === 0 || slideIndex === 6 || slideIndex === 7}
         autoRotate={allowAutoOrbit}
-        autoRotateSpeed={slideIndex === 10 ? 0.55 : 0.72}
-        minDistance={2.2}
-        maxDistance={10.5}
-        maxPolarAngle={Math.PI / 2.06}
+        autoRotateSpeed={slideIndex === 10 ? 0.42 : 0.48}
+        minDistance={2.0}
+        maxDistance={18.5}
+        maxPolarAngle={Math.PI / 2.02}
       />
 
-      {/* True Architectural Studio Lighting — Neutral White Key + Warm Interior Glow + Subtle Cyan Rim */}
-      <hemisphereLight args={['#f8fafc', '#132035', 0.92]} />
+      <hemisphereLight ref={hemiLightRef} args={['#f8fafc', '#1e293b', 0.95]} />
       <directionalLight
         ref={keyLightRef}
-        position={[5.8, 8.2, 5.0]}
-        intensity={1.65}
-        color="#fff9f2"
+        position={[6.2, 9.0, 5.5]}
+        intensity={1.7}
+        color="#ffffff"
         castShadow
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
@@ -960,62 +1084,52 @@ function CameraAndLightingRig({
       />
       <directionalLight
         ref={rimLightRef}
-        position={[-6.2, 3.4, -5.6]}
-        intensity={0.9}
-        color="#00e5ff"
+        position={[-6.8, 3.6, -6.2]}
+        intensity={0.58}
+        color="#94a3b8"
       />
-      {/* Warm architectural light spilling from lobby & golden dome */}
       <pointLight
         ref={warmLightRef}
-        position={[0, BASE_Y + 0.65, 0.8]}
-        intensity={1.45}
-        distance={5.2}
-        decay={1.7}
-        color="#f59e0b"
-      />
-      <pointLight
-        position={[0.2, BASE_Y + 1.55, 0.35]}
-        intensity={0.85}
-        distance={3.8}
-        decay={1.6}
-        color="#ffd28a"
+        position={[0, BASE_Y + 0.65, 0.85]}
+        intensity={0.9}
+        distance={5.0}
+        decay={1.8}
+        color="#fde68a"
       />
     </>
   );
 }
 
 /* ============================================================================
-   MAIN PERSISTENT 3D CANVAS EXPORT
+   MAIN PERSISTENT 3D CANVAS (Cleanly hidden on Slides 04, 05, 06!)
    ============================================================================ */
-export function Keynote3DCanvas({
-  slideIndex,
-  exploded2D,
-  activeLaser,
-  scanPulseKey,
-}: Keynote3DCanvasProps) {
-  const isDawn = slideIndex === 10;
-  const isAlert = slideIndex === 1;
+export const Keynote3DCanvas = React.memo(function Keynote3DCanvas() {
+  const slideIndex = useKeynoteStore((s) => s.slideIndex);
+  const hidden = Boolean(KEYNOTE_SLIDES[slideIndex]?.hideCanvas);
 
   return (
-    <div className="absolute inset-0 z-0 h-screen w-screen">
+    <div
+      className={`absolute inset-0 z-0 h-screen w-screen transition-opacity duration-500 ${
+        hidden ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      }`}
+    >
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [9.5, 4.2, 10.5], fov: 35, near: 0.1, far: 120 }}
+        camera={{ position: [9.5, 4.2, 10.8], fov: 35, near: 0.1, far: 140 }}
         gl={{
           antialias: true,
+          alpha: true,
           powerPreference: 'high-performance',
           stencil: false,
         }}
       >
-        <color attach="background" args={['#060b13']} />
-        <fog attach="fog" args={['#060b13', 11, 28]} />
+        <fog attach="fog" args={['#0b111b', 25, 95]} />
 
-        {/* Procedural Studio Environment (100% Offline, zero HDR network stall) */}
         <Environment resolution={256} frames={1}>
           <Lightformer
             form="rect"
-            intensity={1.1}
+            intensity={1.08}
             color="#f8fafc"
             scale={[10, 6, 1]}
             position={[0, 8, 4]}
@@ -1023,50 +1137,46 @@ export function Keynote3DCanvas({
           />
           <Lightformer
             form="ring"
-            intensity={0.75}
-            color="#38bdf8"
+            intensity={0.44}
+            color="#cbd5e1"
             scale={8}
             position={[-8, 3, -6]}
             target={[0, 0, 0]}
           />
           <Lightformer
             form="circle"
-            intensity={0.6}
-            color="#f59e0b"
+            intensity={0.5}
+            color="#fde68a"
             scale={4}
             position={[7, 2, 4]}
             target={[0, 0, 0]}
           />
         </Environment>
 
-        <CameraAndLightingRig slideIndex={slideIndex} activeLaser={activeLaser} />
+        <CameraAndLightingRig />
 
         <Suspense fallback={null}>
-          <CampusHeroModels slideIndex={slideIndex} exploded2D={exploded2D} />
+          <CampusHeroModels />
         </Suspense>
 
-        <RadarPedestal alertMode={isAlert} />
-        <ScanningWaveShader pulseKey={scanPulseKey} />
-        <AtmosphericParticles isDawn={isDawn} />
+        <StudioGroundShadows />
+        <ScanningWaveShader />
 
-        <WarningPins3D visible={slideIndex === 1} />
-        <ArchitectureNodeGraph3D visible={slideIndex === 4} />
-        <MorphRoute3DTo2D visible={slideIndex === 6} exploded2D={exploded2D} />
-        <SpatialAiLaser3D visible={slideIndex === 7} activeLaser={activeLaser} />
-        <TelemetryBars3D visible={slideIndex === 9} />
+        <Slide2PainFx3D />
+        <MorphRoute3DTo2D />
+        <SpatialAiLaser3D />
 
-        {/* Cinematic Post-Processing: Selective Bloom + Film Vignette + ACESFilmic */}
         <EffectComposer multisampling={0}>
           <Bloom
             mipmapBlur
-            luminanceThreshold={1.08}
-            intensity={0.72}
-            radius={0.6}
+            luminanceThreshold={1.15}
+            intensity={0.22}
+            radius={0.35}
           />
-          <Vignette eskil={false} offset={0.22} darkness={0.56} />
+          <Vignette eskil={false} offset={0.3} darkness={0.32} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
       </Canvas>
     </div>
   );
-}
+});

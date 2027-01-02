@@ -1,35 +1,15 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Keynote3DCanvas } from './Keynote3DCanvas';
 import { KeynoteHudOverlay } from './KeynoteHudOverlay';
-import { AiLaserPreset, KEYNOTE_SLIDES } from './keynoteData';
+import { KEYNOTE_SLIDES } from './keynoteData';
+import { useKeynoteStore } from './useKeynoteStore';
 
 export function KeynoteExperience() {
-  const [slideIndex, setSlideIndex] = useState(0);
-  const [exploded2D, setExploded2D] = useState(false);
-  const [activeLaser, setActiveLaser] = useState<AiLaserPreset | null>(null);
-  const [scanPulseKey, setScanPulseKey] = useState(1);
-  const [showOverview, setShowOverview] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
+  const slideIndex = useKeynoteStore((s) => s.slideIndex);
   const lastWheelRef = useRef(0);
-
-  const goTo = useCallback((idx: number) => {
-    const clamped = Math.max(0, Math.min(KEYNOTE_SLIDES.length - 1, idx));
-    setSlideIndex(clamped);
-    setScanPulseKey((k) => k + 1);
-    if (clamped !== 6) setExploded2D(false);
-    if (clamped !== 7) setActiveLaser(null);
-  }, []);
-
-  const next = useCallback(() => {
-    goTo(slideIndex + 1);
-  }, [goTo, slideIndex]);
-
-  const prev = useCallback(() => {
-    goTo(slideIndex - 1);
-  }, [goTo, slideIndex]);
+  const spec = KEYNOTE_SLIDES[slideIndex] ?? KEYNOTE_SLIDES[0];
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -39,17 +19,18 @@ export function KeynoteExperience() {
         await document.exitFullscreen();
       }
     } catch {
-      // Ignore fullscreen browser restrictions
+      // Ignore browser fullscreen permission restrictions
     }
   }, []);
 
   useEffect(() => {
-    const syncFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const syncFs = () =>
+      useKeynoteStore.getState().setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', syncFs);
     return () => document.removeEventListener('fullscreenchange', syncFs);
   }, []);
 
-  // Keyboard navigation: Left / Right / Space / G (Overview) / Esc
+  // Keyboard navigation using store.getState()
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -62,35 +43,38 @@ export function KeynoteExperience() {
         return;
       }
 
+      const state = useKeynoteStore.getState();
+
       if (e.key === 'g' || e.key === 'G') {
         e.preventDefault();
-        setShowOverview((v) => !v);
+        state.toggleOverview();
         return;
       }
-      if (e.key === 'Escape' && showOverview) {
+      if (e.key === 'Escape' && state.showOverview) {
         e.preventDefault();
-        setShowOverview(false);
+        state.setShowOverview(false);
         return;
       }
-      if (showOverview) return;
+      if (state.showOverview) return;
 
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
         e.preventDefault();
-        next();
+        state.next();
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
-        prev();
+        state.prev();
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [next, prev, showOverview]);
+  }, []);
 
-  // Debounced Mouse Wheel navigation (skips live iframe & overview modal)
+  // Debounced Mouse Wheel navigation
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
-      if (showOverview) return;
+      const state = useKeynoteStore.getState();
+      if (state.showOverview) return;
       if (Math.abs(e.deltaY) < 32) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('iframe')) return;
@@ -100,42 +84,32 @@ export function KeynoteExperience() {
       lastWheelRef.current = now;
 
       if (e.deltaY > 0) {
-        next();
+        state.next();
       } else {
-        prev();
+        state.prev();
       }
     };
 
     window.addEventListener('wheel', onWheel, { passive: true });
     return () => window.removeEventListener('wheel', onWheel);
-  }, [next, prev, showOverview]);
+  }, []);
+
+  const bgClass =
+    spec.theme === 'light'
+      ? 'bg-[#F4F6F9] text-[#0F172A]'
+      : spec.theme === 'dawn'
+        ? 'bg-[linear-gradient(180deg,#1B2838_0%,#2C3E50_44%,#785B42_82%,#C69A63_100%)] text-[#F8FAFC]'
+        : 'bg-[radial-gradient(ellipse_at_50%_0%,#162032_0%,#0B111B_74%)] text-[#F8FAFC]';
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#060b13] text-slate-100 select-none">
-      {/* Persistent 100vw x 100vh Single 3D WebGL Canvas */}
-      <Keynote3DCanvas
-        slideIndex={slideIndex}
-        exploded2D={exploded2D}
-        activeLaser={activeLaser}
-        scanPulseKey={scanPulseKey}
-      />
+    <div
+      className={`relative h-screen w-screen overflow-hidden select-none transition-colors duration-700 ${bgClass}`}
+    >
+      {/* Persistent Single 3D WebGL Canvas (hidden cleanly on Slides 04, 05, 06) */}
+      <Keynote3DCanvas />
 
-      {/* Kinetic Typography & Interactive 12-Slide HUD Layer */}
-      <KeynoteHudOverlay
-        slideIndex={slideIndex}
-        onGoTo={goTo}
-        onNext={next}
-        onPrev={prev}
-        exploded2D={exploded2D}
-        onToggleExploded2D={() => setExploded2D((v) => !v)}
-        activeLaser={activeLaser}
-        onSelectLaser={(preset) => setActiveLaser(preset)}
-        onTriggerScan={() => setScanPulseKey((k) => k + 1)}
-        showOverview={showOverview}
-        onToggleOverview={() => setShowOverview((v) => !v)}
-        isFullscreen={isFullscreen}
-        onToggleFullscreen={toggleFullscreen}
-      />
+      {/* 12-Slide Interactive Presentation Layer */}
+      <KeynoteHudOverlay onToggleFullscreen={toggleFullscreen} />
     </div>
   );
 }

@@ -2,12 +2,19 @@
 
 import React from 'react';
 import dynamic from 'next/dynamic';
-import { Montserrat } from 'next/font/google';
+import { JetBrains_Mono, Montserrat } from 'next/font/google';
 
 const montserrat = Montserrat({
   subsets: ['latin', 'vietnamese'],
   weight: ['700', '800', '900'],
   variable: '--font-keynote-display',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin', 'vietnamese'],
+  weight: ['400', '500', '700', '800'],
+  variable: '--font-keynote-mono',
   display: 'swap',
 });
 
@@ -31,7 +38,7 @@ const KeynoteExperience = dynamic(
 
 export default function KeynotePage() {
   return (
-    <main className={montserrat.variable}>
+    <main className={`${montserrat.variable} ${jetbrainsMono.variable}`}>
       <KeynoteExperience />
     </main>
   );
